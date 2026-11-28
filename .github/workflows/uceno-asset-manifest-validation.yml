@@ -1,0 +1,35 @@
+name: UCENO 3D asset manifest validation
+on:
+  pull_request:
+    paths:
+      - "schemas/uceno-asset-manifest.schema.json"
+      - "scripts/validate_uceno_asset_manifests.py"
+      - "scripts/tests/test_validate_uceno_asset_manifests.py"
+      - ".github/workflows/uceno-asset-manifest-validation.yml"
+  push:
+    branches: [main]
+    paths:
+      - "schemas/uceno-asset-manifest.schema.json"
+      - "scripts/validate_uceno_asset_manifests.py"
+      - "scripts/tests/test_validate_uceno_asset_manifests.py"
+      - ".github/workflows/uceno-asset-manifest-validation.yml"
+permissions:
+  contents: read
+concurrency:
+  group: uceno-asset-manifest-validation-${{ github.event.pull_request.head.ref || github.ref_name }}
+  cancel-in-progress: false
+jobs:
+  manifest-validation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install pinned schema validator
+        run: python -m pip install jsonschema==4.23.0
+      - name: Compile validator and tests
+        run: python -m compileall -q scripts/validate_uceno_asset_manifests.py scripts/tests/test_validate_uceno_asset_manifests.py
+      - name: Test manifest validation rules
+        run: python -m unittest scripts.tests.test_validate_uceno_asset_manifests -v
