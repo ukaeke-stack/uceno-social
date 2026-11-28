@@ -1,5 +1,7 @@
 import { createHmac } from "node:crypto";
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
 export type TreasureDistributionMode = "personal" | "team" | "global";
 export interface TreasureSpawnCandidate {
   id: string;
@@ -21,7 +23,7 @@ export function selectPersonalTreasureRoute(
   clueCount: number,
   assignmentSecret: string
 ): PersonalTreasureAssignment[] {
-  if (!/^[0-9a-f-]{36}$/i.test(huntId) || !/^[0-9a-f-]{36}$/i.test(userId))
+  if (!UUID.test(huntId) || !UUID.test(userId))
     throw new Error("invalid_treasure_assignment_identity");
   if (typeof assignmentSecret !== "string" ||
       Buffer.byteLength(assignmentSecret, "utf8") < 32)
@@ -36,13 +38,13 @@ export function selectPersonalTreasureRoute(
   for (const candidate of candidates) {
     if (!candidate || !Number.isInteger(candidate.sequence) ||
         candidate.sequence < 0 || candidate.sequence >= clueCount ||
-        typeof candidate.id !== "string" || !/^[0-9a-f-]{36}$/i.test(candidate.id) ||
+        typeof candidate.id !== "string" || !UUID.test(candidate.id) ||
         typeof candidate.cityId !== "string" || !candidate.cityId ||
         typeof candidate.districtId !== "string" || !candidate.districtId ||
         typeof candidate.interactableId !== "string" || !candidate.interactableId ||
-        seen.has(candidate.id))
+        seen.has(candidate.id.toLowerCase()))
       throw new Error("invalid_treasure_spawn_candidate");
-    seen.add(candidate.id);
+    seen.add(candidate.id.toLowerCase());
     const group = groups.get(candidate.sequence) ?? [];
     group.push(candidate);
     groups.set(candidate.sequence, group);
