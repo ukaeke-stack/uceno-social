@@ -17,6 +17,7 @@ type EventItem = {
 };
 
 type Wallet = { earnedBalance: number | string; purchasedBalance: number | string };
+type World = { id: string; slug: string; name: string; description: string; visibility: string; region: string; maxPlayers: number; membershipRole: string; isOwner: boolean };
 
 const panel: React.CSSProperties = { background: '#fff', border: '1px solid #e7eaf0', borderRadius: 18, padding: 18 };
 const muted: React.CSSProperties = { color: '#667085' };
@@ -26,6 +27,9 @@ export default function ActivitiesPage() {
   const [worldId, setWorldId] = useState('');
   const [events, setEvents] = useState<EventItem[]>([]);
   const [wallet, setWallet] = useState<Wallet | null>(null);
+  const [worlds, setWorlds] = useState<World[]>([]);
+  const [worldsLoading, setWorldsLoading] = useState(true);
+  const [worldsError, setWorldsError] = useState('');
   const [loading, setLoading] = useState(false);
   const [walletLoading, setWalletLoading] = useState(true);
   const [error, setError] = useState('');
@@ -71,11 +75,34 @@ export default function ActivitiesPage() {
 
   useEffect(() => {
     void loadWallet();
-    const fromUrl = new URLSearchParams(window.location.search).get('worldId') || '';
-    if (fromUrl) {
-      setWorldId(fromUrl);
-      void loadEvents(fromUrl);
+    let active = true;
+    async function discoverWorlds() {
+      setWorldsLoading(true);
+      setWorldsError('');
+      try {
+        const response = await fetch('/api/worlds', { cache: 'no-store' });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || 'Worlds could not be loaded.');
+        const available: World[] = Array.isArray(data.worlds) ? data.worlds : [];
+        if (!active) return;
+        setWorlds(available);
+        const requested = new URLSearchParams(window.location.search).get('worldId') || '';
+        const selected = available.find(world => world.id === requested) || available[0];
+        if (selected) {
+          setWorldId(selected.id);
+          void loadEvents(selected.id);
+        } else {
+          setWorldId('');
+          setEvents([]);
+        }
+      } catch (e) {
+        if (active) setWorldsError(e instanceof Error ? e.message : 'Worlds could not be loaded.');
+      } finally {
+        if (active) setWorldsLoading(false);
+      }
     }
+    void discoverWorlds();
+    return () => { active = false; };
   }, [loadWallet, loadEvents]);
 
   async function updateAttendance(eventId: string, attendanceStatus: 'going' | 'interested' | 'cancelled') {
@@ -121,11 +148,16 @@ export default function ActivitiesPage() {
 
         <section style={panel}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 9, fontWeight: 700, marginBottom: 8 }}><Users size={18}/> World events</div>
-          <p style={{ ...muted, lineHeight: 1.55, marginTop: 0 }}>Enter the ID of a world you can access. The server checks your membership and privacy permissions before showing events or accepting an RSVP.</p>
-          <form onSubmit={e => { e.preventDefault(); void loadEvents(worldId.trim()); }} style={{ display: 'flex', flexWrap: 'wrap', gap: 9 }}>
-            <input value={worldId} onChange={e => setWorldId(e.target.value)} placeholder="World ID (UUID)" aria-label="World ID" style={{ flex: '1 1 280px', minWidth: 0, border: '1px solid #d0d5dd', borderRadius: 10, padding: '11px 12px', font: 'inherit' }}/>
-            <button type="submit" disabled={loading} style={button}>{loading ? 'Loading…' : 'Load events'}</button>
-          </form>
+          <p style={{ ...muted, lineHeight: 1.55, marginTop: 0 }}>Choose one of your published worlds. UCENO only lists public worlds and private or unlisted worlds you own or are authorized to enter.</p>
+          {worldsLoading ? <p style={muted}>Finding worlds you can access…</p> : worldsError ? <p role="alert" style={{ color: '#b42318' }}>{worldsError}</p> : worlds.length ? (
+            <div style={{ display: 'grid', gap: 8 }}>
+              <label htmlFor="activity-world" style={{ fontSize: 13, fontWeight: 650 }}>Your world</label>
+              <select id="activity-world" value={worldId} onChange={e => { setWorldId(e.target.value); void loadEvents(e.target.value); }} style={{ width: '100%', minWidth: 0, border: '1px solid #d0d5dd', borderRadius: 10, padding: '11px 12px', font: 'inherit', background: '#fff' }}>
+                {worlds.map(world => <option key={world.id} value={world.id}>{world.name}{world.isOwner ? ' · Owner' : ''}</option>)}
+              </select>
+              {worlds.find(world => world.id === worldId)?.description ? <p style={{ ...muted, margin: 0, fontSize: 13 }}>{worlds.find(world => world.id === worldId)?.description}</p> : null}
+            </div>
+          ) : <p style={muted}>No published worlds are currently available to this account.</p>}
           {error ? <p role="alert" style={{ color: '#b42318' }}>{error}</p> : null}
           {notice ? <p role="status" style={{ color: '#475467' }}>{notice}</p> : null}
           {loading ? <p style={muted}>Loading published events…</p> : worldId && !error && events.length === 0 ? <p style={muted}>No upcoming published events were found for this world.</p> : null}
