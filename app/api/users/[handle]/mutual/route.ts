@@ -46,7 +46,7 @@ export async function GET(_request: Request, context: { params: Promise<{ handle
     if (mutual) return NextResponse.json({ status: "accepted", connectionId: mutual.id });
     const incoming = rows.find((row) => String(row.requesterId) === String(target.id) && String(row.recipientId) === String(session.id) && row.status === "pending");
     if (incoming) return NextResponse.json({ status: "incoming_pending", requestId: incoming.id });
-    const outgoing = rows.find((row: any) => String(row.requesterId) === String(session.id) && String(row.recipientId) === String(target.id) && row.status === "pending");
+    const outgoing = rows.find((row) => String(row.requesterId) === String(session.id) && String(row.recipientId) === String(target.id) && row.status === "pending");
     if (outgoing) return NextResponse.json({ status: "outgoing_pending", requestId: outgoing.id });
     return NextResponse.json({ status: "none" });
   } catch (error) {
