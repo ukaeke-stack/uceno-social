@@ -16,7 +16,8 @@ type EventItem = {
   myAttendance?: 'going' | 'interested' | 'cancelled' | null;
 };
 
-type Wallet = { earnedBalance: number | string; purchasedBalance: number | string };\ntype World = { id: string; slug: string; name: string; description: string; visibility: string; region: string; maxPlayers: number; membershipRole: string; isOwner: boolean };
+type Wallet = { earnedBalance: number | string; purchasedBalance: number | string };
+type World = { id: string; slug: string; name: string; description: string; visibility: string; region: string; maxPlayers: number; membershipRole: string; isOwner: boolean };
 
 const panel: React.CSSProperties = { background: '#fff', border: '1px solid #e7eaf0', borderRadius: 18, padding: 18 };
 const muted: React.CSSProperties = { color: '#667085' };
@@ -26,6 +27,9 @@ export default function ActivitiesPage() {
   const [worldId, setWorldId] = useState('');
   const [events, setEvents] = useState<EventItem[]>([]);
   const [wallet, setWallet] = useState<Wallet | null>(null);
+  const [worlds, setWorlds] = useState<World[]>([]);
+  const [worldsLoading, setWorldsLoading] = useState(true);
+  const [worldsError, setWorldsError] = useState('');
   const [loading, setLoading] = useState(false);
   const [walletLoading, setWalletLoading] = useState(true);
   const [error, setError] = useState('');
