@@ -307,3 +307,14 @@ test("team completion aborts if persisted allocations disagree with the determin
   assert.equal(db.calls.some(call => call.query.includes("reward_issued_at IS NULL")), false,
     "a mismatched allocation must not be marked as successfully issued");
 });
+
+
+test("Unity treasure HUD displays persisted team reward receipts in history", () => {
+  const hud = readFileSync(new URL("../../../unity/UCENOVirtualWorld/Assets/UCENO/Scripts/TreasureHuntHud.cs", import.meta.url), "utf8");
+  assert.match(hud, /TreasureTeamRewardHistoryReceived\s*\+=\s*HandleTeamRewardHistory/);
+  assert.match(hud, /TreasureTeamRewardHistoryReceived\s*-=\s*HandleTeamRewardHistory/);
+  assert.match(hud, /teamRewards\s*=\s*receipts\s*\?\?\s*new GatewayTreasureTeamRewardReceipt\[0\]/);
+  assert.match(hud, /TEAM REWARD HISTORY/);
+  assert.match(hud, /receipt\.rewardEarnedCredits/);
+  assert.match(hud, /receipt\.contributionPoints/);
+});
