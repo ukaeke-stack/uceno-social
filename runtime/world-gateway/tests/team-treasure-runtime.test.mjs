@@ -265,10 +265,17 @@ function completedTeamDb({ allocationAmounts = ["7", "4"], ledgerAmounts = ["7",
 
 test("final team clue conserves the complete Earned Credits reward across verified contributors", async () => {
   const db = completedTeamDb();
-  const result = await recordTeamTreasureDiscovery(db,
-    { id: userId, worldId, x: 1, y: 1, z: 1 },
-    { id: "arch-a", cityId: "solsticebay", districtId: "central" },
-    now, secret, instanceId, userId, 1);
+  let result;
+  try {
+    result = await recordTeamTreasureDiscovery(db,
+      { id: userId, worldId, x: 1, y: 1, z: 1 },
+      { id: "arch-a", cityId: "solsticebay", districtId: "central" },
+      now, secret, instanceId, userId, 1);
+  } catch (error) {
+    error.message += "\\nSQL calls:\\n" + db.calls.map((call, index) =>
+      index + ": " + call.query.replace(/\\s+/g, " ").trim()).join("\\n");
+    throw error;
+  }
 
   assert.equal(result.handled, true);
   assert.equal(result.discovered, true);
