@@ -6,8 +6,101 @@ import argparse
 import json
 import sys
 from pathlib import Path
+from typing import Any
 
 from jsonschema import Draft202012Validator, FormatChecker
+
+
+def validate_pipeline_evidence(instance: dict[str, Any]) -> list[str]:
+    """Enforce evidence required by advanced states; schema shape alone is insufficient."""
+    pipeline = instance.get("pipeline", {})
+    status = pipeline.get("status")
+    source = instance.get("source", {})
+    technical = instance.get("technical", {})
+    review = instance.get("review", {})
+    unity = instance.get("unity", {})
+    failures: list[str] = []
+
+    def require(condition: bool, field: str, message: str) -> None:
+        if not condition:
+            failures.append(f"{field}: {message}")
+
+    if status in {
+        "source_verified", "downloaded_verified", "technical_review_passed",
+        "art_review_approved", "unity_imported", "prefab_approved",
+        "scene_integrated", "performance_passed", "release_candidate", "published",
+    }:
+        require(source.get("commercial_use_verified") is True, "source.commercial_use_verified",
+                "must be true before an asset advances beyond discovered")
+
+    if status in {
+        "downloaded_verified", "technical_review_passed", "art_review_approved",
+        "unity_imported", "prefab_approved", "scene_integrated",
+        "performance_passed", "release_candidate", "published",
+    }:
+        require(bool(instance.get("file", {}).get("source_path")), "file.source_path",
+                "must identify the verified local source file")
+
+    if status in {
+        "technical_review_passed", "art_review_approved", "unity_imported",
+        "prefab_approved", "scene_integrated", "performance_passed",
+        "release_candidate", "published",
+    }:
+        dimensions = technical.get("real_world_dimensions_m")
+        require(isinstance(dimensions, list) and len(dimensions) == 3,
+                "technical.real_world_dimensions_m", "three measured dimensions are required")
+        require(isinstance(technical.get("polygon_count"), int) and technical["polygon_count"] > 0,
+                "technical.polygon_count", "a measured positive polygon count is required")
+        require(technical.get("has_uvs") is True, "technical.has_uvs", "must be verified true")
+        require(technical.get("has_textures") is True, "technical.has_textures", "must be verified true")
+        require(technical.get("dependencies_verified") is True,
+                "technical.dependencies_verified", "must be verified true")
+
+    if status in {
+        "art_review_approved", "unity_imported", "prefab_approved",
+        "scene_integrated", "performance_passed", "release_candidate", "published",
+    }:
+        require(review.get("art_status") == "approved", "review.art_status",
+                "human art approval is required")
+        require(review.get("city_fit") == "approved", "review.city_fit",
+                "city-fit approval is required")
+        require(bool(review.get("reviewer")), "review.reviewer", "reviewer identity is required")
+        require(bool(review.get("reviewed_at")), "review.reviewed_at", "review timestamp is required")
+        require(bool(review.get("review_notes")), "review.review_notes", "review evidence is required")
+
+    if status in {
+        "unity_imported", "prefab_approved", "scene_integrated",
+        "performance_passed", "release_candidate", "published",
+    }:
+        require(unity.get("import_status") == "passed", "unity.import_status",
+                "successful Unity import evidence is required")
+        require(bool(unity.get("unity_version")), "unity.unity_version", "Unity version is required")
+        require(bool(unity.get("imported_asset_path")), "unity.imported_asset_path",
+                "imported asset path is required")
+
+    if status in {"prefab_approved", "scene_integrated", "performance_passed", "release_candidate", "published"}:
+        require(bool(unity.get("prefab_path")), "unity.prefab_path", "approved prefab path is required")
+        require(bool(unity.get("prefab_guid")), "unity.prefab_guid", "stable prefab GUID is required")
+
+    if status in {"scene_integrated", "performance_passed", "release_candidate", "published"}:
+        require(bool(unity.get("scene_paths")), "unity.scene_paths",
+                "at least one integrated scene path is required")
+
+    if status in {"release_candidate", "published"}:
+        require(bool(unity.get("addressables_group")), "unity.addressables_group",
+                "Addressables group is required")
+        require(bool(unity.get("addressable_key")), "unity.addressable_key",
+                "Addressables key is required")
+
+    if status == "published":
+        require(bool(pipeline.get("content_version")), "pipeline.content_version",
+                "published content version is required")
+        require(bool(pipeline.get("published_at")), "pipeline.published_at",
+                "publication timestamp is required")
+        require(bool(pipeline.get("ci_run_url")), "pipeline.ci_run_url",
+                "successful release evidence URL is required")
+
+    return failures
 
 
 def validate(schema_path: Path, manifest_paths: list[Path]) -> list[str]:
@@ -21,10 +114,14 @@ def validate(schema_path: Path, manifest_paths: list[Path]) -> list[str]:
         except (OSError, json.JSONDecodeError) as exc:
             failures.append(f"{path}: cannot read valid JSON: {exc}")
             continue
+        if not isinstance(instance, dict):
+            failures.append(f"{path}:$: manifest root must be an object")
+            continue
         errors = sorted(validator.iter_errors(instance), key=lambda error: list(map(str, error.absolute_path)))
         for error in errors:
             location = ".".join(map(str, error.absolute_path)) or "$"
             failures.append(f"{path}:{location}: {error.message}")
+        failures.extend(f"{path}:{error}" for error in validate_pipeline_evidence(instance))
     return failures
 
 
