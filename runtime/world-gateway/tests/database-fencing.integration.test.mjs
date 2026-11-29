@@ -14,7 +14,14 @@ const migrations = [
   "033_activity_gateway_transfer_tickets.sql",
   "034_activity_transfer_host_fencing.sql",
   "035_world_realtime_consumer_offsets.sql",
-  "036_gateway_process_fencing.sql"
+  "036_gateway_process_fencing.sql",
+  "037_daily_missions_treasure_rewards.sql",
+  "038_treasure_distribution_and_private_routes.sql",
+  "039_private_treasure_route_discoveries.sql",
+  "040_treasure_team_rewards.sql",
+  "041_treasure_collectible_inventory.sql",
+  "042_treasure_schedule_templates.sql",
+  "043_virtual_world_city_assignment.sql"
 ];
 
 test("PostgreSQL session and activity fencing integration", { skip: !databaseUrl }, async t => {
@@ -31,7 +38,7 @@ test("PostgreSQL session and activity fencing integration", { skip: !databaseUrl
     await admin`CREATE SCHEMA ${ident}`;
     await withSchema(async tx => {
       await tx`CREATE TABLE users (id UUID PRIMARY KEY)`;
-      await tx`CREATE TABLE virtual_worlds (id UUID PRIMARY KEY)`;
+      await tx`CREATE TABLE virtual_worlds (id UUID PRIMARY KEY, status TEXT NOT NULL DEFAULT 'published')`;
       await tx`CREATE TABLE virtual_world_instances (
         id UUID PRIMARY KEY, status TEXT NOT NULL, heartbeat_at TIMESTAMPTZ, endpoint TEXT,
         current_players INTEGER NOT NULL DEFAULT 0, capacity INTEGER NOT NULL DEFAULT 64

@@ -368,6 +368,21 @@ test("two real gateway processes: primary loss leaves the replacement process re
       session_id UUID NOT NULL, generation BIGINT NOT NULL, updated_at TIMESTAMPTZ NOT NULL,
       PRIMARY KEY (world_id, user_id)
     )`);
+    await admin.begin(async tx => {
+      await tx.unsafe(`SET LOCAL search_path TO "${schema}", public`);
+      for (const migration of [
+        "037_daily_missions_treasure_rewards.sql",
+        "038_treasure_distribution_and_private_routes.sql",
+        "039_private_treasure_route_discoveries.sql",
+        "040_treasure_team_rewards.sql",
+        "041_treasure_collectible_inventory.sql",
+        "042_treasure_schedule_templates.sql",
+        "043_virtual_world_city_assignment.sql"
+      ]) {
+        const path = new URL(`../../../db/migrations/${migration}`, import.meta.url);
+        await tx.unsafe(readFileSync(path, "utf8"));
+      }
+    });
     await admin.unsafe(`INSERT INTO "${schema}".virtual_world_instances (id, status, endpoint)
       VALUES ($1::uuid, 'ready', $2), ($3::uuid, 'ready', $4), ($5::uuid, 'ready', $6)`,
       [instanceA, `http://127.0.0.1:${portA}`, instanceB, `http://127.0.0.1:${portB}`, instanceC, "http://127.0.0.1:1"]);
