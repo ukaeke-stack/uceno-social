@@ -60,8 +60,8 @@ export async function GET(_request: Request, context: { params: Promise<{ handle
           ORDER BY updated_at DESC LIMIT 2`) as unknown as MutualConnectionRow[];
         if (mutualRows.some((row) => row.status === "accepted")) mutualStatus = "accepted";
         else {
-          const incoming = mutualRows.find((row: any) => String(row.requesterId) === String(users[0].id) && String(row.recipientId) === String(session.id) && row.status === "pending");
-          const outgoing = mutualRows.find((row: any) => String(row.requesterId) === String(session.id) && String(row.recipientId) === String(users[0].id) && row.status === "pending");
+          const incoming = mutualRows.find((row) => String(row.requesterId) === String(users[0].id) && String(row.recipientId) === String(session.id) && row.status === "pending");
+          const outgoing = mutualRows.find((row) => String(row.requesterId) === String(session.id) && String(row.recipientId) === String(users[0].id) && row.status === "pending");
           if (incoming) { mutualStatus = "incoming_pending"; mutualRequestId = String(incoming.id); }
           else if (outgoing) { mutualStatus = "outgoing_pending"; mutualRequestId = String(outgoing.id); }
         }
