@@ -17,7 +17,10 @@ class CityArchitectureSourceQualityTests(unittest.TestCase):
             "cities": {
                 "SolsticeBay": {
                     "tevy_textured_lod0_count": 2,
-                    "tevy_lods": [{"slug": "coastal-house"}, {"slug": "harbour-hotel"}],
+                    "tevy_lods": [
+                        {"slug": "coastal-house", "lods": {"0": {"embedded_image_count": 1}}},
+                        {"slug": "harbour-hotel", "lods": {"0": {"embedded_image_count": 1}}},
+                    ],
                     "3dassets_textured_count": 0,
                     "3dassets_models": [
                         {"slug": "untextured-office", "embedded_image_count": 0},
@@ -34,7 +37,7 @@ class CityArchitectureSourceQualityTests(unittest.TestCase):
         self.assertEqual(result["status"], "blocked_texture_evidence")
         self.assertEqual(
             result["textureless_3dassets_models"],
-            [{"city": "SolsticeBay", "slug": "untextured-office"}],
+            [{"source": "3dassets", "city": "SolsticeBay", "slug": "untextured-office"}],
         )
 
     def test_all_models_with_texture_evidence_are_not_misreported_as_blocked(self):
@@ -42,7 +45,9 @@ class CityArchitectureSourceQualityTests(unittest.TestCase):
             "cities": {
                 "AuroraHeights": {
                     "tevy_textured_lod0_count": 1,
-                    "tevy_lods": [{"slug": "alpine-hotel"}],
+                    "tevy_lods": [
+                        {"slug": "alpine-hotel", "lods": {"0": {"embedded_image_count": 1}}}
+                    ],
                     "3dassets_textured_count": 1,
                     "3dassets_models": [
                         {"slug": "mountain-village", "embedded_image_count": 3}
