@@ -5,6 +5,8 @@ import { z } from "zod";
 
 export const runtime = "nodejs";
 
+type MutualConnectionRow = { id: string; requesterId: string; recipientId: string; status: string };
+
 export async function GET(_request: Request, context: { params: Promise<{ handle: string }> }) {
   const { handle } = await context.params;
   const normalizedHandle = handle.toLowerCase();
@@ -46,14 +48,14 @@ export async function GET(_request: Request, context: { params: Promise<{ handle
       if (callerRows[0]?.accountType === "page") {
         mutualStatus = "page_account";
       } else {
-        const mutualRows = await sql`SELECT id, requester_id AS "requesterId", recipient_id AS "recipientId", status
+        const mutualRows = (await sql`SELECT id, requester_id AS "requesterId", recipient_id AS "recipientId", status
           FROM mutual_connections
           WHERE (requester_id = ${session.id}::uuid AND recipient_id = ${users[0].id}::uuid)
              OR (requester_id = ${users[0].id}::uuid AND recipient_id = ${session.id}::uuid)
-          ORDER BY updated_at DESC LIMIT 2`;
-        if (mutualRows.some((row: any) => row.status === "accepted")) mutualStatus = "accepted";
+          ORDER BY updated_at DESC LIMIT 2`) as MutualConnectionRow[];
+        if (mutualRows.some((row) => row.status === "accepted")) mutualStatus = "accepted";
         else {
-          const incoming = mutualRows.find((row: any) => String(row.requesterId) === String(users[0].id) && String(row.recipientId) === String(session.id) && row.status === "pending");
+          const incoming = mutualRows.find((row) => String(row.requesterId) === String(users[0].id) && String(row.recipientId) === String(session.id) && row.status === "pending");
           const outgoing = mutualRows.find((row: any) => String(row.requesterId) === String(session.id) && String(row.recipientId) === String(users[0].id) && row.status === "pending");
           if (incoming) { mutualStatus = "incoming_pending"; mutualRequestId = String(incoming.id); }
           else if (outgoing) { mutualStatus = "outgoing_pending"; mutualRequestId = String(outgoing.id); }
