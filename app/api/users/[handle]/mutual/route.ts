@@ -49,9 +49,9 @@ export async function GET(_request: Request, context: { params: Promise<{ handle
       ORDER BY updated_at DESC LIMIT 2`) as unknown as MutualConnectionRow[];
     const mutual = rows.find((row) => row.status === "accepted");
     if (mutual) return NextResponse.json({ status: "accepted", connectionId: mutual.id });
-    const incoming = rows.find((row: any) => String(row.requesterId) === String(target.id) && String(row.recipientId) === String(session.id) && row.status === "pending");
+    const incoming = rows.find((row) => String(row.requesterId) === String(target.id) && String(row.recipientId) === String(session.id) && row.status === "pending");
     if (incoming) return NextResponse.json({ status: "incoming_pending", requestId: incoming.id });
-    const outgoing = rows.find((row: any) => String(row.requesterId) === String(session.id) && String(row.recipientId) === String(target.id) && row.status === "pending");
+    const outgoing = rows.find((row) => String(row.requesterId) === String(session.id) && String(row.recipientId) === String(target.id) && row.status === "pending");
     if (outgoing) return NextResponse.json({ status: "outgoing_pending", requestId: outgoing.id });
     return NextResponse.json({ status: "none" });
   } catch (error) {
@@ -84,11 +84,11 @@ export async function POST(request: Request, context: { params: Promise<{ handle
         WHERE (requester_id = ${session.id}::uuid AND recipient_id = ${target.id}::uuid)
            OR (requester_id = ${target.id}::uuid AND recipient_id = ${session.id}::uuid)
         ORDER BY updated_at DESC LIMIT 2`) as unknown as MutualConnectionRow[];
-      if (existing.some((row: any) => row.status === "accepted")) return NextResponse.json({ status: "accepted" });
-      if (existing.some((row: any) => String(row.requesterId) === String(target.id) && String(row.recipientId) === String(session.id) && row.status === "pending")) {
+      if (existing.some((row) => row.status === "accepted")) return NextResponse.json({ status: "accepted" });
+      if (existing.some((row) => String(row.requesterId) === String(target.id) && String(row.recipientId) === String(session.id) && row.status === "pending")) {
         return NextResponse.json({ error: "This person has already sent you a request. Accept it from their profile." }, { status: 409 });
       }
-      const prior = existing.find((row: any) => String(row.requesterId) === String(session.id) && String(row.recipientId) === String(target.id));
+      const prior = existing.find((row) => String(row.requesterId) === String(session.id) && String(row.recipientId) === String(target.id));
       let requestId: string;
       if (prior) {
         const changed = await sql`UPDATE mutual_connections SET status = 'pending', updated_at = NOW() WHERE id = ${prior.id} RETURNING id`;
