@@ -235,7 +235,6 @@ function completedTeamDb({ allocationAmounts = ["7", "4"], ledgerAmounts = ["7",
         if (query.includes("INSERT INTO virtual_world_treasure_team_discoveries")) return [{ id: "discovery-id" }];
         if (query.includes("SELECT COUNT(*)::integer AS total") &&
             query.includes("virtual_world_treasure_global_claims")) return [{ total: 0 }];
-        if (query.includes("contribution_points AS points")) return members;
         if (query.includes("virtual_world_treasure_team_reward_allocations") &&
             query.includes("amount::text AS amount") && query.includes("SELECT")) {
           return [
@@ -243,6 +242,7 @@ function completedTeamDb({ allocationAmounts = ["7", "4"], ledgerAmounts = ["7",
             { userId: secondUserId, points: 1, amount: allocationAmounts[1] }
           ];
         }
+        if (query.includes("contribution_points AS points")) return members;
         if (query.includes("virtual_world_earned_credit_ledger") &&
             query.includes("idempotency_key LIKE") && query.includes("SELECT")) {
           return [
