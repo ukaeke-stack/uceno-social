@@ -13,6 +13,7 @@ namespace UCENO.VirtualWorld
         private readonly List<ClueEntry> clues = new List<ClueEntry>();
         private GatewayTreasureInventoryItem[] inventory = new GatewayTreasureInventoryItem[0];
         private GatewayTreasureHistoryItem[] history = new GatewayTreasureHistoryItem[0];
+        private GatewayTreasureTeamRewardReceipt[] teamRewards = new GatewayTreasureTeamRewardReceipt[0];
         private bool visible;
         private bool showInventory;
         private bool showHistory;
@@ -45,6 +46,7 @@ namespace UCENO.VirtualWorld
             gateway.TreasureDiscoveryReceived += HandleDiscovery;
             gateway.TreasureInventoryReceived += HandleInventory;
             gateway.TreasureHistoryReceived += HandleHistory;
+            gateway.TreasureTeamRewardHistoryReceived += HandleTeamRewardHistory;
             gateway.TreasureRejected += HandleRejected;
         }
 
@@ -59,6 +61,7 @@ namespace UCENO.VirtualWorld
             gateway.TreasureDiscoveryReceived -= HandleDiscovery;
             gateway.TreasureInventoryReceived -= HandleInventory;
             gateway.TreasureHistoryReceived -= HandleHistory;
+            gateway.TreasureTeamRewardHistoryReceived -= HandleTeamRewardHistory;
             gateway.TreasureRejected -= HandleRejected;
         }
 
@@ -151,6 +154,11 @@ namespace UCENO.VirtualWorld
             history = hunts ?? new GatewayTreasureHistoryItem[0];
         }
 
+        private void HandleTeamRewardHistory(GatewayTreasureTeamRewardReceipt[] receipts)
+        {
+            teamRewards = receipts ?? new GatewayTreasureTeamRewardReceipt[0];
+        }
+
         private void HandleRejected(string code)
         {
             if (!string.IsNullOrWhiteSpace(code))
@@ -207,6 +215,19 @@ namespace UCENO.VirtualWorld
                     GUILayout.Label(item.discoveredClues + "/" + item.totalClues +
                         " clues  |  Earned Credits: " + item.rewardEarnedCredits);
                     if (!string.IsNullOrEmpty(item.completedAt)) GUILayout.Label("Completed: " + item.completedAt);
+                    GUILayout.EndVertical();
+                }
+                GUILayout.Space(10f);
+                GUILayout.Label("TEAM REWARD HISTORY");
+                if (teamRewards.Length == 0) GUILayout.Label("No team rewards recorded yet.");
+                foreach (GatewayTreasureTeamRewardReceipt receipt in teamRewards)
+                {
+                    if (receipt == null) continue;
+                    GUILayout.BeginVertical(GUI.skin.box);
+                    GUILayout.Label(receipt.title + "  |  TEAM REWARD");
+                    GUILayout.Label("Your Earned Credits share: " + receipt.rewardEarnedCredits);
+                    GUILayout.Label("Contribution points: " + receipt.contributionPoints);
+                    if (!string.IsNullOrEmpty(receipt.awardedAt)) GUILayout.Label("Awarded: " + receipt.awardedAt);
                     GUILayout.EndVertical();
                 }
             }

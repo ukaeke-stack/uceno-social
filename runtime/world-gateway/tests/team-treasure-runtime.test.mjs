@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { createTreasureTeam, joinTreasureTeam, recordTeamTreasureDiscovery } from "../dist/team-treasure-runtime.js";
 
 const huntId = "123e4567-e89b-42d3-a456-426614174010";
@@ -306,4 +307,15 @@ test("team completion aborts if persisted allocations disagree with the determin
   );
   assert.equal(db.calls.some(call => call.query.includes("reward_issued_at IS NULL")), false,
     "a mismatched allocation must not be marked as successfully issued");
+});
+
+
+test("Unity treasure HUD displays persisted team reward receipts in history", () => {
+  const hud = readFileSync(new URL("../../../unity/UCENOVirtualWorld/Assets/UCENO/Scripts/TreasureHuntHud.cs", import.meta.url), "utf8");
+  assert.match(hud, /TreasureTeamRewardHistoryReceived\s*\+=\s*HandleTeamRewardHistory/);
+  assert.match(hud, /TreasureTeamRewardHistoryReceived\s*-=\s*HandleTeamRewardHistory/);
+  assert.match(hud, /teamRewards\s*=\s*receipts\s*\?\?\s*new GatewayTreasureTeamRewardReceipt\[0\]/);
+  assert.match(hud, /TEAM REWARD HISTORY/);
+  assert.match(hud, /receipt\.rewardEarnedCredits/);
+  assert.match(hud, /receipt\.contributionPoints/);
 });
