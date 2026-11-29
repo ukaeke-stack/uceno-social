@@ -2214,6 +2214,11 @@ wss.on("connection", async (socket: WebSocket) => {
       });
     }
 
+    // Restore private and shared team clues after every successful join or
+    // reconnect. Previously this only ran after hunt mutations, so a player
+    // reconnecting could lose the active clue HUD until another interaction.
+    void pushPrivateTreasureHints(player);
+
     let releaseStarted = false;
     const releaseSeats = async () => {
       if (releaseStarted) return;
