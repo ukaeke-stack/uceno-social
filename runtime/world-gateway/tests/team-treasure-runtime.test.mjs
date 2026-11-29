@@ -226,7 +226,7 @@ function completedTeamDb({ allocationAmounts = ["7", "4"], ledgerAmounts = ["7",
       unsafe: async (query, params = []) => {
         calls.push({ query, params });
         if (query.includes("FROM virtual_world_instances")) return [{ id: instanceId }];
-        if (query.includes("FROM virtual_world_treasure_team_members AS member")) return [{
+        if (query.includes("hunt.reward_earned_credits AS reward")) return [{
           huntId, teamId, ownerUserId: userId, reward: "11", maxRewardClaims: null,
           sequence: 1, spawnPointId, status: "active"
         }];
@@ -235,15 +235,16 @@ function completedTeamDb({ allocationAmounts = ["7", "4"], ledgerAmounts = ["7",
         if (query.includes("INSERT INTO virtual_world_treasure_team_discoveries")) return [{ id: "discovery-id" }];
         if (query.includes("SELECT COUNT(*)::integer AS total") &&
             query.includes("virtual_world_treasure_global_claims")) return [{ total: 0 }];
-        if (query.includes("SELECT user_id AS \"userId\", contribution_points AS points")) return members;
-        if (query.includes("FROM virtual_world_treasure_team_reward_allocations")) {
+        if (query.includes("virtual_world_treasure_team_reward_allocations") &&
+            query.includes("amount::text AS amount") && query.includes("SELECT")) {
           return [
             { userId, points: 2, amount: allocationAmounts[0] },
             { userId: secondUserId, points: 1, amount: allocationAmounts[1] }
           ];
         }
-        if (query.includes("FROM virtual_world_earned_credit_ledger") &&
-            query.includes("idempotency_key LIKE")) {
+        if (query.includes("contribution_points AS points")) return members;
+        if (query.includes("virtual_world_earned_credit_ledger") &&
+            query.includes("idempotency_key LIKE") && query.includes("SELECT")) {
           return [
             { userId, amount: ledgerAmounts[0] },
             { userId: secondUserId, amount: ledgerAmounts[1] }
@@ -264,10 +265,17 @@ function completedTeamDb({ allocationAmounts = ["7", "4"], ledgerAmounts = ["7",
 
 test("final team clue conserves the complete Earned Credits reward across verified contributors", async () => {
   const db = completedTeamDb();
-  const result = await recordTeamTreasureDiscovery(db,
-    { id: userId, worldId, x: 1, y: 1, z: 1 },
-    { id: "arch-a", cityId: "solsticebay", districtId: "central" },
-    now, secret, instanceId, userId, 1);
+  let result;
+  try {
+    result = await recordTeamTreasureDiscovery(db,
+      { id: userId, worldId, x: 1, y: 1, z: 1 },
+      { id: "arch-a", cityId: "solsticebay", districtId: "central" },
+      now, secret, instanceId, userId, 1);
+  } catch (error) {
+    error.message += "\\nSQL calls:\\n" + db.calls.map((call, index) =>
+      index + ": " + call.query.replace(/\\s+/g, " ").trim()).join("\\n");
+    throw error;
+  }
 
   assert.equal(result.handled, true);
   assert.equal(result.discovered, true);
