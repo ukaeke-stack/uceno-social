@@ -208,3 +208,94 @@ test("team assignment secrets are validated by UTF-8 byte length and runtime typ
   assert.equal(opened, true);
   assert.equal(unicodeSecret.code, "team_hunt_unavailable");
 });
+
+
+const secondUserId = "123e4567-e89b-42d3-a456-426614174015";
+const instanceId = "123e4567-e89b-42d3-a456-426614174014";
+const spawnPointId = "223e4567-e89b-42d3-a456-426614174020";
+
+function completedTeamDb({ allocationAmounts = ["7", "4"], ledgerAmounts = ["7", "4"] } = {}) {
+  const calls = [];
+  const members = [
+    { userId, points: 2 },
+    { userId: secondUserId, points: 1 }
+  ];
+  const db = {
+    calls,
+    begin: async fn => fn({
+      unsafe: async (query, params = []) => {
+        calls.push({ query, params });
+        if (query.includes("FROM virtual_world_instances")) return [{ id: instanceId }];
+        if (query.includes("FROM virtual_world_treasure_team_members AS member")) return [{
+          huntId, teamId, ownerUserId: userId, reward: "11", maxRewardClaims: null,
+          sequence: 1, spawnPointId, status: "active"
+        }];
+        if (query.includes("SELECT COUNT(*)::integer AS total") &&
+            query.includes("virtual_world_treasure_team_assignments")) return [{ total: 2 }];
+        if (query.includes("INSERT INTO virtual_world_treasure_team_discoveries")) return [{ id: "discovery-id" }];
+        if (query.includes("SELECT COUNT(*)::integer AS total") &&
+            query.includes("virtual_world_treasure_global_claims")) return [{ total: 0 }];
+        if (query.includes("SELECT user_id AS \"userId\", contribution_points AS points")) return members;
+        if (query.includes("FROM virtual_world_treasure_team_reward_allocations")) {
+          return [
+            { userId, points: 2, amount: allocationAmounts[0] },
+            { userId: secondUserId, points: 1, amount: allocationAmounts[1] }
+          ];
+        }
+        if (query.includes("FROM virtual_world_earned_credit_ledger") &&
+            query.includes("idempotency_key LIKE")) {
+          return [
+            { userId, amount: ledgerAmounts[0] },
+            { userId: secondUserId, amount: ledgerAmounts[1] }
+          ];
+        }
+        if (query.includes("SELECT user_id AS \"userId\" FROM virtual_world_treasure_team_members")) {
+          return members.map(member => ({ userId: member.userId }));
+        }
+        if (query.includes("FROM virtual_world_treasure_reward_items")) return [];
+        if (query.includes("UPDATE virtual_world_treasure_team_progress") &&
+            query.includes("reward_issued_at")) return [{ team_id: teamId }];
+        return [];
+      }
+    })
+  };
+  return db;
+}
+
+test("final team clue conserves the complete Earned Credits reward across verified contributors", async () => {
+  const db = completedTeamDb();
+  const result = await recordTeamTreasureDiscovery(db,
+    { id: userId, worldId, x: 1, y: 1, z: 1 },
+    { id: "arch-a", cityId: "solsticebay", districtId: "central" },
+    now, secret, instanceId, userId, 1);
+
+  assert.equal(result.handled, true);
+  assert.equal(result.discovered, true);
+  assert.equal(result.completed, true);
+  assert.equal(result.rewardEarnedCredits, "7");
+  assert.equal(result.teamId, teamId);
+
+  const allocationInsert = db.calls.find(call =>
+    call.query.includes("INSERT INTO virtual_world_treasure_team_reward_allocations"));
+  assert.ok(allocationInsert, "every verified contributor must receive a persisted allocation");
+  const ledgerInsert = db.calls.filter(call =>
+    call.query.includes("INSERT INTO virtual_world_earned_credit_ledger"));
+  assert.equal(ledgerInsert.length, 2, "each positive share must be credited exactly once");
+  assert.ok(db.calls.some(call => call.query.includes("pg_advisory_xact_lock")),
+    "the final reward-claim cap section must be serialized");
+  assert.ok(db.calls.some(call => call.query.includes("reward_issued_at IS NULL")),
+    "the completion receipt must only be issued once");
+});
+
+test("team completion aborts if persisted allocations disagree with the deterministic split", async () => {
+  const db = completedTeamDb({ allocationAmounts: ["8", "3"] });
+  await assert.rejects(
+    () => recordTeamTreasureDiscovery(db,
+      { id: userId, worldId, x: 1, y: 1, z: 1 },
+      { id: "arch-a", cityId: "solsticebay", districtId: "central" },
+      now, secret, instanceId, userId, 1),
+    /team_treasure_allocation_integrity_mismatch/
+  );
+  assert.equal(db.calls.some(call => call.query.includes("reward_issued_at IS NULL")), false,
+    "a mismatched allocation must not be marked as successfully issued");
+});
