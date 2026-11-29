@@ -35,3 +35,16 @@ test("Unity treasure HUD lets players refresh team hunts and copy invite IDs", (
   assert.match(hud, /GUIUtility\.systemCopyBuffer = activeTeamId/);
   assert.match(hud, /Team invite ID copied/);
 });
+
+
+test("active private and team clues are restored after every world join or reconnect", () => {
+  const welcomeIndex = server.indexOf('type: "welcome"');
+  const restoreIndex = server.indexOf("void pushPrivateTreasureHints(player);", welcomeIndex);
+  const releaseIndex = server.indexOf("let releaseStarted = false;", welcomeIndex);
+  assert.notEqual(welcomeIndex, -1, "world connection must announce the authenticated player");
+  assert.notEqual(restoreIndex, -1, "world connection must restore active private and team clues");
+  assert.ok(restoreIndex < releaseIndex, "clue restoration must be scheduled before connection teardown handlers");
+  assert.match(server, /async function pushPrivateTreasureHints\(player: Player\)/);
+  assert.match(server, /loadPrivateTreasureHints\(sql, player, Date\.now\(\), TREASURE_ASSIGNMENT_SECRET\)/);
+  assert.match(server, /loadTeamTreasureHints\(sql, player, Date\.now\(\)\)/);
+});
