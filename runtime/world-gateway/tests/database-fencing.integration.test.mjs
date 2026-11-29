@@ -14,7 +14,14 @@ const migrations = [
   "033_activity_gateway_transfer_tickets.sql",
   "034_activity_transfer_host_fencing.sql",
   "035_world_realtime_consumer_offsets.sql",
-  "036_gateway_process_fencing.sql"
+  "036_gateway_process_fencing.sql",
+  "037_daily_missions_treasure_rewards.sql",
+  "038_treasure_distribution_and_private_routes.sql",
+  "039_private_treasure_route_discoveries.sql",
+  "040_treasure_team_rewards.sql",
+  "041_treasure_collectible_inventory.sql",
+  "042_treasure_schedule_templates.sql",
+  "043_virtual_world_city_assignment.sql"
 ];
 
 test("PostgreSQL session and activity fencing integration", { skip: !databaseUrl }, async t => {
