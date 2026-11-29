@@ -566,7 +566,8 @@ def audit_3dassets(manifest, report):
 
 def source_quality_summary(report):
     """Separate binary integrity from import-relevant texture evidence."""
-    textureless = []
+    textureless_tevy = []
+    textureless_3dassets = []
     textured_total = 0
     verified_total = 0
     for city, result in report["cities"].items():
@@ -574,17 +575,30 @@ def source_quality_summary(report):
         assets_count = result["3dassets_textured_count"]
         textured_total += tevy_count + assets_count
         verified_total += len(result["tevy_lods"]) + len(result["3dassets_models"])
+        for model in result["tevy_lods"]:
+            lod0 = (model.get("lods") or {}).get("0") or {}
+            if lod0.get("embedded_image_count", 0) == 0:
+                textureless_tevy.append({
+                    "source": "tevy", "city": city, "slug": model.get("slug")
+                })
         for model in result["3dassets_models"]:
             if model["embedded_image_count"] == 0:
-                textureless.append({"city": city, "slug": model["slug"]})
+                textureless_3dassets.append({
+                    "source": "3dassets", "city": city, "slug": model["slug"]
+                })
+    textureless = textureless_tevy + textureless_3dassets
     return {
         "verified_source_models": verified_total,
         "models_with_embedded_textures": textured_total,
-        "textureless_3dassets_models": textureless,
+        "textureless_model_count": len(textureless),
+        "textureless_models": textureless,
+        "textureless_tevy_models": textureless_tevy,
+        "textureless_3dassets_models": textureless_3dassets,
         "status": "blocked_texture_evidence" if textureless else "textures_present",
         "note": (
             "Binary integrity does not establish visual approval or Unity import. "
-            "Textureless models remain unsuitable for the imported-art release gate."
+            "Every source model must have embedded texture evidence before it can "
+            "enter the imported-art review queue."
         ),
     }
 
@@ -621,7 +635,13 @@ def main():
     }
     report["source_quality"] = source_quality_summary(report)
     invalid_total = report["totals"]["tevy_invalid_models"] + report["totals"]["3dassets_invalid_models"]
-    report["audit_status"] = "rejected_assets" if invalid_total else "passed"
+    textureless_total = report["source_quality"]["textureless_model_count"]
+    if invalid_total:
+        report["audit_status"] = "rejected_assets"
+    elif textureless_total:
+        report["audit_status"] = "blocked_texture_evidence"
+    else:
+        report["audit_status"] = "passed"
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(json.dumps(report, indent=2) + "\n")
     print(json.dumps(report["totals"], sort_keys=True))
@@ -638,6 +658,11 @@ def main():
     if invalid_total:
         raise SystemExit(
             f"City asset binary audit rejected {invalid_total} model(s); "
+            f"detailed per-model evidence saved to {OUT}"
+        )
+    if textureless_total:
+        raise SystemExit(
+            f"City asset quality audit blocked {textureless_total} textureless model(s); "
             f"detailed per-model evidence saved to {OUT}"
         )
 
