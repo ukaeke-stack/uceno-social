@@ -38,7 +38,7 @@ test("PostgreSQL session and activity fencing integration", { skip: !databaseUrl
     await admin`CREATE SCHEMA ${ident}`;
     await withSchema(async tx => {
       await tx`CREATE TABLE users (id UUID PRIMARY KEY)`;
-      await tx`CREATE TABLE virtual_worlds (id UUID PRIMARY KEY)`;
+      await tx`CREATE TABLE virtual_worlds (id UUID PRIMARY KEY, status TEXT NOT NULL DEFAULT 'published')`;
       await tx`CREATE TABLE virtual_world_instances (
         id UUID PRIMARY KEY, status TEXT NOT NULL, heartbeat_at TIMESTAMPTZ, endpoint TEXT,
         current_players INTEGER NOT NULL DEFAULT 0, capacity INTEGER NOT NULL DEFAULT 64
