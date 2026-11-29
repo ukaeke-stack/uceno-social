@@ -26,3 +26,12 @@ test("team reward receipts are recoverable from history after reconnect", () => 
   assert.match(client, /GatewayTreasureTeamRewardReceipt\[\] teamRewards;/);
   assert.match(client, /TreasureTeamRewardHistoryReceived\?\.Invoke\(packet\.teamRewards \?\? Array\.Empty<GatewayTreasureTeamRewardReceipt>\(\)\)/);
 });
+
+test("Unity treasure HUD lets players refresh team hunts and copy invite IDs", () => {
+  const hud = readFileSync(new URL("../../../unity/UCENOVirtualWorld/Assets/UCENO/Scripts/TreasureHuntHud.cs", import.meta.url), "utf8");
+  assert.match(hud, /REFRESH TEAM HUNTS/);
+  assert.match(hud, /RequestTreasureTeamHunts\(\)/);
+  assert.match(hud, /COPY TEAM INVITE ID/);
+  assert.match(hud, /GUIUtility\.systemCopyBuffer = activeTeamId/);
+  assert.match(hud, /Team invite ID copied/);
+});
