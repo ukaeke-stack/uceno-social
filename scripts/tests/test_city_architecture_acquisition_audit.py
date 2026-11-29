@@ -815,5 +815,103 @@ class PolyHavenDownloadSafetyTests(unittest.TestCase):
 
 
 
+    def test_source_quality_summary_blocks_textureless_models_from_both_providers(self):
+        report = {
+            "cities": {
+                "SolsticeBay": {
+                    "tevy_textured_lod0_count": 0,
+                    "tevy_lods": [{
+                        "slug": "tevy-no-textures",
+                        "lods": {"0": {"embedded_image_count": 0}},
+                    }],
+                    "3dassets_textured_count": 0,
+                    "3dassets_models": [{
+                        "slug": "assets-no-textures",
+                        "embedded_image_count": 0,
+                    }],
+                },
+            },
+        }
+        result = audit.source_quality_summary(report)
+        self.assertEqual(result["verified_source_models"], 2)
+        self.assertEqual(result["models_with_embedded_textures"], 0)
+        self.assertEqual(result["textureless_model_count"], 2)
+        self.assertEqual(result["status"], "blocked_texture_evidence")
+        self.assertEqual(
+            {item["source"] for item in result["textureless_models"]},
+            {"tevy", "3dassets"},
+        )
+
+    def test_source_quality_summary_passes_when_lod0_models_have_embedded_textures(self):
+        report = {
+            "cities": {
+                "SolsticeBay": {
+                    "tevy_textured_lod0_count": 1,
+                    "tevy_lods": [{
+                        "slug": "tevy-textured",
+                        "lods": {"0": {"embedded_image_count": 1}},
+                    }],
+                    "3dassets_textured_count": 1,
+                    "3dassets_models": [{
+                        "slug": "assets-textured",
+                        "embedded_image_count": 2,
+                    }],
+                },
+            },
+        }
+        result = audit.source_quality_summary(report)
+        self.assertEqual(result["models_with_embedded_textures"], 2)
+        self.assertEqual(result["textureless_model_count"], 0)
+        self.assertEqual(result["status"], "textures_present")
+
+    def test_main_fails_when_binary_validity_passes_but_source_models_are_textureless(self):
+        previous = (audit.ROOT, audit.TEVY, audit.ASSETS, audit.OUT)
+        with tempfile.TemporaryDirectory() as directory:
+            root = pathlib.Path(directory)
+            audit.ROOT = root
+            audit.TEVY = root / "tevy-manifest.json"
+            audit.ASSETS = root / "assets-manifest.json"
+            audit.OUT = root / "audit.json"
+            try:
+                city_root = root / "tevy-city-architecture" / "SolsticeBay"
+                city_root.mkdir(parents=True)
+                data = glb({"asset": {"version": "2.0"}})
+                lods = []
+                for level in (0, 1, 2):
+                    filename = f"no-textures-lod{level}.glb"
+                    (city_root / filename).write_bytes(data)
+                    lods.append({
+                        "lod": level,
+                        "file": f"SolsticeBay/{filename}",
+                        "sha256": hashlib.sha256(data).hexdigest(),
+                        "bytes": len(data),
+                    })
+                tevy_cities = {
+                    city: {"selected_and_acquired": []}
+                    for city in audit.CITIES
+                }
+                tevy_cities["SolsticeBay"]["selected_and_acquired"] = [{
+                    "slug": "textureless-building",
+                    "lods": lods,
+                }]
+                asset_cities = {city: [] for city in audit.CITIES}
+                audit.TEVY.write_text(json.dumps({"cities": tevy_cities}))
+                audit.ASSETS.write_text(json.dumps({"cities": asset_cities}))
+                with self.assertRaisesRegex(SystemExit, "blocked 1 textureless model"):
+                    audit.main()
+                result = json.loads(audit.OUT.read_text())
+                self.assertEqual(result["audit_status"], "blocked_texture_evidence")
+                self.assertEqual(result["totals"]["tevy_invalid_models"], 0)
+                self.assertEqual(result["totals"]["tevy_valid_models"], 1)
+                self.assertEqual(result["source_quality"]["textureless_model_count"], 1)
+                self.assertEqual(
+                    result["source_quality"]["textureless_models"][0]["slug"],
+                    "textureless-building",
+                )
+            finally:
+                audit.ROOT, audit.TEVY, audit.ASSETS, audit.OUT = previous
+
+
+
 if __name__ == "__main__":
     unittest.main()
