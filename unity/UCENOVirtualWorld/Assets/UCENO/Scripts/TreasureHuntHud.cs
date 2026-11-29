@@ -229,7 +229,16 @@ namespace UCENO.VirtualWorld
                 if (GUILayout.Button("JOIN TEAM", GUILayout.Width(100f * scale)))
                     gateway?.RequestJoinTreasureTeam(teamIdInput.Trim());
                 GUILayout.EndHorizontal();
-                if (!string.IsNullOrEmpty(activeTeamId)) GUILayout.Label("Share this team ID: " + activeTeamId);
+                if (GUILayout.Button("REFRESH TEAM HUNTS")) gateway?.RequestTreasureTeamHunts();
+                if (!string.IsNullOrEmpty(activeTeamId))
+                {
+                    GUILayout.Label("Share this team ID with players you want to invite: " + activeTeamId);
+                    if (GUILayout.Button("COPY TEAM INVITE ID"))
+                    {
+                        GUIUtility.systemCopyBuffer = activeTeamId;
+                        teamStatus = "Team invite ID copied. Send it to the players joining your hunt.";
+                    }
+                }
                 GUILayout.Space(8f);
                 GUILayout.Label("ACTIVE CLUES");
                 if (clues.Count == 0) GUILayout.Label("No active personal or team clues.");
