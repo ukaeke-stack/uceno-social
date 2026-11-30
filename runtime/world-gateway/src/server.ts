@@ -12,6 +12,7 @@ import { parseCityDistrictCollisionManifest } from "./district-collision-policy.
 import { sameSpatialVoiceRoom, isWithinVoiceRange, isWithinVoiceRangeWithHysteresis, isValidVoiceSignal } from "./voice-policy.js";
 import { resolveInteraction, isInteractionAllowed } from "./interaction-policy.js";
 import { isPersistentObjectState } from "./district-object-policy.js";
+import { canJoinWorldEvent } from "./world-event-access-policy.js";
 import { loadInteractableRegistry, parseCityInteractableManifest, type RegisteredInteractable } from "./interactable-registry-policy.js";
 import { checkpointVersionForSession } from "./session-fence-policy.js";
 import { shouldPublishWorldSnapshot, WORLD_RELAY_BATCH_SIZE, WORLD_RELAY_POLL_INTERVAL_MS } from "./world-relay-policy.js";
@@ -1717,12 +1718,18 @@ wss.on("connection", async (socket: WebSocket) => {
           const now = Date.now();
           const starts = event ? new Date(event.startsAt).getTime() : 0;
           const ends = event ? new Date(event.endsAt).getTime() : 0;
-          const allowed = !!event && event.eventStatus === "scheduled" &&
-            event.worldStatus === "published" && !event.blocked && event.attending &&
-            event.membershipStatus !== "banned" && event.membershipStatus !== "suspended" &&
-            (event.visibility === "public" || event.membershipStatus === "active" ||
-              event.worldOwnerId === player.id) &&
-            ends > now && starts <= now + 30 * 60 * 1000;
+          const allowed = !!event && canJoinWorldEvent({
+            eventStatus: event.eventStatus,
+            worldStatus: event.worldStatus,
+            visibility: event.visibility,
+            membershipStatus: event.membershipStatus,
+            worldOwnerId: event.worldOwnerId,
+            userId: player.id,
+            blocked: event.blocked,
+            attending: event.attending,
+            startsAt: starts,
+            endsAt: ends
+          }, now);
           const destination = allowed ? readSpatialTransform(event.location) : null;
           if (!allowed || !destination) {
             send(socket, { type: "spatial_location_rejected", code: "event_join_denied_or_not_open" }); return;
