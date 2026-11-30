@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getDb } from "@/lib/db";
 import { readSession } from "@/lib/session";
+import { isWorldEventAccessAllowed } from "@/lib/world-event-access-policy.mjs";
 
 export const runtime = "nodejs";
 type Context = { params: Promise<{ eventId: string }> };
@@ -39,8 +40,7 @@ export async function POST(request: NextRequest, { params }: Context) {
     if (!event || event.worldStatus !== "published" || event.eventStatus !== "scheduled" ||
         new Date(event.endsAt).getTime() <= Date.now())
       return NextResponse.json({ error: "Event is unavailable" }, { status: 404 });
-    if (event.blocked || event.membershipStatus === "banned" || event.membershipStatus === "suspended" ||
-        (event.visibility !== "public" && event.membershipStatus !== "active" && event.ownerUserId !== session.id))
+    if (!isWorldEventAccessAllowed(event, session.id))
       return NextResponse.json({ error: "You cannot access this event" }, { status: 403 });
 
     const rows = await sql`
