@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getDb } from "@/lib/db";
 import { readSession } from "@/lib/session";
+import { canAccessWorld } from "@/lib/world-event-access.mjs";
 
 export const runtime = "nodejs";
 type Context = { params: Promise<{ eventId: string }> };
@@ -22,25 +23,15 @@ export async function POST(request: NextRequest, { params }: Context) {
   try {
     const sql = getDb();
     const events = await sql`
-      SELECT e.id, e.world_id AS "worldId", e.starts_at AS "startsAt",
-             e.ends_at AS "endsAt", e.status AS "eventStatus",
-             w.status AS "worldStatus", w.visibility, w.owner_user_id AS "ownerUserId",
-             COALESCE(m.status, 'none') AS "membershipStatus",
-             EXISTS (SELECT 1 FROM user_blocks b
-               WHERE (b.blocker_id = w.owner_user_id AND b.blocked_id = ${session.id}::uuid)
-                  OR (b.blocker_id = ${session.id}::uuid AND b.blocked_id = w.owner_user_id)) AS blocked
+      SELECT e.id, e.world_id AS "worldId", e.ends_at AS "endsAt",
+             e.status AS "eventStatus"
       FROM virtual_world_events e
-      JOIN virtual_worlds w ON w.id = e.world_id
-      LEFT JOIN virtual_world_memberships m
-        ON m.world_id = w.id AND m.user_id = ${session.id}::uuid
       WHERE e.id = ${eventId}::uuid LIMIT 1
     `;
     const event = events[0];
-    if (!event || event.worldStatus !== "published" || event.eventStatus !== "scheduled" ||
-        new Date(event.endsAt).getTime() <= Date.now())
+    if (!event || event.eventStatus !== "scheduled" || new Date(event.endsAt).getTime() <= Date.now())
       return NextResponse.json({ error: "Event is unavailable" }, { status: 404 });
-    if (event.blocked || event.membershipStatus === "banned" || event.membershipStatus === "suspended" ||
-        (event.visibility !== "public" && event.membershipStatus !== "active" && event.ownerUserId !== session.id))
+    if (!await canAccessWorld(sql, event.worldId, session.id))
       return NextResponse.json({ error: "You cannot access this event" }, { status: 403 });
 
     const rows = await sql`

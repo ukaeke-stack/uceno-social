@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getDb } from "@/lib/db";
 import { readSession } from "@/lib/session";
+import { canAccessWorld } from "@/lib/world-event-access.mjs";
 
 export const runtime = "nodejs";
 
@@ -34,27 +35,6 @@ function validSpatialLocation(value: unknown): value is { x: number; y: number; 
     typeof location.yaw === "number" && Number.isFinite(location.yaw) && location.yaw >= -360 && location.yaw <= 360;
 }
 
-async function canAccessWorld(worldId: string, userId: string) {
-  const sql = getDb();
-  const rows = await sql`
-    SELECT w.status, w.visibility, w.owner_user_id AS "ownerUserId",
-           COALESCE(m.status, 'none') AS "membershipStatus",
-           EXISTS (
-             SELECT 1 FROM user_blocks b
-             WHERE (b.blocker_id = ${userId}::uuid AND b.blocked_id = w.owner_user_id)
-                OR (b.blocker_id = w.owner_user_id AND b.blocked_id = ${userId}::uuid)
-           ) AS blocked
-    FROM virtual_worlds w
-    LEFT JOIN virtual_world_memberships m ON m.world_id = w.id AND m.user_id = ${userId}::uuid
-    WHERE w.id = ${worldId}::uuid LIMIT 1
-  `;
-  const world = rows[0];
-  if (!world || world.status !== "published" || world.blocked ||
-      world.membershipStatus === "banned" || world.membershipStatus === "suspended") return false;
-  return world.visibility === "public" ||
-    world.membershipStatus === "active" || world.ownerUserId === userId;
-}
-
 // GET /api/world-events?worldId=<uuid>
 export async function GET(request: NextRequest) {
   const session = await readSession();
@@ -62,9 +42,9 @@ export async function GET(request: NextRequest) {
   const worldId = request.nextUrl.searchParams.get("worldId") ?? "";
   if (!validUuid(worldId)) return NextResponse.json({ error: "Invalid worldId" }, { status: 400 });
   try {
-    if (!await canAccessWorld(worldId, session.id))
-      return NextResponse.json({ error: "World is unavailable" }, { status: 404 });
     const sql = getDb();
+    if (!await canAccessWorld(sql, worldId, session.id))
+      return NextResponse.json({ error: "World is unavailable" }, { status: 404 });
     const events = await sql`
       SELECT e.id, e.title, e.description, e.starts_at AS "startsAt",
              e.ends_at AS "endsAt", e.capacity, e.status,
@@ -134,9 +114,9 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    if (!await canAccessWorld(body.worldId, session.id))
-      return NextResponse.json({ error: "World is unavailable" }, { status: 404 });
     const sql = getDb();
+    if (!await canAccessWorld(sql, body.worldId, session.id))
+      return NextResponse.json({ error: "World is unavailable" }, { status: 404 });
     const access = await sql`
       SELECT w.status, w.owner_user_id AS "ownerUserId",
              COALESCE(m.status, 'none') AS "membershipStatus",
