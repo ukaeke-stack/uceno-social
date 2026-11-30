@@ -46,3 +46,21 @@
 3. Continue non-Unity-dependent gateway, activity, social, security and test work on their existing branches, while keeping production migrations and financial actions disabled.
 4. After licensed Unity Editor/workstation access is available, run the SolsticeBay import-only pilot and record actual import, prefab, visual-review and Addressables evidence before scaling to the remaining cities.
 5. Review the CI workflow guard before any future PR is allowed to trigger an Android build. The main branch's workflow is not yet changed by these draft PRs.
+
+
+## 2026-11-30 09:48 UTC acquisition artifact checkpoint
+
+- Latest architecture acquisition run: [46391503005](https://github.com/ukaeke-stack/uceno-social/actions/runs/46391503005), PR #38 head 03d697c65cf0ed194fe43af371a7e60585deae30. The run failed and uploaded artifact [15364818435](https://github.com/ukaeke-stack/uceno-social/actions/runs/46391503005/artifacts/15364818435), 52,417,160 bytes, SHA-256 cdee3108662c3e86b7e18da0ca40bf3e295516323a35abcb7705b6e4b1c2a684. The archive and its manifests, audit report and model inventory were downloaded and inspected.
+- The artifact contains 34 source-model GLBs: 24 Tevy models and 10 3DAssets.dev models. Binary/provenance audit: 34 valid model records, 72 Tevy LOD binaries, 24 textured Tevy LOD0 files. Across both sources, 26 models have embedded texture evidence and 8 3DAssets.dev models are textureless. Audit status is blocked_texture_evidence; the workflow correctly remains failed. This is source acquisition and binary evidence only—not Unity import, visual acceptance or prefabs.
+- Per-city raw source-model counts (Tevy + 3DAssets.dev): SolsticeBay 3, VerdantReach 4, NexusDelta 4, AuroraHeights 3, SaffronDunes 1, MonsoonHarbour 3, EclipseCentral 2, OriginPlains 3, AtlasFrontier 11. Texture-qualified counts: 3, 4, 4, 2, 1, 3, 2, 3, 4 respectively. All eight textureless models are in AuroraHeights (1) and AtlasFrontier (7). The 3DAssets.dev models have no three-level LOD evidence in this artifact. These are not accepted prefab counts.
+- The same head's [nine-city imported-art gate](https://github.com/ukaeke-stack/uceno-social/actions/runs/46391502934) failed. City source manifests and configured prefab files remain missing. No source manifests or prefabs were generated from candidate data to bypass the gate.
+- Provider coverage remains incomplete: Tevy supplies only 1–4 models per city against the workflow's 12-candidate target; 3D Valley produced no qualifying full-building coverage; 3DAssets.dev added models only to SolsticeBay, AuroraHeights, MonsoonHarbour and AtlasFrontier. The 34-model artifact is useful source material but does not close the nine-city release gate.
+- On this head, city-asset audit regression, home-interior source contract, content-delivery source contract, gateway source contract, humanoid-animation source contract, voice-HUD source checks, gateway tests and activity tests passed. Acquisition and imported-art gate jobs failed. These source/CI results do not establish Unity Editor compilation, scene export, Addressables publishing, visual approval or Android behavior.
+
+### Next actions from this checkpoint
+
+1. Preserve the 24 Tevy textured three-LOD source models and their manifest-pinned hashes as the strongest current architecture intake batch; review exact city fit and licence/provenance before Unity import.
+2. Reject or quarantine the eight textureless 3DAssets.dev models from the import queue until genuine texture maps are obtained from the licensed source or the models are replaced.
+3. Expand full-building acquisition for under-covered cities. AtlasFrontier's eleven raw candidates are not eleven accepted prefabs and must pass visual, LOD and collision review.
+4. Keep the 117-record imported-art gate strict. The next meaningful milestone is an actual Unity import-only pilot from a manifest-pinned, textured source model, followed by human visual review—not another catalogue count.
+5. The import-only workflow is manually dispatched and guarded by UCENO_UNITY_CONTENT_EXPORT_ENABLED; Unity licence/workstation availability remains unverified. Do not start it or claim import success without those prerequisites and explicit authorization.
