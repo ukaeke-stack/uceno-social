@@ -88,6 +88,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Verify world event visibility across API and gateway
+        run: node scripts/tests/world-event-visibility.test.mjs
       - name: Validate Unity package manifest
         run: |
           node -e "const p=require('./unity/UCENOVirtualWorld/Packages/manifest.json'); if (!p.dependencies || !p.dependencies['com.endel.nativewebsocket']) process.exit(1);"
