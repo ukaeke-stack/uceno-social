@@ -3,12 +3,20 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import sys
 from pathlib import Path
 from typing import Any
 
 from jsonschema import Draft202012Validator, FormatChecker
+
+
+DOWNLOADED_STATUSES = {
+    "downloaded_verified", "technical_review_passed", "art_review_approved",
+    "unity_imported", "prefab_approved", "scene_integrated",
+    "performance_passed", "release_candidate", "published",
+}
 
 
 def validate_pipeline_evidence(instance: dict[str, Any]) -> list[str]:
@@ -26,18 +34,12 @@ def validate_pipeline_evidence(instance: dict[str, Any]) -> list[str]:
             failures.append(f"{field}: {message}")
 
     if status in {
-        "source_verified", "downloaded_verified", "technical_review_passed",
-        "art_review_approved", "unity_imported", "prefab_approved",
-        "scene_integrated", "performance_passed", "release_candidate", "published",
+        "source_verified", *DOWNLOADED_STATUSES,
     }:
         require(source.get("commercial_use_verified") is True, "source.commercial_use_verified",
                 "must be true before an asset advances beyond discovered")
 
-    if status in {
-        "downloaded_verified", "technical_review_passed", "art_review_approved",
-        "unity_imported", "prefab_approved", "scene_integrated",
-        "performance_passed", "release_candidate", "published",
-    }:
+    if status in DOWNLOADED_STATUSES:
         require(bool(instance.get("file", {}).get("source_path")), "file.source_path",
                 "must identify the verified local source file")
 
@@ -103,10 +105,69 @@ def validate_pipeline_evidence(instance: dict[str, Any]) -> list[str]:
     return failures
 
 
-def validate(schema_path: Path, manifest_paths: list[Path]) -> list[str]:
+def validate_downloaded_file_evidence(
+    instance: dict[str, Any], source_root: Path
+) -> list[str]:
+    """Verify the real source file for every manifest that claims a verified download."""
+    if instance.get("pipeline", {}).get("status") not in DOWNLOADED_STATUSES:
+        return []
+
+    file_record = instance.get("file", {})
+    raw_path = file_record.get("source_path")
+    if not isinstance(raw_path, str) or not raw_path.strip():
+        # The pipeline evidence validator reports the missing source_path.
+        return []
+
+    if "\\" in raw_path:
+        return ["file.source_path: must use a relative POSIX path"]
+    relative_path = Path(raw_path)
+    if relative_path.is_absolute() or ".." in relative_path.parts:
+        return ["file.source_path: absolute paths and parent-directory traversal are not allowed"]
+
+    root = Path(source_root).resolve()
+    try:
+        source_file = (root / relative_path).resolve()
+        source_file.relative_to(root)
+    except (OSError, RuntimeError, ValueError):
+        return ["file.source_path: resolved source file must remain inside the configured source root"]
+
+    if not source_file.is_file():
+        return [f"file.source_path: verified source file does not exist: {raw_path}"]
+
+    try:
+        actual_bytes = source_file.stat().st_size
+        if actual_bytes != file_record.get("bytes"):
+            return [
+                f"file.bytes: manifest declares {file_record.get('bytes')} bytes, "
+                f"but the source file contains {actual_bytes}"
+            ]
+
+        digest = hashlib.sha256()
+        with source_file.open("rb") as stream:
+            for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+                digest.update(chunk)
+        actual_sha256 = digest.hexdigest()
+    except OSError as exc:
+        return [f"file.source_path: cannot read verified source file: {exc}"]
+
+    expected_sha256 = file_record.get("sha256")
+    if not isinstance(expected_sha256, str) or actual_sha256 != expected_sha256.lower():
+        return [
+            f"file.sha256: manifest checksum does not match the source file "
+            f"(actual {actual_sha256})"
+        ]
+    return []
+
+
+def validate(
+    schema_path: Path,
+    manifest_paths: list[Path],
+    source_root: Path | None = None,
+) -> list[str]:
     schema = json.loads(schema_path.read_text(encoding="utf-8"))
     Draft202012Validator.check_schema(schema)
     validator = Draft202012Validator(schema, format_checker=FormatChecker())
+    root = Path(source_root or Path.cwd()).resolve()
     failures: list[str] = []
     for path in manifest_paths:
         try:
@@ -122,15 +183,22 @@ def validate(schema_path: Path, manifest_paths: list[Path]) -> list[str]:
             location = ".".join(map(str, error.absolute_path)) or "$"
             failures.append(f"{path}:{location}: {error.message}")
         failures.extend(f"{path}:{error}" for error in validate_pipeline_evidence(instance))
+        failures.extend(f"{path}:{error}" for error in validate_downloaded_file_evidence(instance, root))
     return failures
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--schema", type=Path, default=Path("schemas/uceno-asset-manifest.schema.json"))
+    parser.add_argument(
+        "--source-root",
+        type=Path,
+        default=Path.cwd(),
+        help="Root against which file.source_path is resolved (default: current working directory).",
+    )
     parser.add_argument("manifests", nargs="+", type=Path)
     args = parser.parse_args()
-    failures = validate(args.schema, args.manifests)
+    failures = validate(args.schema, args.manifests, source_root=args.source_root)
     if failures:
         print("\n".join(failures), file=sys.stderr)
         return 1
