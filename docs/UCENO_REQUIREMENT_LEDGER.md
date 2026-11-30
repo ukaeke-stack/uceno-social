@@ -1,6 +1,6 @@
 # UCENO Social and Virtual World Requirement Ledger
 
-**Checkpoint:** 2026-11-27  
+**Checkpoint:** 2026-11-30  
 **Scope:** Preserve the complete approved product roadmap. Statuses below distinguish source implementation from CI, integration, deployment and device evidence.
 
 | Requirement | Status | Evidence | Blocker / dependency | Next action |
@@ -26,3 +26,23 @@
 - No production migration/deployment, payment activation, escrow enablement, Unity Editor build, Addressables publication, or physical Android test was performed.
 
 **Status rule:** a catalogue result or verified GLB is source material, not an imported prefab. A source-contract check is not a Unity Editor/device test. Do not promote any requirement to complete without the corresponding artifact and acceptance evidence.
+
+
+## 2026-11-30 verification checkpoint
+
+- Current repository default branch remains \`main\` at \`01a40f3484db4e5fa55bde37cad9809790be7760\`. PR [#38](https://github.com/ukaeke-stack/uceno-social/pull/38) remains draft/unmerged at \`176a8358975e2a68c075c595c9e21641625885c4\`. PR [#50](https://github.com/ukaeke-stack/uceno-social/pull/50) remains draft/unmerged; its latest head is \`c98334b5202344c562bce5555786af957f8d388a\`.
+- **Nine-city acquisition remains blocked.** The latest source-acquisition run [#523](https://github.com/ukaeke-stack/uceno-social/actions/runs/46264706261) completed with an overall failure. Tevy retained 24 complete-building candidate records with 72 LOD binaries and 24 textured LOD0 files, but per-city coverage remained only 1–4 candidates against its 12-candidate workflow target. 3DAssets.dev acquired 10 additional GLBs across four cities (Solstice 1, Aurora 1, Monsoon 1, Atlas 7); the audit found only 2 textured models and 8 textureless models. 3D Valley returned zero qualifying candidates for the nine cities. These are source candidates/binaries, not accepted city prefabs.
+- The strict imported-art release gate [#634](https://github.com/ukaeke-stack/uceno-social/actions/runs/46264706133) still fails with 117 missing/invalid source-art records: nine city \`source-manifest.json\` files plus 108 configured prefab files. No empty manifests, generated placeholders or fabricated approvals were added. The nine-city imported-art requirement remains **blocked**.
+- Poly Haven discovery [run 46356834201](https://github.com/ukaeke-stack/uceno-social/actions/runs/46356834201) inspected 522 catalogue models and returned 318 role/theme candidate matches, but zero whole-building screen candidates. It is discovery-only: no source binaries, city manifests or Unity prefabs were produced.
+- PR #50 now hardens the manifest validator: for \`downloaded_verified\` and later states, it resolves a relative source path inside a configured root and verifies that the actual file exists and matches both recorded byte size and SHA-256. It rejects missing files, size/hash mismatches, absolute paths, parent traversal, Windows separators and paths escaping the source root. Manifest validation run [#8](https://github.com/ukaeke-stack/uceno-social/actions/runs/46390633520) passed Python compilation and all 14 unit tests.
+- PR #50's UCENO CI run [#224](https://github.com/ukaeke-stack/uceno-social/actions/runs/46390633538) still fails its web build on the unrelated \`nextVitals is not iterable\` ESLint configuration issue and missing \`./treasure-distribution-policy.js\` import in the treasure runtime. Its Android shell job was skipped after adding an explicit \`workflow_dispatch\` / \`build_android=true\` guard on that feature branch.
+- **Build-safety incident:** the preceding PR #50 CI run [#223](https://github.com/ukaeke-stack/uceno-social/actions/runs/46390022517) executed an unrequested Android debug APK build because the base-branch workflow had no explicit-dispatch guard. The uploaded artifact (ID \`15362107593\`) was deleted. It was not deployed or device-tested. No further APK build was initiated in this run. The default branch remains unchanged until an authorized merge; the guard is present only on the feature branches that include it.
+- No production migration, production deployment, Paystack activation, escrow enablement, Addressables publication, Unity Editor compilation, Unity scene export, or physical Android test was performed.
+
+### Next actions
+
+1. Keep the nine-city gate strict. Expand lawful asset sourcing by functional role—complete architecture, environment pieces and dedicated landmarks—without counting components, low-poly packs or catalogue results as accepted prefabs.
+2. Consolidate actual source binaries, licence records, file sizes and checksums into the production manifest format; retain visual-review and Unity-import states as pending until those events occur.
+3. Continue non-Unity-dependent gateway, activity, social, security and test work on their existing branches, while keeping production migrations and financial actions disabled.
+4. After licensed Unity Editor/workstation access is available, run the SolsticeBay import-only pilot and record actual import, prefab, visual-review and Addressables evidence before scaling to the remaining cities.
+5. Review the CI workflow guard before any future PR is allowed to trigger an Android build. The main branch's workflow is not yet changed by these draft PRs.
