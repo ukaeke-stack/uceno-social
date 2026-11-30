@@ -9,6 +9,7 @@ const events = fs.readFileSync(path.join(root, "app/api/world-events/route.ts"),
 const attendance = fs.readFileSync(
   path.join(root, "app/api/world-events/[eventId]/attendance/route.ts"), "utf8"
 );
+const accessPolicy = fs.readFileSync(path.join(root, "lib/world-event-access-policy.mjs"), "utf8");
 
 // Keep the database-backed visibility matrix tied to the production query shape.
 assert.match(events, /LEFT JOIN virtual_world_memberships m[\s\S]*?m\.world_id = w\.id AND m\.user_id = \$\{userId\}::uuid/,
@@ -38,9 +39,9 @@ for (const [name, world, userId, expected] of [
   assert.equal(isWorldEventAccessAllowed(world, userId), expected, name);
 }
 
+assert.match(accessPolicy, /membershipStatus === "banned"/, "banned members must remain blocked");
+assert.match(accessPolicy, /membershipStatus === "suspended"/, "suspended members must remain blocked");
 for (const source of [events, attendance]) {
-  assert.match(source, /membershipStatus === "banned"/, "banned members must remain blocked");
-  assert.match(source, /membershipStatus === "suspended"/, "suspended members must remain blocked");
   assert.match(source, /blocked/, "mutual block checks must remain enforced");
 }
 
