@@ -159,7 +159,7 @@ jobs:
           if (!attendanceApi.includes('canAccessWorld(sql, event.worldId, session.id)'))
             throw new Error('Event RSVP does not enforce shared world access restrictions.');
           const worldAccess = fs.readFileSync('./lib/world-event-access.mjs', 'utf8');
-          for (const marker of ["user_blocks", "membershipStatus === 'banned'", "membershipStatus === 'suspended'", "world.visibility === 'public'"])
+          for (const marker of ["user_blocks", 'world.membershipStatus === "banned"', 'world.membershipStatus === "suspended"', 'world.visibility === "public"'])
             if (!worldAccess.includes(marker)) throw new Error('Shared world access policy is missing: ' + marker);
           for (const marker of ['const canHost =', 'membershipRole === "admin"', 'ownerUserId === session.id'])
             if (!eventsApi.includes(marker)) throw new Error('World event hosting permission is not returned securely: ' + marker);
