@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { calculateTeamRewardShares } from "./team-treasure-policy.js";
 import { selectPersonalTreasureRoute, sanitizeTreasureCluePayload } from "./treasure-distribution-policy.js";
-import { grantTreasureCollectibles, type CollectibleReward } from "./treasure-collectible-runtime.js";
+import { grantTreasureCollectiblesToUsers, type CollectibleReward } from "./treasure-collectible-runtime.js";
 
 type Db = {
   begin<T>(fn: (tx: any) => Promise<T>): Promise<T>;
@@ -235,7 +235,7 @@ export async function recordTeamTreasureDiscovery(
         VALUES ($1::uuid, $2::uuid, $3, $4::bigint)
         ON CONFLICT (team_id, user_id) DO NOTHING`,
         [match.teamId, share.userId, share.contributionPoints, share.amount.toString()]);
-      if (share.amount > 0n) await tx.unsafe(`INSERT INTO virtual_world_earned_credit_ledger
+      if (share.amount > BigInt(0)) await tx.unsafe(`INSERT INTO virtual_world_earned_credit_ledger
         (user_id, ledger_type, currency, amount, idempotency_key, source_type, source_treasure_hunt_id, metadata)
         VALUES ($1::uuid, 'earned', 'earned_credits', $2::bigint, $3, 'treasure_hunt', $4::uuid, $5::jsonb)
         ON CONFLICT (idempotency_key) DO NOTHING`,
@@ -244,11 +244,10 @@ export async function recordTeamTreasureDiscovery(
     }
     const teamMembers = await tx.unsafe(`SELECT user_id AS "userId" FROM virtual_world_treasure_team_members
       WHERE team_id = $1::uuid ORDER BY user_id`, [match.teamId]);
-    let collectibles: CollectibleReward[] = [];
-    for (const member of teamMembers) {
-      const memberRewards = await grantTreasureCollectibles(tx, match.huntId, member.userId);
-      if (member.userId === player.id) collectibles = memberRewards;
-    }
+    const rewardsByUser = await grantTreasureCollectiblesToUsers(
+      tx, match.huntId, teamMembers.map((member: any) => String(member.userId))
+    );
+    const collectibles = rewardsByUser.get(player.id) ?? [];
     return { handled: true, discovered: true, completed: true, rewardEarnedCredits: playerShare.toString(), collectibles, huntId: match.huntId, teamId: match.teamId };
   });
 }
