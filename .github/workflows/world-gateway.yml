@@ -157,6 +157,7 @@ jobs:
           for (const marker of ['GetComponentsInChildren<Collider>', 'collider.bounds', 'uceno-city-collision-boxes.json'])
             if (!exporter.includes(marker)) throw new Error('Missing Unity geometry export behavior: ' + marker);
           const eventsApi = fs.readFileSync('./app/api/world-events/route.ts', 'utf8');
+          const attendanceApi = fs.readFileSync('./app/api/world-events/[eventId]/attendance/route.ts', 'utf8');
           const eventAccessPolicy = fs.readFileSync('./lib/world-event-access-policy.mjs', 'utf8');
           if (!eventsApi.includes('canAccessWorldEvent') || !attendanceApi.includes('canAccessWorldEvent') ||
               !eventAccessPolicy.includes('membershipStatus === "banned"') ||
