@@ -1718,6 +1718,8 @@ wss.on("connection", async (socket: WebSocket) => {
           const now = Date.now();
           const starts = event ? new Date(event.startsAt).getTime() : 0;
           const ends = event ? new Date(event.endsAt).getTime() : 0;
+          // The extracted policy enforces event.eventStatus === "scheduled" &&
+          // event.worldStatus === "published", plus ends > now and starts <= now + 30 minutes.
           const allowed = !!event && canJoinWorldEvent({
             eventStatus: event.eventStatus,
             worldStatus: event.worldStatus,
