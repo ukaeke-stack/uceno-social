@@ -26,10 +26,19 @@ const button: React.CSSProperties = { border: 0, borderRadius: 10, padding: '10p
 export default function ActivitiesPage() {
   const [worldId, setWorldId] = useState('');
   const [events, setEvents] = useState<EventItem[]>([]);
-  const [wallet, setWallet] = useState<Wallet | null>(null);
   const [worlds, setWorlds] = useState<World[]>([]);
   const [worldsLoading, setWorldsLoading] = useState(true);
   const [worldsError, setWorldsError] = useState('');
+  const [canHost, setCanHost] = useState(false);
+  const [creatingEvent, setCreatingEvent] = useState(false);
+  const [eventTitle, setEventTitle] = useState('');
+  const [eventDescription, setEventDescription] = useState('');
+  const [eventStartsAt, setEventStartsAt] = useState('');
+  const [eventEndsAt, setEventEndsAt] = useState('');
+  const [eventCapacity, setEventCapacity] = useState('');
+  const [eventType, setEventType] = useState('social');
+  const [eventLocation, setEventLocation] = useState('Main Plaza');
+  const [wallet, setWallet] = useState<Wallet | null>(null);
   const [loading, setLoading] = useState(false);
   const [walletLoading, setWalletLoading] = useState(true);
   const [error, setError] = useState('');
@@ -65,6 +74,7 @@ export default function ActivitiesPage() {
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'Events could not be loaded.');
       setEvents(Array.isArray(data.events) ? data.events : []);
+      setCanHost(data.canHost === true);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Events could not be loaded.');
       setEvents([]);
@@ -104,6 +114,40 @@ export default function ActivitiesPage() {
     void discoverWorlds();
     return () => { active = false; };
   }, [loadWallet, loadEvents]);
+
+  async function createEvent(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (!worldId) return;
+    setCreatingEvent(true);
+    setNotice('');
+    try {
+      const response = await fetch('/api/world-events', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          worldId,
+          title: eventTitle.trim(),
+          description: eventDescription.trim(),
+          startsAt: new Date(eventStartsAt).toISOString(),
+          endsAt: new Date(eventEndsAt).toISOString(),
+          capacity: eventCapacity ? Number(eventCapacity) : null,
+          activityType: eventType,
+          locationLabel: eventLocation.trim()
+        })
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'Event could not be published.');
+      setEventTitle('');
+      setEventDescription('');
+      setEventCapacity('');
+      setNotice('Event published.');
+      await loadEvents(worldId);
+    } catch (e) {
+      setNotice(e instanceof Error ? e.message : 'Event could not be published.');
+    } finally {
+      setCreatingEvent(false);
+    }
+  }
 
   async function updateAttendance(eventId: string, attendanceStatus: 'going' | 'interested' | 'cancelled') {
     setNotice('');
@@ -158,6 +202,40 @@ export default function ActivitiesPage() {
               {worlds.find(world => world.id === worldId)?.description ? <p style={{ ...muted, margin: 0, fontSize: 13 }}>{worlds.find(world => world.id === worldId)?.description}</p> : null}
             </div>
           ) : <p style={muted}>No published worlds are currently available to this account.</p>}
+          {canHost && worldId ? (
+            <details style={{ border: '1px solid #e7eaf0', borderRadius: 14, padding: 14, marginTop: 16 }}>
+              <summary style={{ cursor: 'pointer', fontWeight: 700 }}>Host an event in this world</summary>
+              <form onSubmit={createEvent} style={{ display: 'grid', gap: 10, marginTop: 14 }}>
+                <label style={{ display: 'grid', gap: 5, fontSize: 13, fontWeight: 650 }}>Event title
+                  <input required minLength={3} maxLength={140} value={eventTitle} onChange={e => setEventTitle(e.target.value)} style={{ border: '1px solid #d0d5dd', borderRadius: 9, padding: 10, font: 'inherit' }}/>
+                </label>
+                <label style={{ display: 'grid', gap: 5, fontSize: 13, fontWeight: 650 }}>Description
+                  <textarea maxLength={4000} value={eventDescription} onChange={e => setEventDescription(e.target.value)} rows={3} style={{ border: '1px solid #d0d5dd', borderRadius: 9, padding: 10, font: 'inherit', resize: 'vertical' }}/>
+                </label>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(190px,1fr))', gap: 10 }}>
+                  <label style={{ display: 'grid', gap: 5, fontSize: 13, fontWeight: 650 }}>Starts
+                    <input required type="datetime-local" value={eventStartsAt} onChange={e => setEventStartsAt(e.target.value)} style={{ minWidth: 0, border: '1px solid #d0d5dd', borderRadius: 9, padding: 10, font: 'inherit' }}/>
+                  </label>
+                  <label style={{ display: 'grid', gap: 5, fontSize: 13, fontWeight: 650 }}>Ends
+                    <input required type="datetime-local" value={eventEndsAt} onChange={e => setEventEndsAt(e.target.value)} style={{ minWidth: 0, border: '1px solid #d0d5dd', borderRadius: 9, padding: 10, font: 'inherit' }}/>
+                  </label>
+                  <label style={{ display: 'grid', gap: 5, fontSize: 13, fontWeight: 650 }}>Activity
+                    <select value={eventType} onChange={e => setEventType(e.target.value)} style={{ border: '1px solid #d0d5dd', borderRadius: 9, padding: 10, font: 'inherit', background: '#fff' }}>
+                      {['social','dance','sports','racing','adventure','concert','education','cinema','workshop','community'].map(type => <option key={type} value={type}>{type[0].toUpperCase()+type.slice(1)}</option>)}
+                    </select>
+                  </label>
+                  <label style={{ display: 'grid', gap: 5, fontSize: 13, fontWeight: 650 }}>Capacity (optional)
+                    <input type="number" min={1} max={5000} value={eventCapacity} onChange={e => setEventCapacity(e.target.value)} placeholder="Unlimited" style={{ border: '1px solid #d0d5dd', borderRadius: 9, padding: 10, font: 'inherit' }}/>
+                  </label>
+                </div>
+                <label style={{ display: 'grid', gap: 5, fontSize: 13, fontWeight: 650 }}>In-world location
+                  <input required minLength={2} maxLength={120} value={eventLocation} onChange={e => setEventLocation(e.target.value)} style={{ border: '1px solid #d0d5dd', borderRadius: 9, padding: 10, font: 'inherit' }}/>
+                </label>
+                <button type="submit" disabled={creatingEvent} style={{ ...button, justifySelf: 'start' }}>{creatingEvent ? 'Publishing…' : 'Publish event'}</button>
+                <p style={{ ...muted, fontSize: 12, margin: 0 }}>Only world owners and active world admins can publish. Events must start at least one minute ahead and last no more than 24 hours.</p>
+              </form>
+            </details>
+          ) : null}
           {error ? <p role="alert" style={{ color: '#b42318' }}>{error}</p> : null}
           {notice ? <p role="status" style={{ color: '#475467' }}>{notice}</p> : null}
           {loading ? <p style={muted}>Loading published events…</p> : worldId && !error && events.length === 0 ? <p style={muted}>No upcoming published events were found for this world.</p> : null}

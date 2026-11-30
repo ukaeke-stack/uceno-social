@@ -51,7 +51,7 @@ async function canAccessWorld(worldId: string, userId: string) {
   const world = rows[0];
   if (!world || world.status !== "published" || world.blocked ||
       world.membershipStatus === "banned" || world.membershipStatus === "suspended") return false;
-  return world.visibility !== "private" ||
+  return world.visibility === "public" ||
     world.membershipStatus === "active" || world.ownerUserId === userId;
 }
 
