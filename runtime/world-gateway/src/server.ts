@@ -1720,7 +1720,7 @@ wss.on("connection", async (socket: WebSocket) => {
           const allowed = !!event && event.eventStatus === "scheduled" &&
             event.worldStatus === "published" && !event.blocked && event.attending &&
             event.membershipStatus !== "banned" && event.membershipStatus !== "suspended" &&
-            (event.visibility !== "private" || event.membershipStatus === "active" ||
+            (event.visibility === "public" || event.membershipStatus === "active" ||
               event.worldOwnerId === player.id) &&
             ends > now && starts <= now + 30 * 60 * 1000;
           const destination = allowed ? readSpatialTransform(event.location) : null;
