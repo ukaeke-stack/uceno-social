@@ -153,11 +153,14 @@ jobs:
           for (const marker of ['GetComponentsInChildren<Collider>', 'collider.bounds', 'uceno-city-collision-boxes.json'])
             if (!exporter.includes(marker)) throw new Error('Missing Unity geometry export behavior: ' + marker);
           const eventsApi = fs.readFileSync('./app/api/world-events/route.ts', 'utf8');
-          if (!eventsApi.includes('if (!await canAccessWorld(body.worldId, session.id))'))
-            throw new Error('Event creation does not enforce world visibility/block access.');
+          if (!eventsApi.includes('canAccessWorld(sql, body.worldId, session.id)'))
+            throw new Error('Event creation does not enforce shared world visibility/block access.');
           const attendanceApi = fs.readFileSync('./app/api/world-events/[eventId]/attendance/route.ts', 'utf8');
-          if (!attendanceApi.includes('event.blocked || event.membershipStatus'))
-            throw new Error('Event RSVP does not enforce world block restrictions.');
+          if (!attendanceApi.includes('canAccessWorld(sql, event.worldId, session.id)'))
+            throw new Error('Event RSVP does not enforce shared world access restrictions.');
+          const worldAccess = fs.readFileSync('./lib/world-event-access.mjs', 'utf8');
+          for (const marker of ["user_blocks", 'world.membershipStatus === "banned"', 'world.membershipStatus === "suspended"', 'world.visibility === "public"'])
+            if (!worldAccess.includes(marker)) throw new Error('Shared world access policy is missing: ' + marker);
           for (const marker of ['const canHost =', 'membershipRole === "admin"', 'ownerUserId === session.id'])
             if (!eventsApi.includes(marker)) throw new Error('World event hosting permission is not returned securely: ' + marker);
           const homeMembers = fs.readFileSync('./app/api/world-homes/[homeId]/members/route.ts', 'utf8');
@@ -215,3 +218,30 @@ jobs:
           NODE
       - name: Validate residential and spatial event admission contracts
         run: node scripts/validate-uceno-spatial-features.cjs
+
+  world-event-authorization:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: uceno_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d uceno_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/uceno_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-audit --no-fund
+      - name: Test real PostgreSQL world access policy
+        run: npm run test:world-events
