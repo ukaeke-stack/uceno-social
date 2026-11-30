@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { canAccessWorldEvent } from "../../lib/world-event-access-policy.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const events = fs.readFileSync(path.join(root, "app/api/world-events/route.ts"), "utf8");
@@ -9,27 +10,43 @@ const attendance = fs.readFileSync(
   path.join(root, "app/api/world-events/[eventId]/attendance/route.ts"), "utf8"
 );
 
-// Discovery, event listing and event creation share this access gate.
-assert.match(events, /return world\.visibility === "public"\s*\|\|\s*world\.membershipStatus === "active"\s*\|\|\s*world\.ownerUserId === userId;/,
-  "non-public worlds must require active membership or ownership");
+// Exercise the exact pure policy used by both the event API and RSVP route.
+const access = (overrides = {}) => canAccessWorldEvent({
+  worldStatus: "published",
+  visibility: "public",
+  membershipStatus: "none",
+  ownerUserId: "owner-1",
+  userId: "visitor-1",
+  blocked: false,
+  ...overrides
+});
 
-// RSVP is a separate endpoint and must enforce the same visibility boundary.
-assert.match(attendance,
-  /event\.visibility !== "public" && event\.membershipStatus !== "active" && event\.ownerUserId !== session\.id/,
-  "RSVP must reject non-public worlds for non-members and non-owners");
+assert.equal(access(), true, "public worlds allow visitors");
+assert.equal(access({ visibility: "private" }), false, "private worlds deny visitors");
+assert.equal(access({ visibility: "unlisted" }), false, "unlisted worlds deny visitors");
+assert.equal(access({ visibility: "private", membershipStatus: "active" }), true,
+  "active members can access private worlds");
+assert.equal(access({ visibility: "unlisted", membershipStatus: "active" }), true,
+  "active members can access unlisted worlds");
+assert.equal(access({ visibility: "private", userId: "owner-1" }), true,
+  "the owner can access private worlds");
+assert.equal(access({ membershipStatus: "banned" }), false, "banned memberships are denied");
+assert.equal(access({ membershipStatus: "suspended" }), false, "suspended memberships are denied");
+assert.equal(access({ blocked: true }), false, "blocked relationships are denied");
+assert.equal(access({ worldStatus: "draft" }), false, "unpublished worlds are denied");
 
 for (const source of [events, attendance]) {
-  assert.match(source, /membershipStatus === "banned"/, "banned members must remain blocked");
-  assert.match(source, /membershipStatus === "suspended"/, "suspended members must remain blocked");
-  assert.match(source, /blocked/, "mutual block checks must remain enforced");
+  assert.match(source, /canAccessWorldEvent/,
+    "both event listing/creation and RSVP must call the shared policy");
 }
-
 
 // Spatial event admission is a separate gateway boundary; it must match the API.
 const gateway = fs.readFileSync(path.join(root, "runtime/world-gateway/src/server.ts"), "utf8");
-assert.match(gateway,
-  /event\.visibility === "public" \|\| event\.membershipStatus === "active" \|\|\s*event\.worldOwnerId === player\.id/,
-  "the realtime gateway must deny private and unlisted worlds to non-members");
+assert.match(gateway, /canJoinWorldEvent\(/,
+  "the realtime gateway must delegate event admission to the tested policy module");
+assert.match(gateway, /import \{ canJoinWorldEvent \} from "\.\/world-event-access-policy\.js"/,
+  "the gateway must import the event admission policy");
+
 assert.doesNotMatch(gateway,
   /event\.visibility !== "private" \|\| event\.membershipStatus === "active"/,
   "unlisted worlds must not pass spatial event admission");

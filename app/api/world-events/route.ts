@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getDb } from "@/lib/db";
 import { readSession } from "@/lib/session";
+import { canAccessWorldEvent } from "@/lib/world-event-access-policy.mjs";
 
 export const runtime = "nodejs";
 
@@ -49,13 +50,14 @@ async function canAccessWorld(worldId: string, userId: string) {
     WHERE w.id = ${worldId}::uuid LIMIT 1
   `;
   const world = rows[0];
-  if (!world || world.status !== "published" || world.blocked ||
-      world.membershipStatus === "banned" || world.membershipStatus === "suspended") return false;
-  // Private and unlisted worlds are non-discoverable: only their owner or
-  // an active member may read or publish events. Do not treat "unlisted" as public
-  // merely because its URL/UUID is known.
-  return world.visibility === "public" ||
-    world.membershipStatus === "active" || world.ownerUserId === userId;
+  return !!world && canAccessWorldEvent({
+    worldStatus: world.status,
+    visibility: world.visibility,
+    membershipStatus: world.membershipStatus,
+    ownerUserId: world.ownerUserId,
+    userId,
+    blocked: world.blocked
+  });
 }
 
 // GET /api/world-events?worldId=<uuid>
