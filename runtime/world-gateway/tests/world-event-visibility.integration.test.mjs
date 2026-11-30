@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import postgres from "postgres";
+import { isWorldEventAccessAllowed } from "../../../lib/world-event-access-policy.mjs";
 
 const databaseUrl = process.env.TEST_DATABASE_URL;
 
@@ -28,11 +29,7 @@ test("world event access query enforces visibility, membership, ownership and mu
       'ON m.world_id = w.id AND m.user_id = $2::uuid WHERE w.id = $1::uuid LIMIT 1',
       [worldId, actorId]
     );
-    const world = rows[0];
-    if (!world || world.status !== "published" || world.blocked ||
-        world.membershipStatus === "banned" || world.membershipStatus === "suspended") return false;
-    return world.visibility === "public" ||
-      world.membershipStatus === "active" || world.ownerUserId === actorId;
+    return isWorldEventAccessAllowed(rows[0], actorId);
   }
 
   async function makeWorld(scenario) {
