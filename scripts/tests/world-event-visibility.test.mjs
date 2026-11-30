@@ -9,6 +9,12 @@ const attendance = fs.readFileSync(
   path.join(root, "app/api/world-events/[eventId]/attendance/route.ts"), "utf8"
 );
 
+// Keep the database-backed visibility matrix tied to the production query shape.
+assert.match(events, /LEFT JOIN virtual_world_memberships m[\\s\\S]*?m\\.world_id = w\\.id AND m\\.user_id = \\$\\{userId\\}::uuid/,
+  "world access must resolve the requesting user's membership from PostgreSQL");
+assert.match(events, /EXISTS \\([\\s\\S]*?FROM user_blocks b[\\s\\S]*?b\\.blocker_id = \\$\\{userId\\}::uuid[\\s\\S]*?b\\.blocked_id = w\\.owner_user_id[\\s\\S]*?b\\.blocker_id = w\\.owner_user_id[\\s\\S]*?b\\.blocked_id = \\$\\{userId\\}::uuid/,
+  "world access must reject blocks in either direction");
+
 // Discovery, event listing and event creation share this access gate.
 assert.match(events, /return world\.visibility === "public"\s*\|\|\s*world\.membershipStatus === "active"\s*\|\|\s*world\.ownerUserId === userId;/,
   "non-public worlds must require active membership or ownership");
