@@ -247,3 +247,49 @@ A single HDRI is not the city's sky system, skyline, weather simulation or light
 ### Evidence boundary
 
 No HDRI was downloaded or imported during this pass. The PR still contains one general HDRI and no nine-city asset folders. The matrix does not satisfy the nine-HDRI requirement. All nine panoramas remain to be acquired, processed, imported and visually/runtime accepted.
+
+
+## 2026-11-30 — inspected architecture acquisition artifact
+
+The latest PR #38 acquisition run [46391503005](https://github.com/ukaeke-stack/uceno-social/actions/runs/46391503005) uploaded source artifact [15364818435](https://github.com/ukaeke-stack/uceno-social/actions/runs/46391503005/artifacts/15364818435). Archive size: 52,417,160 bytes. SHA-256: cdee3108662c3e86b7e18da0ca40bf3e295516323a35abcb7705b6e4b1c2a684.
+
+### Binary and provenance audit
+
+| Measure | Result |
+|---|---:|
+| Tevy source models | 24 |
+| Tevy LOD binaries | 72 (LOD0/1/2 across 24 models) |
+| Tevy textured LOD0 models | 24 |
+| 3DAssets.dev source models | 10 |
+| 3DAssets.dev models with embedded textures | 2 |
+| Total source models with valid binary/provenance audit records | 34 |
+| Total models with embedded texture evidence | 26 |
+| Textureless 3DAssets.dev models | 8 |
+
+The audit report has no binary/provenance errors, but its status is blocked_texture_evidence because eight models lack embedded texture evidence. The workflow therefore failed as intended. The eight textureless records are one AuroraHeights Hanok model and seven AtlasFrontier industrial/agriculture models. Keep them out of the import queue until actual source textures are recovered or the models are replaced.
+
+### Distribution by city
+
+| City | Tevy models | 3DAssets.dev models | Raw source models | Texture-qualified models |
+|---|---:|---:|---:|---:|
+| SolsticeBay | 2 | 1 | 3 | 3 |
+| VerdantReach | 4 | 0 | 4 | 4 |
+| NexusDelta | 4 | 0 | 4 | 4 |
+| AuroraHeights | 2 | 1 | 3 | 2 |
+| SaffronDunes | 1 | 0 | 1 | 1 |
+| MonsoonHarbour | 2 | 1 | 3 | 3 |
+| EclipseCentral | 2 | 0 | 2 | 2 |
+| OriginPlains | 3 | 0 | 3 | 3 |
+| AtlasFrontier | 4 | 7 | 11 | 4 |
+| **Total** | **24** | **10** | **34** | **26** |
+
+The Tevy manifest records CC0-1.0 source pages; 3DAssets.dev records CC0 1.0 licence metadata. This is provenance evidence, not visual acceptance or proof of city identity. The 3DAssets.dev batch has no three-level authored LOD evidence in this artifact. The 24 Tevy models have three LOD binaries each, but those still require Unity import and visual/performance review.
+
+### Release gate
+
+- The nine-city imported-art gate [46391502934](https://github.com/ukaeke-stack/uceno-social/actions/runs/46391502934) failed. The release requirement remains 108 unique imported prefabs, nine complete source manifests, nine city-specific HDRIs and 36 additive district scenes.
+- Acquisition run [46391503005](https://github.com/ukaeke-stack/uceno-social/actions/runs/46391503005) failed provider-coverage and texture-evidence checks. The artifact preserves partial acquisition evidence; it is not a completed city pack.
+- No GLB in this archive has a recorded Unity import or geometry visual-review approval. The acquisition manifest explicitly leaves unity_import_status as not-imported and geometry visual review as pending for 3DAssets.dev models.
+- The 24 Tevy models are the strongest current import-pilot candidates because their LOD0 files contain embedded textures and the source manifest pins their hashes. Select one only after checking exact city fit and confirming the licence record; then use the guarded import-only workflow when Unity licensing and authorization are available.
+
+**Status remains blocked.** These are 34 acquired source models, not 34 accepted prefabs. No city source manifests or prefab files are created by this report. The missing 117 source-art records remain missing; do not fill them with generated placeholders, duplicated models or unreviewed catalogue assets.
