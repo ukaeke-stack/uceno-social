@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { isWorldEventAccessAllowed } from "../../lib/world-event-access-policy.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const events = fs.readFileSync(path.join(root, "app/api/world-events/route.ts"), "utf8");
@@ -15,14 +16,27 @@ assert.match(events, /LEFT JOIN virtual_world_memberships m[\s\S]*?m\.world_id =
 assert.match(events, /EXISTS \([\s\S]*?FROM user_blocks b[\s\S]*?b\.blocker_id = \$\{userId\}::uuid[\s\S]*?b\.blocked_id = w\.owner_user_id[\s\S]*?b\.blocker_id = w\.owner_user_id[\s\S]*?b\.blocked_id = \$\{userId\}::uuid/,
   "world access must reject blocks in either direction");
 
-// Discovery, event listing and event creation share this access gate.
-assert.match(events, /return world\.visibility === "public"\s*\|\|\s*world\.membershipStatus === "active"\s*\|\|\s*world\.ownerUserId === userId;/,
-  "non-public worlds must require active membership or ownership");
+// Discovery and RSVP must call the same executable authorization policy.
+assert.match(events, /isWorldEventAccessAllowed\(rows\[0\], userId\)/,
+  "world discovery must use the shared access policy");
+assert.match(attendance, /isWorldEventAccessAllowed\(event, session\.id\)/,
+  "RSVP must use the same shared access policy");
 
-// RSVP is a separate endpoint and must enforce the same visibility boundary.
-assert.match(attendance,
-  /event\.visibility !== "public" && event\.membershipStatus !== "active" && event\.ownerUserId !== session\.id/,
-  "RSVP must reject non-public worlds for non-members and non-owners");
+// Exercise the policy itself, including private and unlisted owner/member cases.
+for (const [name, world, userId, expected] of [
+  ["public non-member", { status: "published", visibility: "public", membershipStatus: "none", blocked: false }, "actor", true],
+  ["private non-member", { status: "published", visibility: "private", membershipStatus: "none", ownerUserId: "owner", blocked: false }, "actor", false],
+  ["unlisted non-member", { status: "published", visibility: "unlisted", membershipStatus: "none", ownerUserId: "owner", blocked: false }, "actor", false],
+  ["private active member", { status: "published", visibility: "private", membershipStatus: "active", ownerUserId: "owner", blocked: false }, "actor", true],
+  ["unlisted active member", { status: "published", visibility: "unlisted", membershipStatus: "active", ownerUserId: "owner", blocked: false }, "actor", true],
+  ["unlisted owner", { status: "published", visibility: "unlisted", membershipStatus: "none", ownerUserId: "actor", blocked: false }, "actor", true],
+  ["banned public member", { status: "published", visibility: "public", membershipStatus: "banned", blocked: false }, "actor", false],
+  ["suspended public member", { status: "published", visibility: "public", membershipStatus: "suspended", blocked: false }, "actor", false],
+  ["mutually blocked public world", { status: "published", visibility: "public", membershipStatus: "none", blocked: true }, "actor", false],
+  ["unpublished public world", { status: "draft", visibility: "public", membershipStatus: "none", blocked: false }, "actor", false]
+]) {
+  assert.equal(isWorldEventAccessAllowed(world, userId), expected, name);
+}
 
 for (const source of [events, attendance]) {
   assert.match(source, /membershipStatus === "banned"/, "banned members must remain blocked");
