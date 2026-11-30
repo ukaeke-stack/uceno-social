@@ -142,3 +142,26 @@ CI may fail a release; it must not manufacture placeholder assets, manifests, pr
 ## 10. Definition of done
 
 The pipeline is established only when a real candidate can be traced end-to-end from its source and licence record through verified download, human review, Unity import, prefab, scene, performance evidence and Addressables release. Documentation and schema alone are not a completed pipeline implementation. The first successful real-asset pilot is the proof.
+
+
+## 11. External source screening update — 2026-11-30
+
+This is provider-level research only. None of the following assets has been downloaded into the UCENO repository, checksum-verified, visually approved, imported into Unity or assigned to a city.
+
+### Poly Haven catalogue result
+
+The live discovery run inspected 522 catalogue models and returned 318 role/theme matches, but zero whole-building candidates after the current building-category and component-title screens. The discovery job and its nine-city/role tests passed. This provider is still useful for materials, HDRIs and environment props, but the current model catalogue did not close the complete-building gap. Do not weaken the building screen to force a positive result.
+
+### Additional leads requiring asset-level intake
+
+- Free Game 3D Assets: two promising realistic modern-urban building-exterior kits were found: Tokyo Office Facade Kit (43.2 MB GLB, 28 textures up to 2K, 20.0 × 33.9 × 16.7 m) and Tokyo Midrise Apartment Kit (46.3 MB GLB, 18 textures up to 2K, 27.1 × 15.1 × 12.2 m). Both pages declare CC0 1.0 and commercial reuse. They are explicitly facade/building kits, not verified complete occupiable buildings; classify them as building modules until the downloaded geometry proves otherwise. Sources: https://3d.freegameui.net/en/models/tokyo-office-facade-kit and https://3d.freegameui.net/en/models/tokyo-midrise-apartment-kit.
+- Mint: its building category lists nine CC0 GLB exterior structures, including a modern office skyscraper, suburban house and lighthouse. The provider says these are single exterior structures with no furnished interiors. These may supplement skyline silhouettes or exterior variation after realism and technical review; they cannot satisfy interior requirements. Source: https://mint.gg/free-3d-models/category/buildings.
+- Grab3D: the inspected office and mixed-use buildings are CC0 and have documented textures/dimensions, but the provider labels the quality tier “Lightweight Stylized”. They do not meet UCENO's realistic-city art direction as primary architecture. Keep them out of the approved inventory unless a later art review explicitly finds a narrow acceptable use. Sources: https://grab3d.com/models/buildings/office-building/ and https://grab3d.com/models/buildings/mixed-use-building/.
+
+### Intake decision
+
+1. Add Free Game 3D Assets to the *building-module candidate* source queue, not the complete-building count.
+2. Add Mint's nine exteriors to a secondary exterior-silhouette queue; visual review must establish whether their appearance meets the realistic art direction.
+3. Exclude the inspected Grab3D stylized models from primary architecture.
+4. Continue searching for complete, realistic, texture-complete, occupiable building assets with explicit commercial rights. Record actual file hashes, dependencies, texture channels, dimensions, LODs and license evidence before import.
+5. Keep all nine-city prefab/manifests gates unchanged. Provider search results do not create approved assets or Unity prefabs.
