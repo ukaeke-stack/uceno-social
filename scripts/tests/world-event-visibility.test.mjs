@@ -24,4 +24,14 @@ for (const source of [events, attendance]) {
   assert.match(source, /blocked/, "mutual block checks must remain enforced");
 }
 
+
+// Spatial event admission is a separate gateway boundary; it must match the API.
+const gateway = fs.readFileSync(path.join(root, "runtime/world-gateway/src/server.ts"), "utf8");
+assert.match(gateway,
+  /event\.visibility === "public" \|\| event\.membershipStatus === "active" \|\|\s*event\.worldOwnerId === player\.id/,
+  "the realtime gateway must deny private and unlisted worlds to non-members");
+assert.doesNotMatch(gateway,
+  /event\.visibility !== "private" \|\| event\.membershipStatus === "active"/,
+  "unlisted worlds must not pass spatial event admission");
+
 console.log("World-event visibility regression checks passed.");
