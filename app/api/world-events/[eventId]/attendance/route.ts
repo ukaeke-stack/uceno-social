@@ -40,7 +40,7 @@ export async function POST(request: NextRequest, { params }: Context) {
         new Date(event.endsAt).getTime() <= Date.now())
       return NextResponse.json({ error: "Event is unavailable" }, { status: 404 });
     if (event.blocked || event.membershipStatus === "banned" || event.membershipStatus === "suspended" ||
-        (event.visibility === "private" && event.membershipStatus !== "active" && event.ownerUserId !== session.id))
+        (event.visibility !== "public" && event.membershipStatus !== "active" && event.ownerUserId !== session.id))
       return NextResponse.json({ error: "You cannot access this event" }, { status: 403 });
 
     const rows = await sql`

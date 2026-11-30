@@ -67,6 +67,7 @@ namespace UCENO.VirtualWorld
         private string endsAtUtc = "";
         private string newActivityType = "social";
         private string newLocationLabel = "Main Plaza";
+        private string newEventCapacity = "100";
         private string locationX = "0";
         private string locationY = "1.15";
         private string locationZ = "0";
@@ -164,6 +165,12 @@ namespace UCENO.VirtualWorld
                 status = "Enter valid UTC start/end times. Start must be in the future; event duration is limited to 24 hours.";
                 return;
             }
+            if (!int.TryParse(newEventCapacity, NumberStyles.Integer, CultureInfo.InvariantCulture, out int capacity) ||
+                capacity < 1 || capacity > 5000)
+            {
+                status = "Event capacity must be a whole number between 1 and 5000.";
+                return;
+            }
             if (!float.TryParse(locationX, NumberStyles.Float, CultureInfo.InvariantCulture, out float x) ||
                 !float.TryParse(locationY, NumberStyles.Float, CultureInfo.InvariantCulture, out float y) ||
                 !float.TryParse(locationZ, NumberStyles.Float, CultureInfo.InvariantCulture, out float z) ||
@@ -226,7 +233,7 @@ namespace UCENO.VirtualWorld
                 description = newEventDescription.Trim(),
                 startsAt = start.ToString("o", CultureInfo.InvariantCulture),
                 endsAt = end.ToString("o", CultureInfo.InvariantCulture),
-                capacity = 100,
+                capacity = capacity,
                 activityType = newActivityType,
                 locationLabel = newLocationLabel,
                 location = new WorldEventLocation { x = x, y = y, z = z, yaw = locationYaw }
@@ -240,7 +247,7 @@ namespace UCENO.VirtualWorld
                 {
                     newEventTitle = "";
                     newEventDescription = "";
-                    status = "Event created with a 100-person capacity.";
+                    status = "Event created with a capacity of " + newEventCapacity + ".";
                 }
             }
             busy = false;
@@ -358,6 +365,8 @@ namespace UCENO.VirtualWorld
                     int current = Array.IndexOf(activityTypes, newActivityType);
                     newActivityType = activityTypes[(current + 1) % activityTypes.Length];
                 }
+                GUILayout.Label("Maximum attendees (1–5000)");
+                newEventCapacity = GUILayout.TextField(newEventCapacity);
                 GUILayout.Label("Venue name");
                 newLocationLabel = GUILayout.TextField(newLocationLabel);
                 GUILayout.Label("Venue world position (X / Y / Z)");
@@ -368,7 +377,7 @@ namespace UCENO.VirtualWorld
                 locationY = GUILayout.TextField(locationY);
                 locationZ = GUILayout.TextField(locationZ);
                 GUILayout.EndHorizontal();
-                if (GUILayout.Button("CREATE SPATIAL EVENT (100 CAPACITY)", GUILayout.Height(34f * scale)))
+                if (GUILayout.Button("CREATE SPATIAL EVENT", GUILayout.Height(34f * scale)))
                     CreateEvent();
                 GUILayout.EndVertical();
             }
