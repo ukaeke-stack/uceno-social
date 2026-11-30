@@ -26,6 +26,8 @@ jobs:
           exit 1
       - name: Verify public routes and authentication boundaries
         run: UCENO_BASE_URL=http://127.0.0.1:3000 npm run test:smoke
+      - name: Verify world event visibility boundaries
+        run: npm run test:world-event-visibility
 
   android-shell:
     runs-on: ubuntu-latest
