@@ -165,3 +165,18 @@ The live discovery run inspected 522 catalogue models and returned 318 role/them
 3. Exclude the inspected Grab3D stylized models from primary architecture.
 4. Continue searching for complete, realistic, texture-complete, occupiable building assets with explicit commercial rights. Record actual file hashes, dependencies, texture channels, dimensions, LODs and license evidence before import.
 5. Keep all nine-city prefab/manifests gates unchanged. Provider search results do not create approved assets or Unity prefabs.
+
+
+## 12. Downloaded-source integrity enforcement
+
+For \`downloaded_verified\` and every later pipeline state, the manifest validator now requires \`file.source_path\` to resolve to a real regular file beneath the configured source root. It streams the file through SHA-256 and compares both the measured byte count and digest with \`file.bytes\` and \`file.sha256\`. Missing files, size/hash mismatches, absolute paths, parent-directory traversal, Windows-style separators and paths that resolve outside the source root fail validation.
+
+\`file.source_path\` is a relative POSIX path. The validator's \`--source-root\` defaults to the current working directory. If a manifest records Unity-project-relative paths such as \`Assets/UCENO/...\`, run the validator with the Unity project as the root, for example:
+
+\`\`\`sh
+python scripts/validate_uceno_asset_manifests.py \\
+  --source-root unity/UCENOVirtualWorld \\
+  unity/UCENOVirtualWorld/Assets/UCENO/Cities/solstice/source-manifest.json
+\`\`\`
+
+A \`discovered\` or \`source_verified\` manifest does not need a local binary. This check proves that a claimed downloaded file exists and matches its recorded size/hash; it does not prove licence validity, visual quality, successful Unity import, prefab approval or city acceptance.
