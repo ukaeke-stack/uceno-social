@@ -51,7 +51,10 @@ async function canAccessWorld(worldId: string, userId: string) {
   const world = rows[0];
   if (!world || world.status !== "published" || world.blocked ||
       world.membershipStatus === "banned" || world.membershipStatus === "suspended") return false;
-  return world.visibility !== "private" ||
+  // Private and unlisted worlds are non-discoverable: only their owner or
+  // an active member may read or publish events. Do not treat "unlisted" as public
+  // merely because its URL/UUID is known.
+  return world.visibility === "public" ||
     world.membershipStatus === "active" || world.ownerUserId === userId;
 }
 
