@@ -34,4 +34,15 @@ assert.doesNotMatch(gateway,
   /event\.visibility !== "private" \|\| event\.membershipStatus === "active"/,
   "unlisted worlds must not pass spatial event admission");
 
+
+const unityEvents = fs.readFileSync(
+  path.join(root, "unity/UCENOVirtualWorld/Assets/UCENO/Scripts/WorldEventsClient.cs"), "utf8"
+);
+assert.match(unityEvents, /newEventCapacity = "100"/,
+  "the Unity host form must expose a configurable event capacity");
+assert.match(unityEvents, /capacity < 1 \|\| capacity > 5000/,
+  "the Unity client must enforce the API capacity bounds before submission");
+assert.match(unityEvents, /capacity = capacity,/,
+  "the Unity client must submit the host-selected capacity instead of hardcoding 100");
+
 console.log("World-event visibility regression checks passed.");
