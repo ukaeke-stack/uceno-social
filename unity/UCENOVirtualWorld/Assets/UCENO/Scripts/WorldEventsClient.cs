@@ -48,9 +48,10 @@ namespace UCENO.VirtualWorld
     [Serializable] internal sealed class WorldEventAttendanceRequest { public string attendanceStatus; }
 
     /// <summary>
-    /// Displays scheduled world events and submits authenticated RSVP changes.
-    /// This does not pretend to teleport users into an event; spatial event
-    /// locations and activity scenes require a separate world-instance feature.
+    /// Displays scheduled world events, submits authenticated RSVPs, and uses
+    /// the realtime gateway to enter and exit server-authorized event venues.
+    /// The gateway moves the player within the active world instance; activity-
+    /// specific scene loading remains a separate content-delivery responsibility.
     /// </summary>
     public sealed class WorldEventsClient : MonoBehaviour
     {
