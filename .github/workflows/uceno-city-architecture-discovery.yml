@@ -6,6 +6,8 @@ on:
     paths:
       - "scripts/discover-city-architecture.py"
       - "scripts/acquire-city-architecture.py"
+      - "scripts/discover-innerscene-city-architecture.py"
+      - "scripts/tests/test_innerscene_city_architecture.py"
       - "scripts/discover-tevy-city-architecture.py"
       - "scripts/audit-city-architecture-acquisition.py"
       - "scripts/tests/test_city_architecture_acquisition_audit.py"
@@ -18,6 +20,8 @@ on:
     paths:
       - "scripts/discover-city-architecture.py"
       - "scripts/acquire-city-architecture.py"
+      - "scripts/discover-innerscene-city-architecture.py"
+      - "scripts/tests/test_innerscene_city_architecture.py"
       - "scripts/discover-tevy-city-architecture.py"
       - "scripts/audit-city-architecture-acquisition.py"
       - "scripts/tests/test_city_architecture_acquisition_audit.py"
@@ -42,6 +46,11 @@ jobs:
           python-version: "3.12"
       - name: Test strict city-building discovery and acquisition filters
         run: python -m unittest discover -s scripts/tests -p "test_*city_architecture*.py"
+      - id: innerscene
+        name: Acquire individually verified Innerscene CC0 city-building GLBs
+        if: always()
+        continue-on-error: true
+        run: python scripts/discover-innerscene-city-architecture.py
       - id: tevy
         name: Discover, pin and checksum-verify CC0 Tevy building GLBs
         continue-on-error: true
@@ -74,6 +83,7 @@ jobs:
         with:
           name: uceno-city-architecture-source-acquisition
           path: |
+            artifacts/innerscene-city-architecture/
             artifacts/tevy-city-architecture/
             artifacts/3d-valley-city-architecture/
             artifacts/city-architecture-candidates/
@@ -89,9 +99,10 @@ jobs:
           ACQUISITION_OUTCOME: ${{ steps.acquire.outcome }}
           AUDIT_OUTCOME: ${{ steps.audit.outcome }}
           VALLEY_OUTCOME: ${{ steps.valley.outcome }}
+          INNERSCENE_OUTCOME: ${{ steps.innerscene.outcome }}
         run: |
           failed=0
-          for result in "$TEVY_OUTCOME" "$DISCOVERY_OUTCOME" "$ACQUISITION_OUTCOME" "$AUDIT_OUTCOME" "$VALLEY_OUTCOME"; do
+          for result in "$TEVY_OUTCOME" "$DISCOVERY_OUTCOME" "$ACQUISITION_OUTCOME" "$AUDIT_OUTCOME" "$VALLEY_OUTCOME" "$INNERSCENE_OUTCOME"; do
             if [ "$result" != "success" ]; then
               echo "::error::City asset pipeline stage did not complete successfully: $result"
               failed=1
