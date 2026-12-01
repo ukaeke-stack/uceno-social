@@ -1,5 +1,6 @@
 export type WorldEventAccessRecord = {
   status?: string;
+  worldStatus?: string;
   visibility?: string;
   ownerUserId?: string | null;
   membershipStatus?: string;
