@@ -39,6 +39,16 @@ for (const [name, world, userId, expected] of [
   assert.equal(isWorldEventAccessAllowed(world, userId), expected, name);
 }
 
+// RSVP SQL aliases w.status as worldStatus, unlike the discovery query's status alias.
+assert.equal(isWorldEventAccessAllowed({
+  worldStatus: "published", visibility: "public", membershipStatus: "none",
+  ownerUserId: "owner", blocked: false
+}, "actor"), true, "RSVP-shaped rows must be evaluated as published worlds");
+assert.equal(isWorldEventAccessAllowed({
+  worldStatus: "published", visibility: "unlisted", membershipStatus: "none",
+  ownerUserId: "owner", blocked: false
+}, "actor"), false, "RSVP-shaped rows must still deny unlisted non-members");
+
 assert.match(accessPolicy, /membershipStatus === "banned"/, "banned members must remain blocked");
 assert.match(accessPolicy, /membershipStatus === "suspended"/, "suspended members must remain blocked");
 for (const source of [events, attendance]) {
