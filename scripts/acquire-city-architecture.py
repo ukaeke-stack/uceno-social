@@ -144,7 +144,8 @@ def dimensions(detail):
         return tuple(float(high[i]) - float(low[i]) for i in range(3))
     return None
 
-def verify_glb(data, expected_sha=None):
+def glb_json_document(data):
+    """Parse a bounded GLB 2.0 JSON chunk after validating its container header."""
     if not isinstance(data, (bytes, bytearray)) or len(data) < 20 or len(data) > MAX_BYTES:
         raise ValueError("GLB binary has an invalid size")
     if data[:4] != b"glTF":
@@ -158,11 +159,17 @@ def verify_glb(data, expected_sha=None):
     if chunk_type != 0x4E4F534A or 20 + chunk_length > len(data):
         raise ValueError("GLB JSON chunk is missing or malformed")
     try:
-        document = json.loads(data[20:20 + chunk_length].decode("utf-8").rstrip(" \x00"))
+        document = json.loads(data[20:20 + chunk_length].decode("utf-8").rstrip(" " + chr(0)))
     except (UnicodeDecodeError, json.JSONDecodeError) as exc:
         raise ValueError("GLB JSON chunk is invalid") from exc
-    if document.get("asset", {}).get("version") != "2.0":
+    asset = document.get("asset") if isinstance(document, dict) else None
+    if not isinstance(asset, dict) or asset.get("version") != "2.0":
         raise ValueError("Embedded glTF asset version is not 2.0")
+    return document
+
+
+def verify_glb(data, expected_sha=None):
+    glb_json_document(data)
     digest = hashlib.sha256(data).hexdigest()
     if expected_sha is not None:
         if not isinstance(expected_sha, str) or re.fullmatch(r"[0-9a-fA-F]{64}", expected_sha) is None:
@@ -170,6 +177,74 @@ def verify_glb(data, expected_sha=None):
         if digest.lower() != expected_sha.lower():
             raise ValueError("Downloaded GLB SHA-256 does not match source metadata")
     return digest
+
+
+def verify_embedded_texture_evidence(data):
+    """Require a self-contained image to be referenced by a texture used by a material."""
+    document = glb_json_document(data)
+    images = document.get("images", [])
+    buffer_views = document.get("bufferViews", [])
+    textures = document.get("textures", [])
+    materials = document.get("materials", [])
+    if not all(isinstance(value, list) for value in (images, buffer_views, textures, materials)):
+        raise ValueError("GLB image, bufferView, texture and material collections must be arrays")
+
+    embedded_images = set()
+    for index, image in enumerate(images):
+        if not isinstance(image, dict):
+            raise ValueError(f"GLB image {index} must be an object")
+        buffer_view = image.get("bufferView")
+        uri = image.get("uri")
+        if buffer_view is not None:
+            if (not isinstance(buffer_view, int) or isinstance(buffer_view, bool)
+                    or not 0 <= buffer_view < len(buffer_views)):
+                raise ValueError(f"GLB image {index} references an invalid bufferView")
+            mime_type = image.get("mimeType")
+            if not isinstance(mime_type, str) or not mime_type.lower().startswith("image/"):
+                raise ValueError(f"GLB image {index} bufferView requires an image mimeType")
+            embedded_images.add(index)
+        elif (isinstance(uri, str) and uri.startswith("data:image/")
+              and "," in uri and bool(uri.split(",", 1)[1])):
+            embedded_images.add(index)
+
+    embedded_textures = set()
+    for index, texture in enumerate(textures):
+        if not isinstance(texture, dict):
+            raise ValueError(f"GLB texture {index} must be an object")
+        sources = []
+        if "source" in texture:
+            sources.append(texture["source"])
+        extensions = texture.get("extensions", {})
+        if not isinstance(extensions, dict):
+            raise ValueError(f"GLB texture {index} extensions must be an object")
+        for extension in extensions.values():
+            if isinstance(extension, dict) and "source" in extension:
+                sources.append(extension["source"])
+        if any(isinstance(source, int) and not isinstance(source, bool)
+               and source in embedded_images for source in sources):
+            embedded_textures.add(index)
+
+    material_textures = set()
+    for material in materials:
+        if not isinstance(material, dict):
+            raise ValueError("GLB material entries must be objects")
+        stack = [material]
+        while stack:
+            value = stack.pop()
+            if isinstance(value, dict):
+                for key, child in value.items():
+                    if "texture" in key.lower() and isinstance(child, dict):
+                        texture_index = child.get("index")
+                        if isinstance(texture_index, int) and not isinstance(texture_index, bool):
+                            material_textures.add(texture_index)
+                    if isinstance(child, (dict, list)):
+                        stack.append(child)
+            elif isinstance(value, list):
+                stack.extend(child for child in value if isinstance(child, (dict, list)))
+
+    if not embedded_textures or not material_textures.intersection(embedded_textures):
+        raise ValueError("GLB has no embedded image referenced by a material texture")
+    return len(embedded_images)
 
 
 def validate_complete_building(detail, city):
@@ -228,7 +303,7 @@ def main():
     manifest = {
         "source": "https://3dassets.dev",
         "acquired_at_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-        "policy": "live detail revalidation: CC0, realistic exterior, complete-building scale, city-specific tower threshold, <=25MiB and GLB 2.0 header",
+        "policy": "live detail revalidation: CC0, realistic exterior, complete-building scale, city-specific tower threshold, <=25MiB, GLB 2.0 and embedded material texture evidence",
         "cities": {},
     }
     seen = set()
@@ -255,6 +330,7 @@ def main():
                     data = response.read(MAX_BYTES + 1)
                 expected_sha = detail.get("sha256") or detail.get("checksum")
                 digest = verify_glb(data, expected_sha)
+                embedded_images = verify_embedded_texture_evidence(data)
                 filename = f"{slug}.glb"
                 (city_dir / filename).write_bytes(data)
                 acquired.append({
@@ -264,6 +340,7 @@ def main():
                     "file": f"{city}/{filename}",
                     "bytes": len(data),
                     "sha256": digest,
+                    "embedded_image_count": embedded_images,
                     "license": detail.get("license"),
                     "source_url": detail.get("url") or f"https://3dassets.dev/assets/{slug}",
                     "cdn_url": url,

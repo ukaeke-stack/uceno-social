@@ -1,5 +1,7 @@
 import importlib.util
+import json
 import pathlib
+import struct
 import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
@@ -275,6 +277,55 @@ class CityArchitectureScreeningTests(unittest.TestCase):
             acquisition.verify_glb(binary, "0" * 64)
         with self.assertRaises(ValueError):
             acquisition.verify_glb(b"glTF" + b"\x00" * 8)
+
+    def test_acquisition_requires_embedded_image_referenced_by_material_texture(self):
+        def make_glb(document):
+            payload = json.dumps(document, separators=(",", ":")).encode()
+            payload += b" " * ((4 - len(payload) % 4) % 4)
+            total = 12 + 8 + len(payload)
+            return (b"glTF" + struct.pack("<II", 2, total) +
+                    struct.pack("<II", len(payload), 0x4E4F534A) + payload)
+
+        buffer_view_model = {
+            "asset": {"version": "2.0"},
+            "bufferViews": [{"buffer": 0, "byteLength": 8}],
+            "images": [{"bufferView": 0, "mimeType": "image/webp"}],
+            "textures": [{"extensions": {"EXT_texture_webp": {"source": 0}}}],
+            "materials": [{"pbrMetallicRoughness": {"baseColorTexture": {"index": 0}}}],
+        }
+        data_uri_model = {
+            "asset": {"version": "2.0"},
+            "images": [{"uri": "data:image/png;base64,AA=="}],
+            "textures": [{"source": 0}],
+            "materials": [{"emissiveTexture": {"index": 0}}],
+        }
+        self.assertEqual(acquisition.verify_embedded_texture_evidence(make_glb(buffer_view_model)), 1)
+        self.assertEqual(acquisition.verify_embedded_texture_evidence(make_glb(data_uri_model)), 1)
+
+    def test_acquisition_rejects_external_or_unreferenced_texture_images(self):
+        def make_glb(document):
+            payload = json.dumps(document, separators=(",", ":")).encode()
+            payload += b" " * ((4 - len(payload) % 4) % 4)
+            total = 12 + 8 + len(payload)
+            return (b"glTF" + struct.pack("<II", 2, total) +
+                    struct.pack("<II", len(payload), 0x4E4F534A) + payload)
+
+        external_only = {
+            "asset": {"version": "2.0"},
+            "images": [{"uri": "https://assets.invalid/building.png"}],
+            "textures": [{"source": 0}],
+            "materials": [{"pbrMetallicRoughness": {"baseColorTexture": {"index": 0}}}],
+        }
+        embedded_but_unused = {
+            "asset": {"version": "2.0"},
+            "images": [{"uri": "data:image/png;base64,AA=="}],
+            "textures": [{"source": 0}],
+            "materials": [{"pbrMetallicRoughness": {"baseColorFactor": [1, 1, 1, 1]}}],
+        }
+        for document in (external_only, embedded_but_unused):
+            with self.subTest(document=document):
+                with self.assertRaisesRegex(ValueError, "embedded image referenced by a material texture"):
+                    acquisition.verify_embedded_texture_evidence(make_glb(document))
 
     def test_acquisition_rechecks_complete_building_title_and_footprint(self):
         detail = {
