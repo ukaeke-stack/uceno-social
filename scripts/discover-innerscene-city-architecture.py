@@ -27,7 +27,7 @@ def inspect_page(src,data):
  page=html.unescape(data.decode("utf-8","replace"))
  if "Public domain (CC0)" not in page or "Original Innerscene model" not in page:
   raise ValueError("individual page does not prove original Innerscene CC0")
- m=re.search(r"File:\\s*([^<\\n]+?\\.glb)",page,re.I)
+ m=re.search(r"File:\s*([^<\n]+?\.glb)",page,re.I)
  if not m: raise ValueError("individual page does not declare a GLB filename")
  links=Links(); links.feed(page)
  if len(links.items)!=1: raise ValueError("expected exactly one model-specific GLB download endpoint")
