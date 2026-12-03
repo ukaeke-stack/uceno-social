@@ -149,7 +149,10 @@ require("Nuplex" not in facial and "MetaHuman" not in facial,
         "facial animation input must remain provider- and character-pipeline-neutral")
 
 for token in (
-    "SubmitFrameAtDspTime(AvatarFaceFrame frame, double targetDspTime)",
+    "SubmitFrameAtDspTime(AvatarFaceFrame frame, double targetDspTime, int generation)",
+    "CurrentGeneration",
+    "generation != currentGeneration",
+    "currentGeneration = currentGeneration == int.MaxValue ? 1 : currentGeneration + 1",
     "AudioSettings.dspTime",
     "MaxBufferedFrames = 256",
     "lock (gate)",
