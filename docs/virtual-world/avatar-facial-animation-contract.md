@@ -23,6 +23,12 @@ Expression values: Neutral, Smile, Frown, Surprise, Concern, Anger and Sadness.
 
 Weights are normalized to 0–1 and blended toward authored blendshape weights. The component does not generate geometry, synthesize speech, infer emotions from a camera, or invent missing blendshapes.
 
+## Asynchronous provider handoff
+
+`AvatarFaceFrameMailbox` is the boundary for provider callbacks that may arrive on audio/network worker threads. Add it beside the facial driver. Provider callbacks call `SubmitFrame(frame)` or `SubmitReset()`; the mailbox transfers the newest pending state to the driver during Unity's main-thread `LateUpdate`, before the driver's blendshape update.
+
+The mailbox is latest-frame-wins and intentionally coalesces intermediate frames. This prevents unbounded queues and avoids touching Unity objects from worker threads, but it is not a phoneme timeline. Providers that need exact audio/viseme synchronization must retain timestamps and schedule frames against the audio playback clock rather than assuming one callback equals one rendered frame. A reset supersedes pending frames so an interrupted or disconnected session cannot replay stale mouth motion.
+
 ## Asset naming
 
 The runtime recognizes common Oculus/ARKit-style naming fragments for supported visemes and expressions. Character artists must retain semantic names in imported meshes and provide a mapping manifest for any custom naming convention.
@@ -34,7 +40,7 @@ The imported face must contain dedicated, non-conflicting channels. Do not reuse
 1. Import a commercially licensed full-body character with a facial rig and documented source.
 2. Confirm the face mesh exposes the required viseme, expression and blink channels.
 3. Add `AvatarFacialAnimationDriver` to the character root or a child in the same hierarchy.
-4. Implement a provider adapter that streams partial speech/phoneme timing into `AvatarFaceFrame`.
+4. Implement a provider adapter that converts partial speech/phoneme timing into `AvatarFaceFrame` and submits it through `AvatarFaceFrameMailbox` when callbacks are not guaranteed to run on Unity's main thread.
 5. Reset to Silence/Neutral when audio ends, is cancelled, the user interrupts, or the session disconnects.
 6. Profile blendshape updates with the Animator and crowd LOD system on Android.
 
@@ -43,7 +49,7 @@ The imported face must contain dedicated, non-conflicting channels. Do not reuse
 - This is a facial animation input sink, not a conversational AI implementation.
 - No live AI provider, speech recognition, speech synthesis, streaming audio, barge-in or viseme source is connected yet.
 - Blendshape names are best-effort aliases; production assets need explicit rig validation and visual tuning.
-- Coarticulation and overlapping phoneme blending are not implemented yet.
+- Coarticulation and overlapping phoneme blending are not implemented yet; the mailbox coalesces frames and does not provide timestamped audio synchronization.
 - The current code has not been compiled in Unity or profiled on a physical Android device.
 
 ## Acceptance
