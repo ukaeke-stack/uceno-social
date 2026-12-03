@@ -138,6 +138,10 @@ for token in (
     "SetListening(", "SetSpeaking(", "ResetFrame()", "HasVisemeChannels", "HasExpressionChannels",
     "CacheFaceChannels()", "TryResolveViseme(", "TryResolveExpression(",
     "renderer.SetBlendShapeWeight", "Mathf.Exp(",
+    "Enum.IsDefined(typeof(AvatarViseme), viseme)",
+    "Enum.IsDefined(typeof(AvatarFaceExpression), expression)",
+    "float.IsNaN(value) && !float.IsInfinity(value)",
+    "!IsFinite(weight)",
 ):
     require(token in facial, "provider-neutral facial animation driver is missing: " + token)
 require("Nuplex" not in facial and "MetaHuman" not in facial,
