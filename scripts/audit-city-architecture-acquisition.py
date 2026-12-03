@@ -709,7 +709,9 @@ def main():
     audit_3dassets(assets, report)
     audit_innerscene(innerscene, report)
     for city_result in report["cities"].values():
-        city_result["innerscene_model_count"] = (\n            len(city_result["innerscene_models"]) + len(city_result["innerscene_invalid_models"])\n        )
+        city_result["innerscene_model_count"] = (
+            len(city_result["innerscene_models"]) + len(city_result["innerscene_invalid_models"])
+        )
     report["totals"] = {
         "tevy_models": sum(x["tevy_model_count"] for x in report["cities"].values()),
         "tevy_valid_models": sum(len(x["tevy_lods"]) for x in report["cities"].values()),
@@ -726,7 +728,9 @@ def main():
         "innerscene_textured_models": sum(x["innerscene_textured_count"] for x in report["cities"].values()),
     }
     report["source_quality"] = source_quality_summary(report)
-    invalid_total = (report["totals"]["tevy_invalid_models"]\n                     + report["totals"]["3dassets_invalid_models"]\n                     + report["totals"]["innerscene_invalid_models"])
+    invalid_total = (report["totals"]["tevy_invalid_models"]
+                     + report["totals"]["3dassets_invalid_models"]
+                     + report["totals"]["innerscene_invalid_models"])
     textureless_total = report["source_quality"]["textureless_model_count"]
     if invalid_total:
         report["audit_status"] = "rejected_assets"
