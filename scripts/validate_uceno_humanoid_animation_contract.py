@@ -15,6 +15,7 @@ WARDROBE_CATALOG = ASSETS / "Scripts/AvatarWardrobeCatalog.cs"
 WARDROBE_SYNC = ASSETS / "Scripts/AvatarWardrobeSyncClient.cs"
 EXPRESSIONS = ASSETS / "Scripts/AvatarSocialExpressionDriver.cs"
 FACIAL = ASSETS / "Scripts/AvatarFacialAnimationDriver.cs"
+FACE_SCHEDULER = ASSETS / "Scripts/AvatarTimestampedFaceFrameScheduler.cs"
 ANIMATION_ROOT = ASSETS / "Animations/Imported"
 BASE_AVATAR = ASSETS / "Characters/Imported/UCENO_Default_Avatar.fbx"
 MANIFEST = ANIMATION_ROOT / "animation-source-manifest.json"
@@ -23,7 +24,7 @@ def require(condition: bool, message: str) -> None:
     if not condition:
         raise SystemExit("UCENO humanoid animation source contract failed: " + message)
 
-if not all(path.is_file() for path in (VALIDATOR, README, LOCOMOTION, CROWD_LOD, EXPRESSIONS, FACIAL, APPEARANCE, WARDROBE_HUD, WARDROBE_CONTROLLER, WARDROBE_CATALOG, WARDROBE_SYNC)):
+if not all(path.is_file() for path in (VALIDATOR, README, LOCOMOTION, CROWD_LOD, EXPRESSIONS, FACIAL, FACE_SCHEDULER, APPEARANCE, WARDROBE_HUD, WARDROBE_CONTROLLER, WARDROBE_CATALOG, WARDROBE_SYNC)):
     raise SystemExit("UCENO humanoid animation validator, runtime drivers or import instructions are missing.")
 
 source = VALIDATOR.read_text(encoding="utf-8")
@@ -32,6 +33,7 @@ locomotion = LOCOMOTION.read_text(encoding="utf-8")
 crowd_lod = CROWD_LOD.read_text(encoding="utf-8")
 expressions = EXPRESSIONS.read_text(encoding="utf-8")
 facial = FACIAL.read_text(encoding="utf-8")
+face_scheduler = FACE_SCHEDULER.read_text(encoding="utf-8")
 appearance = APPEARANCE.read_text(encoding="utf-8")
 wardrobe_hud = WARDROBE_HUD.read_text(encoding="utf-8")
 wardrobe_controller = WARDROBE_CONTROLLER.read_text(encoding="utf-8")
@@ -140,6 +142,23 @@ for token in (
     require(token in facial, "provider-neutral facial animation driver is missing: " + token)
 require("Nuplex" not in facial and "MetaHuman" not in facial,
         "facial animation input must remain provider- and character-pipeline-neutral")
+
+for token in (
+    "SubmitFrameAtDspTime(AvatarFaceFrame frame, double targetDspTime)",
+    "AudioSettings.dspTime",
+    "MaxBufferedFrames = 256",
+    "lock (gate)",
+    "double.IsNaN(targetDspTime)",
+    "double.IsInfinity(targetDspTime)",
+    "targetDspTime <= lastAppliedDspTime",
+    "frames.Insert(low",
+    "frames.RemoveAt(0)",
+    "SubmitReset()",
+    "driver.ResetFrame()",
+    "driver.ApplyFrame(dueFrame)",
+):
+    require(token in face_scheduler, "timestamped facial frame scheduler is missing: " + token)
+
 
 for token in (
     "MaterialPropertyBlock",
