@@ -29,6 +29,14 @@ Weights are normalized to 0–1 and blended toward authored blendshape weights. 
 
 The mailbox is latest-frame-wins and intentionally coalesces intermediate frames. This prevents unbounded queues and avoids touching Unity objects from worker threads, but it is not a phoneme timeline. Providers that need exact audio/viseme synchronization must retain timestamps and schedule frames against the audio playback clock rather than assuming one callback equals one rendered frame. A reset supersedes pending frames so an interrupted or disconnected session cannot replay stale mouth motion.
 
+## Timestamped speech synchronization
+
+`AvatarTimestampedFaceFrameScheduler` provides an input path for speech providers that can timestamp visemes against the audio playback clock. Call `SubmitFrameAtDspTime(frame, targetDspTime)` with a timestamp expressed in Unity `AudioSettings.dspTime` units. The scheduler accepts calls from worker threads, orders out-of-order arrivals, rejects expired or invalid frames, and bounds pending work to 256 frames. On the Unity main thread it applies the newest frame whose timestamp is due before the facial driver's blendshape update.
+
+`SubmitReset()` clears queued frames and schedules a face reset. Frames submitted after that reset remain queued and are applied only after the reset has been processed. This prevents stale queued speech from surviving interruption while allowing a newly started utterance to be scheduled.
+
+The provider must map its audio playback timeline into the same DSP clock. Do not pass wall-clock timestamps or raw network arrival times. The scheduler selects due frames but does not synthesize visemes, resample audio, or interpolate a phoneme timeline; the facial driver's blend smoothing handles visual transitions. The 256-frame bound is a safety cap, not a recommended look-ahead duration.
+
 ## Asset naming
 
 The runtime recognizes common Oculus/ARKit-style naming fragments for supported visemes and expressions. Character artists must retain semantic names in imported meshes and provide a mapping manifest for any custom naming convention.
@@ -40,7 +48,7 @@ The imported face must contain dedicated, non-conflicting channels. Do not reuse
 1. Import a commercially licensed full-body character with a facial rig and documented source.
 2. Confirm the face mesh exposes the required viseme, expression and blink channels.
 3. Add `AvatarFacialAnimationDriver` to the character root or a child in the same hierarchy.
-4. Implement a provider adapter that converts partial speech/phoneme timing into `AvatarFaceFrame` and submits it through `AvatarFaceFrameMailbox` when callbacks are not guaranteed to run on Unity's main thread.
+4. Implement a provider adapter that converts partial speech/phoneme timing into `AvatarFaceFrame`; use `AvatarTimestampedFaceFrameScheduler` with DSP timestamps when audio synchronization is available, or `AvatarFaceFrameMailbox` for latest-state handoff.
 5. Reset to Silence/Neutral when audio ends, is cancelled, the user interrupts, or the session disconnects.
 6. Profile blendshape updates with the Animator and crowd LOD system on Android.
 
@@ -49,7 +57,7 @@ The imported face must contain dedicated, non-conflicting channels. Do not reuse
 - This is a facial animation input sink, not a conversational AI implementation.
 - No live AI provider, speech recognition, speech synthesis, streaming audio, barge-in or viseme source is connected yet.
 - Blendshape names are best-effort aliases; production assets need explicit rig validation and visual tuning.
-- Coarticulation and overlapping phoneme blending are not implemented yet; the mailbox coalesces frames and does not provide timestamped audio synchronization.
+- Coarticulation and overlapping phoneme blending are not implemented yet. The timestamp scheduler applies due frames but does not interpolate a timestamped phoneme curve; the latest-state mailbox remains intentionally coalescing.
 - The current code has not been compiled in Unity or profiled on a physical Android device.
 
 ## Acceptance
