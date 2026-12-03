@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - feature/uceno-unity-foundation
+      - feature/uceno-photorealistic-human-intelligence
     paths:
       - 'unity/UCENOVirtualWorld/Assets/UCENO/Editor/HumanoidAnimationLibraryValidator.cs'
       - 'unity/UCENOVirtualWorld/Assets/UCENO/Animations/Imported/**'
