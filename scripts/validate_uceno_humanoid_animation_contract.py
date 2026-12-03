@@ -109,6 +109,8 @@ for token in (
     "AvatarFacialAnimationDriver facial;",
     "facial.IsListening || facial.IsSpeaking",
     "facial.enabled = facialDetail || activeConversation",
+    "bool facialStateChanged",
+    "facial.enabled != (tier == 0 || activeConversation)",
 ):
     require(token in crowd_lod, "human/AI crowd LOD policy is missing: " + token)
 
