@@ -135,7 +135,8 @@ require("blinkStartWeight" not in expressions and "RestoreBlinkChannels" not in 
 for token in (
     "AvatarViseme", "AvatarFaceExpression", "AvatarFaceFrame",
     "ApplyFrame(AvatarFaceFrame frame)", "SetViseme(", "SetExpression(",
-    "SetListening(", "SetSpeaking(", "ResetFrame()", "HasVisemeChannels", "HasExpressionChannels",
+    "SetListening(", "SetSpeaking(", "ResetFrame()", "HasVisemeChannels", "HasExpressionChannels", "HasListeningChannels",
+    "hasFaceMesh = true;",
     "CacheFaceChannels()", "TryResolveViseme(", "TryResolveExpression(",
     "renderer.SetBlendShapeWeight", "Mathf.Exp(",
     "Enum.IsDefined(typeof(AvatarViseme), viseme)",
