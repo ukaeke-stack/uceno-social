@@ -105,7 +105,10 @@ for token in (
     "AnimatorCullingMode.AlwaysAnimate",
     "AnimatorCullingMode.CullUpdateTransforms",
     "meshLodGroup.GetLODs().Length < 3",
-    "animator.enabled = visible",\n    "AvatarFacialAnimationDriver facial;",\n    "facial.IsListening || facial.IsSpeaking",\n    "facial.enabled = facialDetail || activeConversation",
+    "animator.enabled = visible",
+    "AvatarFacialAnimationDriver facial;",
+    "facial.IsListening || facial.IsSpeaking",
+    "facial.enabled = facialDetail || activeConversation",
 ):
     require(token in crowd_lod, "human/AI crowd LOD policy is missing: " + token)
 
