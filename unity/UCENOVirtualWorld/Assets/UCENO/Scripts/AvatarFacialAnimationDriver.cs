@@ -100,6 +100,17 @@ namespace UCENO.VirtualWorld
         public void SetListening(bool value) { listening = value; }
         public void SetSpeaking(bool value) { speaking = value; }
 
+        /// <summary>Clear facial state after interruption, cancellation or session teardown.</summary>
+        public void ResetFrame()
+        {
+            activeViseme = AvatarViseme.Silence;
+            visemeWeight = 0f;
+            activeExpression = AvatarFaceExpression.Neutral;
+            expressionWeight = 0f;
+            listening = false;
+            speaking = false;
+        }
+
         private void LateUpdate()
         {
             float blend = 1f - Mathf.Exp(-Mathf.Max(0.01f, blendSpeed) * Time.deltaTime);
