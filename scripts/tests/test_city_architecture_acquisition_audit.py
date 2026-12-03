@@ -915,3 +915,95 @@ class PolyHavenDownloadSafetyTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class InnersceneAuditIntegrationTests(unittest.TestCase):
+    def test_merges_verified_cc0_model_into_city_audit(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = pathlib.Path(directory) / "innerscene-city-architecture"
+            (root / "SolsticeBay").mkdir(parents=True)
+            (root / "SolsticeBay" / "market.glb").write_bytes(b"verified")
+            report = {"cities": {
+                city: {
+                    "innerscene_models": [],
+                    "innerscene_invalid_models": [],
+                    "innerscene_textured_count": 0,
+                } for city in audit.CITIES
+            }, "errors": []}
+            manifest = {
+                "provider": "Innerscene",
+                "records": [{
+                    "city": "SolsticeBay",
+                    "filename": "market.glb",
+                    "license": "CC0",
+                    "license_evidence": "Individual page CC0 statement",
+                    "source_page": "https://www.innerscene.com/model",
+                    "bytes": 8,
+                    "sha256": "a" * 64,
+                    "title": "Mixed-use market",
+                }],
+            }
+            expected = {"bytes": 8, "sha256": "a" * 64, "embedded_image_count": 2}
+            with patch.object(audit, "ROOT", pathlib.Path(directory)), patch.object(
+                audit, "inspect_glb", return_value=expected
+            ):
+                audit.audit_innerscene(manifest, report)
+            result = report["cities"]["SolsticeBay"]
+            self.assertEqual(len(result["innerscene_models"]), 1)
+            self.assertEqual(result["innerscene_textured_count"], 1)
+            self.assertEqual(report["errors"], [])
+
+    def test_rejects_missing_cc0_evidence_and_records_error(self):
+        report = {"cities": {
+            city: {
+                "innerscene_models": [],
+                "innerscene_invalid_models": [],
+                "innerscene_textured_count": 0,
+            } for city in audit.CITIES
+        }, "errors": []}
+        manifest = {
+            "provider": "Innerscene",
+            "records": [{
+                "city": "NexusDelta",
+                "filename": "tower.glb",
+                "license": "unknown",
+                "license_evidence": "",
+                "source_page": "https://www.innerscene.com/model",
+                "bytes": 8,
+                "sha256": "b" * 64,
+            }],
+        }
+        audit.audit_innerscene(manifest, report)
+        self.assertEqual(len(report["cities"]["NexusDelta"]["innerscene_invalid_models"]), 1)
+        self.assertIn("CC0 evidence", report["errors"][0]["error"])
+
+    def test_rejects_textureless_or_tampered_innerscene_binary(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = pathlib.Path(directory) / "innerscene-city-architecture"
+            (root / "NexusDelta").mkdir(parents=True)
+            (root / "NexusDelta" / "tower.glb").write_bytes(b"verified")
+            report = {"cities": {
+                city: {
+                    "innerscene_models": [],
+                    "innerscene_invalid_models": [],
+                    "innerscene_textured_count": 0,
+                } for city in audit.CITIES
+            }, "errors": []}
+            manifest = {
+                "provider": "Innerscene",
+                "records": [{
+                    "city": "NexusDelta",
+                    "filename": "tower.glb",
+                    "license": "CC0",
+                    "license_evidence": "Individual page CC0 statement",
+                    "source_page": "https://www.innerscene.com/model",
+                    "bytes": 8,
+                    "sha256": "c" * 64,
+                }],
+            }
+            with patch.object(audit, "ROOT", pathlib.Path(directory)), patch.object(
+                audit, "inspect_glb", return_value={"bytes": 8, "sha256": "c" * 64, "embedded_image_count": 0}
+            ):
+                audit.audit_innerscene(manifest, report)
+            self.assertEqual(len(report["cities"]["NexusDelta"]["innerscene_invalid_models"]), 1)
+            self.assertIn("embedded image evidence", report["errors"][0]["error"])
