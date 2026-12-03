@@ -130,3 +130,21 @@
 - World Gateway Activity Tests run [47038365413](https://github.com/ukaeke-stack/uceno-social/actions/runs/47038365413) failed. PostgreSQL integration logs show `INSERT INTO virtual_world_activity_results ... RETURNING id` fails because column `id` does not exist. The activity-result persistence query and actual migration/table primary-key definition must be reconciled; do not guess the replacement column.
 - UCENO World Gateway and Unity Client run [47038365427](https://github.com/ukaeke-stack/uceno-social/actions/runs/47038365427): gateway build passed, web-app build passed, Unity source validation failed. The failing source-contract assertion expected the event admission condition `ends > now && starts <= now + 30 * 60 * 1000`, which is no longer present in the checked source. The contract test must be updated only after reviewing the current policy semantics; do not rewrite production logic to satisfy a stale textual assertion.
 - PR #67 remains draft/unmerged. These are independent backlog defects; no PR #67 files were changed in this coordinator run.
+
+
+
+## 2026-12-03 scheduled coordinator checkpoint — city audit pipeline repair
+
+- Current PR state was re-read at run start. PR #38 remains draft/unmerged on `feature/uceno-unity-foundation`, based on `feature/uceno-virtual-world-architecture`. PRs #49, #50 and #67 were also inspected. No merge or production operation was performed.
+- All latest PR #38 workflows had completed before this run's source edit. The nine-city imported-art gate [47038657020](https://github.com/ukaeke-stack/uceno-social/actions/runs/47038657020) failed with missing city source manifests and configured prefab files. The city acquisition workflow [47038656989](https://github.com/ukaeke-stack/uceno-social/actions/runs/47038656989) failed because discovery/acquisition stages did not complete. The city audit regression workflow [47038656896](https://github.com/ukaeke-stack/uceno-social/actions/runs/47038656896) failed before tests could execute.
+- Root cause fixed on the existing PR #38 branch: `scripts/audit-city-architecture-acquisition.py` contained a literal backslash-n sequence inside a Python expression at line 652, causing `SyntaxError: unexpected character after line continuation character` during `py_compile`. Replaced that malformed sequence with a real source newline. Commit: `bdcb6a54460fa95e173972e9fc57e39664405fa5`.
+- This is a source syntax repair only. No local Python test execution or post-change CI result was available at checkpoint time; status is awaiting CI verification. Do not count the audit regression suite as passed until the rerun completes.
+- The same audit log shows acquisition failure in Tevy, general discovery, acquisition audit and 3D Valley stages; Innerscene completed. The pipeline uploaded partial evidence and correctly returned failure. The nine-city gate remains blocked. No imported prefab, accepted manifest, visual review, Unity Editor import or Addressables milestone is promoted.
+- PR #49's Poly Haven discovery checks and general CI remain green but do not satisfy complete-building acquisition/import. PR #50's manifest validation is green while general CI remains failed. PR #67's gateway tests are green, but activity persistence and Unity source validation failed in the previously inspected run; those defects remain in their own stacked branch and are not changed here.
+
+### Next actions
+
+1. Poll CI triggered by `bdcb6a54460fa95e173972e9fc57e39664405fa5`; confirm Python compilation and the audit regression suite run.
+2. If compilation passes, inspect any subsequent audit assertions before further acquisition changes. Keep source manifests and model binaries as pending review until their provenance, dimensions, complete-building geometry, textures, city relevance and Unity import are verified.
+3. Continue source coverage work only after the audit tool is executable; do not relax candidate thresholds to force the nine-city gate green.
+4. Reconcile PR #38's stacked base and dependencies before any merge consideration. Keep PR #67 persistence schema and event-policy contract fixes isolated on their existing branch.
