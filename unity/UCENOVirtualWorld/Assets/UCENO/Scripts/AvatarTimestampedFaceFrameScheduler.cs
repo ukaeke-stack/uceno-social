@@ -27,6 +27,13 @@ namespace UCENO.VirtualWorld
         private bool resetPending;
         private double lastAppliedDspTime = double.NegativeInfinity;
         private double latestObservedDspTime = double.NegativeInfinity;
+        private int currentGeneration;
+
+        /// <summary>Generation token for the currently active utterance. Capture once when it starts.</summary>
+        public int CurrentGeneration
+        {
+            get { lock (gate) return currentGeneration; }
+        }
 
         public int BufferedFrameCount
         {
@@ -45,14 +52,15 @@ namespace UCENO.VirtualWorld
         /// Returns false for invalid, already-expired, or over-capacity frames.
         /// Submit timestamps from the same DSP clock used by the playing audio.
         /// </summary>
-        public bool SubmitFrameAtDspTime(AvatarFaceFrame frame, double targetDspTime)
+        public bool SubmitFrameAtDspTime(AvatarFaceFrame frame, double targetDspTime, int generation)
         {
             if (double.IsNaN(targetDspTime) || double.IsInfinity(targetDspTime))
                 return false;
 
             lock (gate)
             {
-                if (targetDspTime <= lastAppliedDspTime || targetDspTime <= latestObservedDspTime)
+                if (generation != currentGeneration ||
+                    targetDspTime <= lastAppliedDspTime || targetDspTime <= latestObservedDspTime)
                     return false;
 
                 int low = 0;
@@ -81,6 +89,7 @@ namespace UCENO.VirtualWorld
             lock (gate)
             {
                 frames.Clear();
+                currentGeneration = currentGeneration == int.MaxValue ? 1 : currentGeneration + 1;
                 lastAppliedDspTime = double.NegativeInfinity;
                 resetPending = true;
             }
