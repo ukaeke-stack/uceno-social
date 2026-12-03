@@ -158,8 +158,19 @@ jobs:
           if (!eventsApi.includes('if (!await canAccessWorld(body.worldId, session.id))'))
             throw new Error('Event creation does not enforce world visibility/block access.');
           const attendanceApi = fs.readFileSync('./app/api/world-events/[eventId]/attendance/route.ts', 'utf8');
-          if (!attendanceApi.includes('event.blocked || event.membershipStatus'))
-            throw new Error('Event RSVP does not enforce world block restrictions.');
+          const eventAccessPolicy = fs.readFileSync('./lib/world-event-access-policy.mjs', 'utf8');
+          if (!attendanceApi.includes('isWorldEventAccessAllowed(event, session.id)') ||
+              !eventAccessPolicy.includes('world?.worldStatus') ||
+              !eventAccessPolicy.includes('membershipStatus === "banned"') ||
+              !eventAccessPolicy.includes('membershipStatus === "suspended"'))
+            throw new Error('Event RSVP must use the shared access policy and handle both SQL row aliases.');
+          const gateway = fs.readFileSync('./runtime/world-gateway/src/server.ts', 'utf8');
+          const gatewayEventPolicy = fs.readFileSync('./runtime/world-gateway/src/world-event-access-policy.ts', 'utf8');
+          const gatewayPolicyTests = fs.readFileSync('./runtime/world-gateway/tests/world-event-access-policy.test.mjs', 'utf8');
+          if (!gateway.includes('canJoinWorldEvent(') ||
+              !gatewayEventPolicy.includes('visibility === "public"') ||
+              !gatewayPolicyTests.includes('private and unlisted events deny non-members'))
+            throw new Error('Realtime event admission must use the tested private/unlisted policy.');
           for (const marker of ['const canHost =', 'membershipRole === "admin"', 'ownerUserId === session.id'])
             if (!eventsApi.includes(marker)) throw new Error('World event hosting permission is not returned securely: ' + marker);
           const homeMembers = fs.readFileSync('./app/api/world-homes/[homeId]/members/route.ts', 'utf8');

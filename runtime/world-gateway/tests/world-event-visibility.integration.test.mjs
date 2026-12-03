@@ -21,7 +21,7 @@ test("world event access query enforces visibility, membership, ownership and mu
   async function access(worldId) {
     const rows = await db.unsafe(
       'SELECT w.status, w.visibility, w.owner_user_id AS "ownerUserId", ' +
-      'COALESCE(m.status, \\'none\\') AS "membershipStatus", ' +
+      "COALESCE(m.status, 'none') AS \"membershipStatus\", " +
       'EXISTS (SELECT 1 FROM user_blocks b ' +
       'WHERE (b.blocker_id = $2::uuid AND b.blocked_id = w.owner_user_id) ' +
       'OR (b.blocker_id = w.owner_user_id AND b.blocked_id = $2::uuid)) AS blocked ' +

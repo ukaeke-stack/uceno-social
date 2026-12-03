@@ -58,9 +58,10 @@ for (const source of [events, attendance]) {
 
 // Spatial event admission is a separate gateway boundary; it must match the API.
 const gateway = fs.readFileSync(path.join(root, "runtime/world-gateway/src/server.ts"), "utf8");
-assert.match(gateway,
-  /event\.visibility === "public" \|\| event\.membershipStatus === "active" \|\|\s*event\.worldOwnerId === player\.id/,
-  "the realtime gateway must deny private and unlisted worlds to non-members");
+assert.match(gateway, /canJoinWorldEvent\(/,
+  "the realtime gateway must delegate venue admission to the tested policy module");
+assert.match(gateway, /import \{ canJoinWorldEvent \} from "\.\/world-event-access-policy\.js"/,
+  "the gateway must import the event admission policy");
 assert.doesNotMatch(gateway,
   /event\.visibility !== "private" \|\| event\.membershipStatus === "active"/,
   "unlisted worlds must not pass spatial event admission");
@@ -98,8 +99,10 @@ assert.match(gateway, /e\.world_id = \$\{player\.worldId\}::uuid/,
   "event venue entry must stay inside the player's active world");
 assert.match(gateway, /a\.attendance_status = 'going'/,
   "event venue entry must require a going RSVP");
-assert.match(gateway, /event\.eventStatus === "scheduled" &&\s*event\.worldStatus === "published"/,
-  "only scheduled events in published worlds may be joined");
+assert.match(gateway, /canJoinWorldEvent\(/,
+  "venue admission must use the shared tested gateway policy");
+assert.match(gateway, /import \{ canJoinWorldEvent \} from "\.\/world-event-access-policy\.js"/,
+  "the gateway must import the shared venue-admission policy");
 assert.match(gateway, /ends > now && starts <= now \+ 30 \* 60 \* 1000/,
   "venue entry must enforce the event's open time window");
 assert.match(gateway, /player\.x = destination\.x; player\.y = destination\.y; player\.z = destination\.z; player\.yaw = destination\.yaw/,
