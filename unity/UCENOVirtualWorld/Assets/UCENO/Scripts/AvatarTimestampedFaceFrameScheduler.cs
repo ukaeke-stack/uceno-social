@@ -70,7 +70,6 @@ namespace UCENO.VirtualWorld
                 }
 
                 frames.Insert(low, new ScheduledFrame { dspTime = targetDspTime, frame = frame });
-                resetPending = false;
                 return true;
             }
         }
@@ -81,6 +80,7 @@ namespace UCENO.VirtualWorld
             lock (gate)
             {
                 frames.Clear();
+                lastAppliedDspTime = double.NegativeInfinity;
                 resetPending = true;
             }
         }
