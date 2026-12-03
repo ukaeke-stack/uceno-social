@@ -75,6 +75,8 @@ test("provider-neutral facial driver maps authored visemes and expressions witho
   assert.ok(facial.includes("GetComponentsInChildren<SkinnedMeshRenderer>(true)"));
   assert.ok(facial.includes("HasVisemeChannels"));
   assert.ok(facial.includes("HasExpressionChannels"));
+  assert.ok(facial.includes("HasListeningChannels"));
+  assert.ok(facial.includes("hasFaceMesh = true;"));
   assert.ok(facial.includes("renderer.SetBlendShapeWeight"));
   assert.ok(facial.includes("Enum.IsDefined(typeof(AvatarViseme), viseme)"));
   assert.ok(facial.includes("Enum.IsDefined(typeof(AvatarFaceExpression), expression)"));
