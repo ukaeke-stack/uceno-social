@@ -78,7 +78,7 @@ test("provider-neutral facial driver maps authored visemes and expressions witho
   assert.ok(facial.includes("renderer.SetBlendShapeWeight"));
   assert.ok(facial.includes("Enum.IsDefined(typeof(AvatarViseme), viseme)"));
   assert.ok(facial.includes("Enum.IsDefined(typeof(AvatarFaceExpression), expression)"));
-  assert.ok(facial.includes("float.IsNaN(value) && !float.IsInfinity(value)"));
+  assert.ok(facial.includes("!float.IsNaN(value) && !float.IsInfinity(value)"));
   assert.ok(facial.includes("!IsFinite(weight)"));
   assert.ok(!facial.includes("Nuplex"));
   assert.ok(!facial.includes("MetaHuman"));
