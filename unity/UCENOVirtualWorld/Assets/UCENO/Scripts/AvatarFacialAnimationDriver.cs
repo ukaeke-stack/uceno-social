@@ -61,6 +61,7 @@ namespace UCENO.VirtualWorld
         public bool HasFaceMesh => hasFaceMesh;
         public bool HasVisemeChannels { get; private set; }
         public bool HasExpressionChannels { get; private set; }
+        public bool HasListeningChannels { get; private set; }
         public bool IsListening => listening;
         public bool IsSpeaking => speaking;
 
@@ -160,7 +161,11 @@ namespace UCENO.VirtualWorld
                         expressionChannels[(int)expression].Add(new BlendShapeBinding { renderer = renderer, index = i });
                     }
                     if (ContainsAny(shape, "browattention", "listeningbrow"))
+                    {
+                        hasFaceMesh = true;
+                        HasListeningChannels = true;
                         listeningChannels.Add(new BlendShapeBinding { renderer = renderer, index = i });
+                    }
                 }
             }
 
