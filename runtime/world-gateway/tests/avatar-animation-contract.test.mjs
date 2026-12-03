@@ -69,7 +69,7 @@ test("provider-neutral facial driver maps authored visemes and expressions witho
     assert.ok(facial.includes(viseme), "missing viseme " + viseme);
   for (const expression of ["Neutral", "Smile", "Frown", "Surprise", "Concern", "Anger", "Sadness"])
     assert.ok(facial.includes(expression), "missing expression " + expression);
-  for (const method of ["ApplyFrame(AvatarFaceFrame frame)", "SetViseme(", "SetExpression(", "SetListening(", "SetSpeaking("])
+  for (const method of ["ApplyFrame(AvatarFaceFrame frame)", "SetViseme(", "SetExpression(", "SetListening(", "SetSpeaking(", "ResetFrame()"])
     assert.ok(facial.includes(method), "missing facial input method " + method);
   assert.ok(facial.includes("GetComponentsInChildren<SkinnedMeshRenderer>(true)"));
   assert.ok(facial.includes("HasVisemeChannels"));
