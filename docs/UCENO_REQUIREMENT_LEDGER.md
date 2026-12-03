@@ -121,3 +121,12 @@
 3. Expand genuinely eligible source coverage for all nine cities. The next pipeline improvement should prioritize provider diversity and deduplication across overlapping catalogues, not looser quality filters.
 4. Preserve all checksum-verified source binaries and manifests as pending review/import. Continue to require 108 genuine imported prefabs, nine complete city manifests, city-specific visual approval and authored LOD evidence.
 5. Keep Unity licensing, Editor import, scene export, Addressables publication and Android device verification as separate gates. No APK build, production migration/deployment, payment activation or escrow enablement is authorized by this checkpoint.
+
+
+
+## 2026-12-03 manual coordinator observation — independent gateway backlog
+
+- While the city-art workstream remained selected, the already-running PR [#67](https://github.com/ukaeke-stack/uceno-social/pull/67) workflows were polled to completion without changing that branch.
+- World Gateway Activity Tests run [47038365413](https://github.com/ukaeke-stack/uceno-social/actions/runs/47038365413) failed. PostgreSQL integration logs show `INSERT INTO virtual_world_activity_results ... RETURNING id` fails because column `id` does not exist. The activity-result persistence query and actual migration/table primary-key definition must be reconciled; do not guess the replacement column.
+- UCENO World Gateway and Unity Client run [47038365427](https://github.com/ukaeke-stack/uceno-social/actions/runs/47038365427): gateway build passed, web-app build passed, Unity source validation failed. The failing source-contract assertion expected the event admission condition `ends > now && starts <= now + 30 * 60 * 1000`, which is no longer present in the checked source. The contract test must be updated only after reviewing the current policy semantics; do not rewrite production logic to satisfy a stale textual assertion.
+- PR #67 remains draft/unmerged. These are independent backlog defects; no PR #67 files were changed in this coordinator run.
