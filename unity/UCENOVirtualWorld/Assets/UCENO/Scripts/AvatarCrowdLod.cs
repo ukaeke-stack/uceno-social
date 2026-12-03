@@ -79,7 +79,7 @@ namespace UCENO.VirtualWorld
                 }
             }
             if (locomotion != null) locomotion.enabled = animate;
-            if (expressions != null) expressions.enabled = facial;
+            if (expressions != null) expressions.enabled = facialDetail;
             bool activeConversation = facial != null && (facial.IsListening || facial.IsSpeaking);
             if (facial != null) facial.enabled = facialDetail || activeConversation;
 
