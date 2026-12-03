@@ -140,7 +140,7 @@ for token in (
     "renderer.SetBlendShapeWeight", "Mathf.Exp(",
     "Enum.IsDefined(typeof(AvatarViseme), viseme)",
     "Enum.IsDefined(typeof(AvatarFaceExpression), expression)",
-    "float.IsNaN(value) && !float.IsInfinity(value)",
+    "!float.IsNaN(value) && !float.IsInfinity(value)",
     "!IsFinite(weight)",
 ):
     require(token in facial, "provider-neutral facial animation driver is missing: " + token)
