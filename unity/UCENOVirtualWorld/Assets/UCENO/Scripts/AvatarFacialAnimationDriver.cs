@@ -87,14 +87,35 @@ namespace UCENO.VirtualWorld
 
         public void SetViseme(AvatarViseme viseme, float weight)
         {
+            if (!Enum.IsDefined(typeof(AvatarViseme), viseme))
+            {
+                activeViseme = AvatarViseme.Silence;
+                visemeWeight = 0f;
+                return;
+            }
+
             activeViseme = viseme;
-            visemeWeight = viseme == AvatarViseme.Silence ? 0f : Mathf.Clamp01(weight);
+            visemeWeight = viseme == AvatarViseme.Silence || !IsFinite(weight)
+                ? 0f : Mathf.Clamp01(weight);
         }
 
         public void SetExpression(AvatarFaceExpression expression, float weight)
         {
+            if (!Enum.IsDefined(typeof(AvatarFaceExpression), expression))
+            {
+                activeExpression = AvatarFaceExpression.Neutral;
+                expressionWeight = 0f;
+                return;
+            }
+
             activeExpression = expression;
-            expressionWeight = expression == AvatarFaceExpression.Neutral ? 0f : Mathf.Clamp01(weight);
+            expressionWeight = expression == AvatarFaceExpression.Neutral || !IsFinite(weight)
+                ? 0f : Mathf.Clamp01(weight);
+        }
+
+        private static bool IsFinite(float value)
+        {
+            return !float.IsNaN(value) && !float.IsInfinity(value);
         }
 
         public void SetListening(bool value) { listening = value; }
