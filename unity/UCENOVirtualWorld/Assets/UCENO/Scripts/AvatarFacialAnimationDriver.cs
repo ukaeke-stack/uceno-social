@@ -113,16 +113,21 @@ namespace UCENO.VirtualWorld
             foreach (SkinnedMeshRenderer renderer in GetComponentsInChildren<SkinnedMeshRenderer>(true))
             {
                 if (renderer == null || renderer.sharedMesh == null) continue;
-                hasFaceMesh = true;
                 Mesh mesh = renderer.sharedMesh;
                 for (int i = 0; i < mesh.blendShapeCount; i++)
                 {
                     string shape = mesh.GetBlendShapeName(i);
                     if (TryResolveViseme(shape, out AvatarViseme viseme))
+                    {
+                        hasFaceMesh = true;
                         visemeChannels[(int)viseme].Add(new BlendShapeBinding { renderer = renderer, index = i });
+                    }
                     if (TryResolveExpression(shape, out AvatarFaceExpression expression))
+                    {
+                        hasFaceMesh = true;
                         expressionChannels[(int)expression].Add(new BlendShapeBinding { renderer = renderer, index = i });
-                    if (ContainsAny(shape, "browinnerup", "brow_inner_up", "browraise"))
+                    }
+                    if (ContainsAny(shape, "browattention", "listeningbrow"))
                         listeningChannels.Add(new BlendShapeBinding { renderer = renderer, index = i });
                 }
             }
@@ -179,11 +184,11 @@ namespace UCENO.VirtualWorld
                 expression = AvatarFaceExpression.Smile;
             else if (ContainsAny(name, "frown", "mouthsad"))
                 expression = AvatarFaceExpression.Frown;
-            else if (ContainsAny(name, "browinnerup", "brow_inner_up", "browraise", "eyewide", "mouthopen"))
+            else if (ContainsAny(name, "eyewide", "browouterup", "mouthstretch"))
                 expression = AvatarFaceExpression.Surprise;
             else if (ContainsAny(name, "browdown", "brow_down", "nosewrinkle"))
                 expression = AvatarFaceExpression.Anger;
-            else if (ContainsAny(name, "browconcern", "browinner"))
+            else if (ContainsAny(name, "browconcern", "browinnerup", "browinner"))
                 expression = AvatarFaceExpression.Concern;
             else if (ContainsAny(name, "sad", "mouthdown"))
                 expression = AvatarFaceExpression.Sadness;
