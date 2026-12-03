@@ -61,3 +61,19 @@ test("wardrobe binding rejects ambiguous skeletons and malformed bind poses", ()
   assert.ok(wardrobe.includes("Mathf.Abs(bindpose.determinant)"));
   assert.ok(wardrobe.includes("renderer.bones = mappedBones"));
 });
+
+test("provider-neutral facial driver maps authored visemes and expressions without inventing a face rig", () => {
+  const facial = read("../../../unity/UCENOVirtualWorld/Assets/UCENO/Scripts/AvatarFacialAnimationDriver.cs");
+  for (const viseme of ["Silence", "PP", "FF", "TH", "DD", "KK", "CH", "SS", "NN", "RR", "AA", "E", "I", "O", "U"])
+    assert.ok(facial.includes(viseme), "missing viseme " + viseme);
+  for (const expression of ["Neutral", "Smile", "Frown", "Surprise", "Concern", "Anger", "Sadness"])
+    assert.ok(facial.includes(expression), "missing expression " + expression);
+  for (const method of ["ApplyFrame(AvatarFaceFrame frame)", "SetViseme(", "SetExpression(", "SetListening(", "SetSpeaking("])
+    assert.ok(facial.includes(method), "missing facial input method " + method);
+  assert.ok(facial.includes("GetComponentsInChildren<SkinnedMeshRenderer>(true)"));
+  assert.ok(facial.includes("HasVisemeChannels"));
+  assert.ok(facial.includes("HasExpressionChannels"));
+  assert.ok(facial.includes("renderer.SetBlendShapeWeight"));
+  assert.ok(!facial.includes("Nuplex"));
+  assert.ok(!facial.includes("MetaHuman"));
+});
