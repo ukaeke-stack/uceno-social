@@ -13,7 +13,7 @@ WARDROBE_HUD = ASSETS / "Scripts/AvatarWardrobeHud.cs"
 WARDROBE_CONTROLLER = ASSETS / "Scripts/AvatarWardrobeController.cs"
 WARDROBE_CATALOG = ASSETS / "Scripts/AvatarWardrobeCatalog.cs"
 WARDROBE_SYNC = ASSETS / "Scripts/AvatarWardrobeSyncClient.cs"
-EXPRESSIONS = ASSETS / "Scripts/AvatarSocialExpressionDriver.cs"
+EXPRESSIONS = ASSETS / "Scripts/AvatarSocialExpressionDriver.cs"\nFACIAL = ASSETS / "Scripts/AvatarFacialAnimationDriver.cs"
 ANIMATION_ROOT = ASSETS / "Animations/Imported"
 BASE_AVATAR = ASSETS / "Characters/Imported/UCENO_Default_Avatar.fbx"
 MANIFEST = ANIMATION_ROOT / "animation-source-manifest.json"
@@ -29,7 +29,7 @@ source = VALIDATOR.read_text(encoding="utf-8")
 guide = README.read_text(encoding="utf-8")
 locomotion = LOCOMOTION.read_text(encoding="utf-8")
 crowd_lod = CROWD_LOD.read_text(encoding="utf-8")
-expressions = EXPRESSIONS.read_text(encoding="utf-8")
+expressions = EXPRESSIONS.read_text(encoding="utf-8")\nfacial = FACIAL.read_text(encoding="utf-8")
 appearance = APPEARANCE.read_text(encoding="utf-8")
 wardrobe_hud = WARDROBE_HUD.read_text(encoding="utf-8")
 wardrobe_controller = WARDROBE_CONTROLLER.read_text(encoding="utf-8")
@@ -182,7 +182,7 @@ base_exists = BASE_AVATAR.is_file()
 manifest_exists = MANIFEST.is_file()
 print("UCENO humanoid animation source contract passed.")
 print("- Validator checks actual imported AnimationClip sub-assets, Humanoid motion curves and exact base-Avatar retargeting.")
-print("- Runtime contract checks imported-Animator locomotion, replicated gesture entry points, facial expression hooks and three-tier crowd LOD.")
+print("- Runtime contract checks imported-Animator locomotion, replicated gestures, authored viseme/expression inputs and three-tier crowd LOD.")
 print(f"- UCENO base avatar FBX present: {'yes' if base_exists else 'no'}")
 print(f"- Imported animation FBX files currently present: {len(fbxs)}")
 print(f"- Animation provenance manifest present: {'yes' if manifest_exists else 'no'}")
