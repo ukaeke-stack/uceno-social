@@ -26,6 +26,7 @@ namespace UCENO.VirtualWorld
         private AvatarFacialAnimationDriver driver;
         private bool resetPending;
         private double lastAppliedDspTime = double.NegativeInfinity;
+        private double latestObservedDspTime = double.NegativeInfinity;
 
         public int BufferedFrameCount
         {
@@ -51,7 +52,7 @@ namespace UCENO.VirtualWorld
 
             lock (gate)
             {
-                if (targetDspTime <= lastAppliedDspTime)
+                if (targetDspTime <= lastAppliedDspTime || targetDspTime <= latestObservedDspTime)
                     return false;
 
                 int low = 0;
@@ -96,6 +97,7 @@ namespace UCENO.VirtualWorld
 
             lock (gate)
             {
+                latestObservedDspTime = System.Math.Max(latestObservedDspTime, now);
                 if (resetPending)
                 {
                     applyReset = true;
