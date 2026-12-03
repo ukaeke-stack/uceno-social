@@ -13,7 +13,8 @@ WARDROBE_HUD = ASSETS / "Scripts/AvatarWardrobeHud.cs"
 WARDROBE_CONTROLLER = ASSETS / "Scripts/AvatarWardrobeController.cs"
 WARDROBE_CATALOG = ASSETS / "Scripts/AvatarWardrobeCatalog.cs"
 WARDROBE_SYNC = ASSETS / "Scripts/AvatarWardrobeSyncClient.cs"
-EXPRESSIONS = ASSETS / "Scripts/AvatarSocialExpressionDriver.cs"\nFACIAL = ASSETS / "Scripts/AvatarFacialAnimationDriver.cs"
+EXPRESSIONS = ASSETS / "Scripts/AvatarSocialExpressionDriver.cs"
+FACIAL = ASSETS / "Scripts/AvatarFacialAnimationDriver.cs"
 ANIMATION_ROOT = ASSETS / "Animations/Imported"
 BASE_AVATAR = ASSETS / "Characters/Imported/UCENO_Default_Avatar.fbx"
 MANIFEST = ANIMATION_ROOT / "animation-source-manifest.json"
@@ -29,7 +30,8 @@ source = VALIDATOR.read_text(encoding="utf-8")
 guide = README.read_text(encoding="utf-8")
 locomotion = LOCOMOTION.read_text(encoding="utf-8")
 crowd_lod = CROWD_LOD.read_text(encoding="utf-8")
-expressions = EXPRESSIONS.read_text(encoding="utf-8")\nfacial = FACIAL.read_text(encoding="utf-8")
+expressions = EXPRESSIONS.read_text(encoding="utf-8")
+facial = FACIAL.read_text(encoding="utf-8")
 appearance = APPEARANCE.read_text(encoding="utf-8")
 wardrobe_hud = WARDROBE_HUD.read_text(encoding="utf-8")
 wardrobe_controller = WARDROBE_CONTROLLER.read_text(encoding="utf-8")
@@ -122,6 +124,17 @@ require("headBaseRotation" not in expressions,
         "social gaze must not reset imported head animation to the Awake-time bind pose")
 require("blinkStartWeight" not in expressions and "RestoreBlinkChannels" not in expressions,
         "blink overlay must not restore stale cached facial values over live Animator output")
+
+for token in (
+    "AvatarViseme", "AvatarFaceExpression", "AvatarFaceFrame",
+    "ApplyFrame(AvatarFaceFrame frame)", "SetViseme(", "SetExpression(",
+    "SetListening(", "SetSpeaking(", "HasVisemeChannels", "HasExpressionChannels",
+    "CacheFaceChannels()", "TryResolveViseme(", "TryResolveExpression(",
+    "renderer.SetBlendShapeWeight", "Mathf.Exp(",
+):
+    require(token in facial, "provider-neutral facial animation driver is missing: " + token)
+require("Nuplex" not in facial and "MetaHuman" not in facial,
+        "facial animation input must remain provider- and character-pipeline-neutral")
 
 for token in (
     "MaterialPropertyBlock",
