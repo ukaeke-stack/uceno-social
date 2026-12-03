@@ -53,7 +53,9 @@ namespace UCENO.VirtualWorld
             int tier = distance <= fullDetailDistance ? 0 :
                 distance <= crowdDetailDistance ? 1 :
                 distance <= renderDistance ? 2 : 3;
-            if (tier != currentTier) ApplyTier(tier);
+            bool activeConversation = facial != null && (facial.IsListening || facial.IsSpeaking);
+            bool facialStateChanged = facial != null && facial.enabled != (tier == 0 || activeConversation);
+            if (tier != currentTier || facialStateChanged) ApplyTier(tier);
         }
 
         private void ApplyTier(int tier)
