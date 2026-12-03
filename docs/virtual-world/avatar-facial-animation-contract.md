@@ -15,6 +15,7 @@ A provider adapter must translate its own streamed output into `AvatarFaceFrame`
 - `SetExpression(AvatarFaceExpression expression, float weight)`: set the active expression.
 - `SetListening(bool)`: expose the listening state and drive an authored attention brow channel when present.
 - `SetSpeaking(bool)`: expose the current speech state; actual mouth motion must be supplied by viseme frames.
+- `ResetFrame()`: clear viseme, expression, listening and speaking state after interruption, cancellation or disconnect.
 
 Viseme values: Silence, PP, FF, TH, DD, KK, CH, SS, NN, RR, AA, E, I, O and U.
 
