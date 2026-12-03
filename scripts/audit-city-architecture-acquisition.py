@@ -647,10 +647,10 @@ def source_quality_summary(report):
     for city, result in report["cities"].items():
         tevy_count = result["tevy_textured_lod0_count"]
         assets_count = result["3dassets_textured_count"]
-        innerscene_count = result["innerscene_textured_count"]
+        innerscene_count = result.get("innerscene_textured_count", 0)
         textured_total += tevy_count + assets_count + innerscene_count
         verified_total += (len(result["tevy_lods"]) + len(result["3dassets_models"])
-                           + len(result["innerscene_models"]))
+                           + len(result.get("innerscene_models", [])))
         for model in result["tevy_lods"]:
             lod0 = (model.get("lods") or {}).get("0") or {}
             if lod0.get("embedded_image_count", 0) == 0:
@@ -662,7 +662,7 @@ def source_quality_summary(report):
                 textureless_3dassets.append({
                     "source": "3dassets", "city": city, "slug": model["slug"]
                 })
-        for model in result["innerscene_models"]:
+        for model in result.get("innerscene_models", []):
             if model["embedded_image_count"] == 0:
                 textureless_innerscene.append({
                     "source": "innerscene", "city": city, "filename": model["filename"]
