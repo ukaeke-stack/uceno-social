@@ -10,6 +10,7 @@ on:
       - 'unity/UCENOVirtualWorld/Assets/UCENO/Characters/Imported/**'
       - 'scripts/validate_uceno_humanoid_animation_contract.py'
       - 'unity/UCENOVirtualWorld/Assets/UCENO/Scripts/AvatarFacialAnimationDriver.cs'
+      - 'unity/UCENOVirtualWorld/Assets/UCENO/Scripts/AvatarFacialAnimationDriver.cs'
       - 'unity/UCENOVirtualWorld/Assets/UCENO/Scripts/AvatarAppearanceProfile.cs'
       - 'unity/UCENOVirtualWorld/Assets/UCENO/Scripts/AvatarWardrobeHud.cs'
       - 'unity/UCENOVirtualWorld/Assets/UCENO/Scripts/AvatarWardrobeCatalog.cs'
