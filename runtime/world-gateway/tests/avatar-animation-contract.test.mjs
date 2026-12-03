@@ -12,6 +12,7 @@ const presence = read("../../../unity/UCENOVirtualWorld/Assets/UCENO/Scripts/Wor
 const validator = read("../../../unity/UCENOVirtualWorld/Assets/UCENO/Editor/HumanoidAnimationLibraryValidator.cs");
 const wardrobe = read("../../../unity/UCENOVirtualWorld/Assets/UCENO/Scripts/AvatarWardrobeController.cs");
 const crowdLod = read("../../../unity/UCENOVirtualWorld/Assets/UCENO/Scripts/AvatarCrowdLod.cs");
+const faceScheduler = read("../../../unity/UCENOVirtualWorld/Assets/UCENO/Scripts/AvatarTimestampedFaceFrameScheduler.cs");
 
 test("gateway accepts only the supported imported humanoid gesture states", () => {
   for (const gesture of ["none", "wave", "cheer", "dance", "talk", "turn", "interact"])
@@ -85,4 +86,22 @@ test("active conversations retain facial animation beyond the near crowd tier", 
   assert.ok(crowdLod.includes("facial.enabled = facialDetail || activeConversation"));
   assert.ok(crowdLod.includes("bool facialStateChanged"));
   assert.ok(crowdLod.includes("facial.enabled != (tier == 0 || activeConversation)"));
+});
+
+test("timestamped facial frames are scheduled on the audio DSP clock with bounded thread-safe buffering", () => {
+  for (const token of [
+    "SubmitFrameAtDspTime(AvatarFaceFrame frame, double targetDspTime)",
+    "AudioSettings.dspTime",
+    "MaxBufferedFrames = 256",
+    "lock (gate)",
+    "double.IsNaN(targetDspTime)",
+    "double.IsInfinity(targetDspTime)",
+    "targetDspTime <= lastAppliedDspTime",
+    "frames.Insert(low",
+    "frames.RemoveAt(0)",
+    "SubmitReset()",
+    "driver.ResetFrame()",
+    "driver.ApplyFrame(dueFrame)",
+  ]) assert.ok(faceScheduler.includes(token), "missing timestamp scheduler contract: " + token);
+  assert.ok(!faceScheduler.includes("UnityEngine.Object.FindObjectOfType"));
 });
