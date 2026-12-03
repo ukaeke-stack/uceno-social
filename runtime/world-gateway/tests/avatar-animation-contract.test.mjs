@@ -11,6 +11,7 @@ const voice = read("../../../unity/UCENOVirtualWorld/Assets/UCENO/Scripts/WorldS
 const presence = read("../../../unity/UCENOVirtualWorld/Assets/UCENO/Scripts/WorldPresenceClient.cs");
 const validator = read("../../../unity/UCENOVirtualWorld/Assets/UCENO/Editor/HumanoidAnimationLibraryValidator.cs");
 const wardrobe = read("../../../unity/UCENOVirtualWorld/Assets/UCENO/Scripts/AvatarWardrobeController.cs");
+const crowdLod = read("../../../unity/UCENOVirtualWorld/Assets/UCENO/Scripts/AvatarCrowdLod.cs");
 
 test("gateway accepts only the supported imported humanoid gesture states", () => {
   for (const gesture of ["none", "wave", "cheer", "dance", "talk", "turn", "interact"])
@@ -76,4 +77,10 @@ test("provider-neutral facial driver maps authored visemes and expressions witho
   assert.ok(facial.includes("renderer.SetBlendShapeWeight"));
   assert.ok(!facial.includes("Nuplex"));
   assert.ok(!facial.includes("MetaHuman"));
+});
+
+test("active conversations retain facial animation beyond the near crowd tier", () => {
+  assert.ok(crowdLod.includes("AvatarFacialAnimationDriver facial;"));
+  assert.ok(crowdLod.includes("facial.IsListening || facial.IsSpeaking"));
+  assert.ok(crowdLod.includes("facial.enabled = facialDetail || activeConversation"));
 });
