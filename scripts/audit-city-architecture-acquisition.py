@@ -10,12 +10,14 @@ import binascii
 import hashlib
 import json
 import pathlib
+import re
 import struct
 import urllib.parse
 
 ROOT = pathlib.Path("artifacts")
 TEVY = ROOT / "tevy-city-architecture" / "tevy-acquisition-manifest.json"
 ASSETS = ROOT / "city-architecture-models" / "acquisition-manifest.json"
+INNERSCENE = ROOT / "innerscene-city-architecture" / "source-manifest.json"
 OUT = ROOT / "city-architecture-quality-audit.json"
 CITIES = (
     "SolsticeBay", "VerdantReach", "NexusDelta", "AuroraHeights",
@@ -564,17 +566,90 @@ def audit_3dassets(manifest, report):
 
 
 
+
+def audit_innerscene(manifest, report):
+    """Audit Innerscene CC0 GLBs and merge their verified evidence by city."""
+    if manifest is None:
+        return
+    if manifest.get("provider") != "Innerscene":
+        raise ValueError("Innerscene manifest has an unexpected provider")
+    records = manifest.get("records")
+    if not isinstance(records, list):
+        raise ValueError("Innerscene manifest records must be an array")
+
+    seen = set()
+    for record in records:
+        city = record.get("city") if isinstance(record, dict) else None
+        city_result = report["cities"].get(city)
+        try:
+            if not isinstance(record, dict):
+                raise ValueError("Innerscene record must be an object")
+            if city_result is None:
+                raise ValueError(f"Unknown Innerscene city: {city}")
+            filename = record.get("filename")
+            if (not isinstance(filename, str) or not filename
+                    or pathlib.Path(filename).name != filename
+                    or not filename.lower().endswith(".glb")):
+                raise ValueError("Innerscene filename must be a safe GLB basename")
+            identity = (city, filename)
+            if identity in seen:
+                raise ValueError(f"Duplicate Innerscene model: {city}/{filename}")
+            seen.add(identity)
+            if record.get("license") != "CC0" or not record.get("license_evidence"):
+                raise ValueError("Innerscene model is missing individual CC0 evidence")
+            source_page = record.get("source_page")
+            if not isinstance(source_page, str) or not source_page.startswith("https://"):
+                raise ValueError("Innerscene model is missing its HTTPS source page")
+            expected_bytes = record.get("bytes")
+            if (not isinstance(expected_bytes, int) or isinstance(expected_bytes, bool)
+                    or expected_bytes <= 0):
+                raise ValueError("Innerscene model has an invalid byte count")
+            digest = record.get("sha256")
+            if not isinstance(digest, str) or re.fullmatch(r"[0-9a-f]{64}", digest) is None:
+                raise ValueError("Innerscene model has an invalid SHA-256 digest")
+
+            relative_path = f"{city}/{filename}"
+            path = safe_artifact_path(ROOT / "innerscene-city-architecture", relative_path)
+            result = inspect_glb(path, digest)
+            if result["bytes"] != expected_bytes:
+                raise ValueError(f"Innerscene {city}/{filename}: byte count mismatch")
+            if result["embedded_image_count"] <= 0:
+                raise ValueError(f"Innerscene {city}/{filename}: no embedded image evidence")
+            city_result["innerscene_models"].append({
+                "filename": filename,
+                "title": record.get("title"),
+                "source_page": source_page,
+                "license": "CC0",
+                **result,
+            })
+            city_result["innerscene_textured_count"] += 1
+        except (OSError, ValueError, TypeError, KeyError) as exc:
+            if city_result is None:
+                city_result = report["cities"].get(city)
+            rejection = {
+                "source": "innerscene",
+                "city": city,
+                "filename": record.get("filename") if isinstance(record, dict) else None,
+                "error": str(exc),
+            }
+            if city_result is not None:
+                city_result["innerscene_invalid_models"].append(rejection)
+            report.setdefault("errors", []).append(rejection)
+
+
 def source_quality_summary(report):
     """Separate binary integrity from import-relevant texture evidence."""
     textureless_tevy = []
     textureless_3dassets = []
+    textureless_innerscene = []
     textured_total = 0
     verified_total = 0
     for city, result in report["cities"].items():
         tevy_count = result["tevy_textured_lod0_count"]
         assets_count = result["3dassets_textured_count"]
-        textured_total += tevy_count + assets_count
-        verified_total += len(result["tevy_lods"]) + len(result["3dassets_models"])
+        innerscene_count = result["innerscene_textured_count"]
+        textured_total += tevy_count + assets_count + innerscene_count
+        verified_total += (len(result["tevy_lods"]) + len(result["3dassets_models"])\n                           + len(result["innerscene_models"]))
         for model in result["tevy_lods"]:
             lod0 = (model.get("lods") or {}).get("0") or {}
             if lod0.get("embedded_image_count", 0) == 0:
@@ -586,7 +661,12 @@ def source_quality_summary(report):
                 textureless_3dassets.append({
                     "source": "3dassets", "city": city, "slug": model["slug"]
                 })
-    textureless = textureless_tevy + textureless_3dassets
+        for model in result["innerscene_models"]:
+            if model["embedded_image_count"] == 0:
+                textureless_innerscene.append({
+                    "source": "innerscene", "city": city, "filename": model["filename"]
+                })
+    textureless = textureless_tevy + textureless_3dassets + textureless_innerscene
     return {
         "verified_source_models": verified_total,
         "models_with_embedded_textures": textured_total,
@@ -594,6 +674,7 @@ def source_quality_summary(report):
         "textureless_models": textureless,
         "textureless_tevy_models": textureless_tevy,
         "textureless_3dassets_models": textureless_3dassets,
+        "textureless_innerscene_models": textureless_innerscene,
         "status": "blocked_texture_evidence" if textureless else "textures_present",
         "note": (
             "Binary integrity does not establish visual approval or Unity import. "
@@ -613,15 +694,21 @@ def main():
                 "tevy_lods": [], "tevy_invalid_models": [],
                 "3dassets_model_count": 0, "3dassets_textured_count": 0,
                 "3dassets_models": [], "3dassets_invalid_models": [],
+                "innerscene_model_count": 0, "innerscene_textured_count": 0,
+                "innerscene_models": [], "innerscene_invalid_models": [],
             } for city in CITIES
         },
     }
     tevy = load_manifest(TEVY)
     assets = load_manifest(ASSETS)
-    if tevy is None and assets is None:
+    innerscene = json.loads(INNERSCENE.read_text()) if INNERSCENE.exists() else None
+    if tevy is None and assets is None and innerscene is None:
         raise SystemExit("No acquisition manifests found; refusing an empty audit")
     audit_tevy(tevy, report)
     audit_3dassets(assets, report)
+    audit_innerscene(innerscene, report)
+    for city_result in report["cities"].values():
+        city_result["innerscene_model_count"] = (\n            len(city_result["innerscene_models"]) + len(city_result["innerscene_invalid_models"])\n        )
     report["totals"] = {
         "tevy_models": sum(x["tevy_model_count"] for x in report["cities"].values()),
         "tevy_valid_models": sum(len(x["tevy_lods"]) for x in report["cities"].values()),
@@ -632,9 +719,13 @@ def main():
         "3dassets_valid_models": sum(len(x["3dassets_models"]) for x in report["cities"].values()),
         "3dassets_invalid_models": sum(len(x["3dassets_invalid_models"]) for x in report["cities"].values()),
         "3dassets_textured_models": sum(x["3dassets_textured_count"] for x in report["cities"].values()),
+        "innerscene_models": sum(x["innerscene_model_count"] for x in report["cities"].values()),
+        "innerscene_valid_models": sum(len(x["innerscene_models"]) for x in report["cities"].values()),
+        "innerscene_invalid_models": sum(len(x["innerscene_invalid_models"]) for x in report["cities"].values()),
+        "innerscene_textured_models": sum(x["innerscene_textured_count"] for x in report["cities"].values()),
     }
     report["source_quality"] = source_quality_summary(report)
-    invalid_total = report["totals"]["tevy_invalid_models"] + report["totals"]["3dassets_invalid_models"]
+    invalid_total = (report["totals"]["tevy_invalid_models"]\n                     + report["totals"]["3dassets_invalid_models"]\n                     + report["totals"]["innerscene_invalid_models"])
     textureless_total = report["source_quality"]["textureless_model_count"]
     if invalid_total:
         report["audit_status"] = "rejected_assets"
@@ -653,7 +744,11 @@ def main():
             f"3DAssets {value['3dassets_model_count']} source models/"
             f"{len(value['3dassets_models'])} valid/"
             f"{len(value['3dassets_invalid_models'])} rejected; "
-            f"{value['3dassets_textured_count']} textured"
+            f"{value['3dassets_textured_count']} textured; "
+            f"Innerscene {value['innerscene_model_count']} source models/"
+            f"{len(value['innerscene_models'])} valid/"
+            f"{len(value['innerscene_invalid_models'])} rejected; "
+            f"{value['innerscene_textured_count']} textured"
         )
     if invalid_total:
         raise SystemExit(
