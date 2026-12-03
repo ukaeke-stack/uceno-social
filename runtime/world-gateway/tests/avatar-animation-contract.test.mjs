@@ -83,4 +83,6 @@ test("active conversations retain facial animation beyond the near crowd tier", 
   assert.ok(crowdLod.includes("AvatarFacialAnimationDriver facial;"));
   assert.ok(crowdLod.includes("facial.IsListening || facial.IsSpeaking"));
   assert.ok(crowdLod.includes("facial.enabled = facialDetail || activeConversation"));
+  assert.ok(crowdLod.includes("bool facialStateChanged"));
+  assert.ok(crowdLod.includes("facial.enabled != (tier == 0 || activeConversation)"));
 });
