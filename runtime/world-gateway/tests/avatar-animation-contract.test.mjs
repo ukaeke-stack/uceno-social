@@ -96,7 +96,10 @@ test("active conversations retain facial animation beyond the near crowd tier", 
 
 test("timestamped facial frames are scheduled on the audio DSP clock with bounded thread-safe buffering", () => {
   for (const token of [
-    "SubmitFrameAtDspTime(AvatarFaceFrame frame, double targetDspTime)",
+    "SubmitFrameAtDspTime(AvatarFaceFrame frame, double targetDspTime, int generation)",
+    "CurrentGeneration",
+    "generation != currentGeneration",
+    "currentGeneration = currentGeneration == int.MaxValue ? 1 : currentGeneration + 1",
     "AudioSettings.dspTime",
     "MaxBufferedFrames = 256",
     "lock (gate)",
