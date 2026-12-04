@@ -274,3 +274,10 @@
 - Grant-store, consent-store and audit-writer failures propagate before provider invocation. The owner identity is taken only from the server-supplied authenticated context; extra client-supplied owner fields are ignored.
 - Added tests for the positive path, missing consent, persistence failures, audit failure, and trusted-owner precedence.
 - This closes the in-process execution composition gap, but does not authenticate HTTP requests or expose a live AI endpoint. A gateway route still requires a verified session integration and route-level abuse controls.
+
+
+### CI correction — authenticated runtime decision narrowing
+
+- CI on the prior head found a TypeScript union-narrowing defect: the denied branch of the authenticated authorization result exposed the full allow/deny decision union.
+- Narrowed that branch to the explicit denied decision type. This is a compile-time contract correction; no authorization behavior was relaxed.
+- The prior CI also reports the web-app ESLint configuration error `nextVitals is not iterable`, independent of the world-gateway TypeScript failure. It remains a separate repository build issue until verified/fixed.
