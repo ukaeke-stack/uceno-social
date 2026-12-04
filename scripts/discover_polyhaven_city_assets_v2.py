@@ -32,11 +32,11 @@ ROLE_TERMS = {
 CITY_THEMES = {
     "SolsticeBay": ("coastal", "waterfront", "marina", "beach", "port"),
     "VerdantReach": ("forest", "garden", "botanical", "rural", "eco"),
-    "NexusDelta": ("modern", "technology", "transit", "industrial", "bridge"),
+    "NexusDelta": ("technology", "transit", "research", "laboratory", "data centre", "data center"),
     "AuroraHeights": ("mountain", "alpine", "observatory", "highland", "ski"),
-    "SaffronDunes": ("desert", "market", "souq", "oasis", "sandstone"),
-    "MonsoonHarbour": ("harbour", "harbor", "rain", "tropical", "dock"),
-    "EclipseCentral": ("urban", "downtown", "skyscraper", "plaza", "metro"),
+    "SaffronDunes": ("desert", "souq", "oasis", "sandstone", "dune"),
+    "MonsoonHarbour": ("harbour", "harbor", "tropical", "dock", "monsoon"),
+    "EclipseCentral": ("downtown", "skyscraper", "metro", "city centre", "city center"),
     "OriginPlains": ("farm", "agriculture", "village", "grassland", "ranch"),
     "AtlasFrontier": ("mining", "frontier", "quarry", "energy", "logistics"),
 }
