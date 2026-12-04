@@ -98,3 +98,60 @@ export async function generateAuthorizedAgentText(
 
   return { authorized: true, decision, execution, auditEvent };
 }
+
+import {
+  authorizeAuthenticatedAgentRequest,
+  type AuthenticatedAgentRequest,
+} from "./agent-request-authorization.js";
+import type { AgentPermissionGrantStore } from "./agent-grants-postgres.js";
+import type { AgentConsentStore } from "./agent-consent-postgres.js";
+
+export interface AuthenticatedAgentTextRequest extends AuthenticatedAgentRequest {
+  messages: TextGenerationRequest["messages"];
+  maxOutputTokens: number;
+  preferredProviderIds?: readonly string[];
+  allowedProviderIds?: readonly string[];
+  allowedProcessingRegions?: readonly string[];
+  requireNoTraining?: boolean;
+  requireZeroRetention?: boolean;
+  signal?: AbortSignal;
+}
+
+export type AuthenticatedAgentTextResult =
+  | { authorized: false; decision: Extract<AgentAuthorizationDecision, { allowed: false }>; auditEvent?: AgentAuthorizationAuditEvent }
+  | { authorized: true; decision: Extract<AgentAuthorizationDecision, { allowed: true }>; execution: ProviderExecution; auditEvent: AgentAuthorizationAuditEvent };
+
+/**
+ * Production-oriented in-process composition: reload grant, require explicit
+ * consent, durably audit, and only then invoke the provider registry.
+ * The caller must pass owner identity from a verified server session.
+ * This function is not an HTTP authentication mechanism.
+ */
+export async function generateAuthenticatedAgentText(
+  registry: IntelligenceProviderRegistry,
+  grantStore: AgentPermissionGrantStore,
+  consentStore: AgentConsentStore,
+  auditWriter: (event: AgentAuthorizationAuditEvent) => Promise<void>,
+  request: AuthenticatedAgentTextRequest,
+): Promise<AuthenticatedAgentTextResult> {
+  if (request.capability !== "conversation.respond") {
+    throw new TypeError("Text generation requires the conversation.respond capability.");
+  }
+  const authorization = await authorizeAuthenticatedAgentRequest(
+    grantStore, consentStore, auditWriter, request,
+  );
+  if (!authorization.allowed) {
+    return { authorized: false, decision: authorization.decision, auditEvent: authorization.auditEvent };
+  }
+  const execution = await registry.generateText({
+    messages: request.messages,
+    maxOutputTokens: request.maxOutputTokens,
+    preferredProviderIds: request.preferredProviderIds,
+    allowedProviderIds: request.allowedProviderIds,
+    allowedProcessingRegions: request.allowedProcessingRegions,
+    requireNoTraining: request.requireNoTraining,
+    requireZeroRetention: request.requireZeroRetention,
+    signal: request.signal,
+  });
+  return { authorized: true, decision: authorization.decision, execution, auditEvent: authorization.auditEvent };
+}

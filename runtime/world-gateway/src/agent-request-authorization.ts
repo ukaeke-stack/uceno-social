@@ -7,6 +7,7 @@ import {
   type AgentCapability,
 } from "./agent-authorization.js";
 import type { AgentPermissionGrantStore } from "./agent-grants-postgres.js";
+import type { AgentConsentStore } from "./agent-consent-postgres.js";
 
 export interface AuthenticatedAgentRequest {
   /** Derived from a verified gateway session; never read from request JSON. */
@@ -18,19 +19,18 @@ export interface AuthenticatedAgentRequest {
   resourceId?: string;
   now: number;
 }
-
 export type AuthenticatedAgentDecision =
   | { allowed: true; decision: Extract<AgentAuthorizationDecision, { allowed: true }>; auditEvent: AgentAuthorizationAuditEvent }
-  | { allowed: false; decision: AgentAuthorizationDecision; auditEvent?: AgentAuthorizationAuditEvent };
+  | { allowed: false; decision: Extract<AgentAuthorizationDecision, { allowed: false }>; auditEvent?: AgentAuthorizationAuditEvent };
 
 /**
- * Authenticated request boundary for agent capabilities.
- * Reloads the grant on every action, so expiry/revocation is not hidden by a
- * process cache. Owner identity is supplied only by verified server context.
- * Call this before reading user data or invoking any agent side effect.
+ * Mandatory grant + explicit-consent boundary. Both records are reloaded on
+ * every request. Call before private-data access, provider invocation or side effects.
+ * Owner identity must come from the verified server session, never request JSON.
  */
 export async function authorizeAuthenticatedAgentRequest(
   store: AgentPermissionGrantStore,
+  consentStore: AgentConsentStore,
   auditWriter: (event: AgentAuthorizationAuditEvent) => Promise<void>,
   request: AuthenticatedAgentRequest,
 ): Promise<AuthenticatedAgentDecision> {
@@ -39,9 +39,7 @@ export async function authorizeAuthenticatedAgentRequest(
     throw new TypeError("A verified authenticated owner identity is required.");
   }
   const grant = await store.loadForOwner(request.grantId, request.authenticatedOwnerUserId);
-  if (!grant) {
-    return { allowed: false, decision: { allowed: false, code: "invalid_grant" } };
-  }
+  if (!grant) return { allowed: false, decision: { allowed: false, code: "invalid_grant" } };
 
   const action: AgentActionRequest = {
     agentId: request.agentId,
@@ -50,9 +48,21 @@ export async function authorizeAuthenticatedAgentRequest(
     worldId: request.worldId,
     ...(request.resourceId === undefined ? {} : { resourceId: request.resourceId }),
   };
-  const decision = authorizeAgentAction(grant, action, request.now);
+  let decision = authorizeAgentAction(grant, action, request.now);
+  if (decision.allowed) {
+    const consent = await consentStore.loadActiveForRequest({
+      authenticatedOwnerUserId: request.authenticatedOwnerUserId,
+      agentId: request.agentId,
+      grantId: request.grantId,
+      worldId: request.worldId,
+      capability: request.capability,
+      ...(request.resourceId === undefined ? {} : { resourceId: request.resourceId }),
+      now: request.now,
+    });
+    if (!consent) decision = { allowed: false, code: "consent_required" };
+  }
   const auditEvent = createAgentAuthorizationAuditEvent(grant, action, decision, request.now);
-  // Fail closed. An audit outage must prevent the caller from executing the action.
+  // Fail closed: if durable authorization audit fails, caller must not execute.
   await auditWriter(auditEvent);
   return decision.allowed
     ? { allowed: true, decision, auditEvent }

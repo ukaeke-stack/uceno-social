@@ -239,3 +239,57 @@
 - Added tests for server-derived owner isolation, fresh grant reload/revocation, missing grants and audit failure. The helper is a reusable enforcement boundary, not yet wired into an HTTP/WebSocket AI route; current gateway JWT authentication is separate from AI agent request routing.
 - **Outstanding:** add durable user consent records and consent revocation; wire this helper into actual AI HTTP/WebSocket handlers; verify authenticated agent identity and provider execution end-to-end. Migration 041 remains unapplied; no production deployment, provider activation or APK build.
 - Plan 7 remains **in progress**. Do not mark the AI agent runtime complete until real request routing and consent enforcement are tested.
+
+
+### 2026-12-04 Plan 7 — durable explicit agent consent (PR increment)
+
+- Added migration `db/migrations/042_agent_consents.sql` for owner-, agent-, grant-, world- and capability-scoped consent, optional resource scope, consent version, expiry and revocation. Consent is a separate record; an existing permission grant does not imply consent.
+- Added a parameterized PostgreSQL consent store with create, exact-scope active lookup and owner-scoped active-only revocation. The lookup is time-bounded and returns no record when consent is absent, expired, revoked or outside the requested scope. Database errors propagate; callers must fail closed.
+- Added adapter tests for parameterized creation, invalid scope rejection, owner/agent/grant/world/capability lookup constraints, absent consent, database failure and revocation.
+- This is persistence/source groundwork only. The consent store is not yet composed into `authorizeAuthenticatedAgentRequest`, no user-facing consent grant/revoke route exists, and migration 042 is not applied. Do not claim consent is enforced until the authorization boundary requires and tests an active consent record.
+- PR is draft and stacked on PR #77. Plan 7 remains **IN PROGRESS — NOT COMPLETE**.
+
+
+### 2026-12-04 Plan 7 — consent adapter CI correction
+
+- PR #78's first CI run exposed an authoring defect in `agent-consent-postgres.ts`: SQL tagged-template delimiters had been committed with literal escape characters, causing TypeScript parse errors. Gateway tests, gateway build and activity tests therefore failed at compilation; the consent tests did not execute.
+- Corrected the SQL template delimiters in commit `1f57840c9552feb43d806877aedaf16c3bcab3e1`. This is a source correction only. The rerun on the corrected head must pass before the adapter is counted as validated.
+- The web-app workflow also failed; its specific error is being checked separately and must not be attributed to the consent adapter without evidence.
+- PR #78 remains draft/open/unmerged. Migration 042 remains unapplied. Plan 7 remains **IN PROGRESS — NOT COMPLETE**.
+
+
+### 2026-12-04 Plan 7 — mandatory consent enforcement
+
+- Composed the PostgreSQL consent-store contract into `authorizeAuthenticatedAgentRequest`. An otherwise-valid permission grant is now insufficient: every action must also load an active consent matching authenticated owner, agent, grant, world, capability and optional resource scope.
+- Added explicit `consent_required` denial and audit event for absent/expired/revoked/out-of-scope consent. Grant denials are evaluated first; consent is not queried for an already-denied grant.
+- Consent-store errors propagate before audit/action execution (fail closed); audit-writer errors also prevent the caller from proceeding.
+- Reworked authorization tests to cover active consent, absent consent, scope forwarding, repeated lookup/revocation, database failure, audit failure, and grant denial ordering.
+- This is a reusable authorization helper, not yet a live gateway route. Callers must use this helper before any private-data read, provider invocation or side effect. No route integration is claimed.
+
+
+### 2026-12-04 Plan 7 — authenticated AI runtime composition
+
+- Added `generateAuthenticatedAgentText` as the provider execution path that composes persisted owner-scoped grant lookup, mandatory explicit-consent lookup, durable authorization audit, and provider-neutral text generation.
+- The provider registry is not called unless both authorization records pass and the audit writer confirms persistence.
+- Grant-store, consent-store and audit-writer failures propagate before provider invocation. The owner identity is taken only from the server-supplied authenticated context; extra client-supplied owner fields are ignored.
+- Added tests for the positive path, missing consent, persistence failures, audit failure, and trusted-owner precedence.
+- This closes the in-process execution composition gap, but does not authenticate HTTP requests or expose a live AI endpoint. A gateway route still requires a verified session integration and route-level abuse controls.
+
+
+### CI correction — authenticated runtime decision narrowing
+
+- CI on the prior head found a TypeScript union-narrowing defect: the denied branch of the authenticated authorization result exposed the full allow/deny decision union.
+- Narrowed that branch to the explicit denied decision type. This is a compile-time contract correction; no authorization behavior was relaxed.
+- The prior CI also reports the web-app ESLint configuration error `nextVitals is not iterable`, independent of the world-gateway TypeScript failure. It remains a separate repository build issue until verified/fixed.
+
+
+### 2026-12-04 Plan 7 — CI verification on authenticated runtime head
+
+- Re-ran and inspected all required workflow jobs for PR #78 head `28d1ea9c7b9114bb5e8a0d39a454cc2de5cc8587`.
+- `UCENO World Gateway Tests` run `47413558301`: completed successfully; gateway test job passed.
+- `World Gateway Activity Tests` run `47413558458`: completed successfully; TypeScript compilation and activity test job passed.
+- `UCENO World Gateway and Unity Client` run `47413558581`: completed successfully; web app build, gateway build plus PostgreSQL fencing/process failover tests, and Unity source validation all passed.
+- The previously observed `nextVitals is not iterable` web-build failure is not present in this head's successful web build. Do not carry it forward as a current blocker.
+- These results verify the exact PR #78 head above only. PR #78 remains open/draft/unmerged, as do stacked PRs #75–#77. GitHub's mergeable flag is not merge approval and does not resolve dependency order.
+- No migrations 040–042 were applied; no production deployment, provider activation, APK build, or live AI endpoint verification occurred.
+- **Plan 7 remains IN PROGRESS — NOT COMPLETE.** The next critical dependency is identifying and verifying the actual social/mobile authenticated-session mechanism before adding an AI HTTP/WebSocket route. The existing gateway token is scoped to Unity clients and world membership; it is not yet accepted as general social-app authentication.
