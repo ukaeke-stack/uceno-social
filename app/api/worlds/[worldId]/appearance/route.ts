@@ -5,6 +5,7 @@ import { readWorldClientSession } from "@/lib/world-client-session";
 export const runtime = "nodejs";
 type Context = { params: Promise<{ worldId: string }> };
 const KEYS = ["skin", "hair", "top", "trousers", "shoes"] as const;
+const MAX_APPEARANCE_BODY_BYTES = 4096;
 type Appearance = Record<(typeof KEYS)[number], string>;
 
 function validAppearance(value: unknown): value is Appearance {
@@ -12,6 +13,14 @@ function validAppearance(value: unknown): value is Appearance {
   const item = value as Record<string, unknown>;
   return Object.keys(item).length === KEYS.length &&
     KEYS.every((key) => typeof item[key] === "string" && /^#[0-9a-fA-F]{6}$/.test(item[key] as string));
+}
+
+function validAppearanceEnvelope(value: unknown): value is { appearance: Appearance } {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+  const envelope = value as Record<string, unknown>;
+  return Object.keys(envelope).length === 1 &&
+    Object.prototype.hasOwnProperty.call(envelope, "appearance") &&
+    validAppearance(envelope.appearance);
 }
 
 export async function GET(request: NextRequest, { params }: Context) {
@@ -39,13 +48,18 @@ export async function PUT(request: NextRequest, { params }: Context) {
   try { body = await request.json(); } catch {
     return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
   }
-  if (!body || typeof body !== "object" || Array.isArray(body) ||
-      !validAppearance((body as Record<string, unknown>).appearance))
+
+  // Match the database's 4 KiB storage guard at the API boundary so malformed
+  // or oversized input is rejected as a client error rather than a DB 503.
+  if (new TextEncoder().encode(JSON.stringify(body)).byteLength > MAX_APPEARANCE_BODY_BYTES)
+    return NextResponse.json({ error: "Appearance payload is too large" }, { status: 413 });
+  if (!validAppearanceEnvelope(body))
     return NextResponse.json({ error: "Invalid appearance palette" }, { status: 400 });
+
   try {
     const sql = getDb();
     const rows = await sql`INSERT INTO user_avatar_appearances (user_id, appearance, version, updated_at)
-      VALUES (${session.id}::uuid, ${JSON.stringify((body as {appearance: Appearance}).appearance)}::jsonb, 1, NOW())
+      VALUES (${session.id}::uuid, ${JSON.stringify(body.appearance)}::jsonb, 1, NOW())
       ON CONFLICT (user_id) DO UPDATE SET
         appearance = EXCLUDED.appearance,
         version = user_avatar_appearances.version + 1,
