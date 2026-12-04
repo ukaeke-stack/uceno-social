@@ -58,7 +58,7 @@ static class Tests
         Assert(c.SubmitProviderEvent(Event("session-A", 2, AvatarConversationEventType.AssistantSpeechStarted, "utt-1")), "speech start queued");
         Tick(c);
         Assert(c.State == AvatarConversationState.Speaking, "thinking transitions to speaking");
-        Assert(!c.SubmitProviderEvent(Event("session-A", 2, AvatarConversationEventType.Interrupted)), "duplicate sequence rejected by monotonic cursor");
+        Assert(c.SubmitProviderEvent(Event("session-A", 2, AvatarConversationEventType.Interrupted)), "duplicate sequence enters ingress but is rejected during ordered application");
         Tick(c);
         Assert(c.State == AvatarConversationState.Speaking, "duplicate sequence cannot change state");
         Pass(nameof(SessionLifecycleAndDuplicateSequence));
