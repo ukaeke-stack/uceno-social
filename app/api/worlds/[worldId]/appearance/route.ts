@@ -15,7 +15,7 @@ export async function GET(request: NextRequest, { params }: Context) {
     const rows = await sql`SELECT appearance, version::text AS version, updated_at AS "updatedAt"
       FROM user_avatar_appearances WHERE user_id = ${session.id}::uuid LIMIT 1`;
     return NextResponse.json({ appearance: rows[0]?.appearance ?? null,
-      version: rows[0]?.version ?? 0, updatedAt: rows[0]?.updatedAt ?? null },
+      version: rows[0]?.version ?? "0", updatedAt: rows[0]?.updatedAt ?? null },
       { headers: { "Cache-Control": "no-store, private" } });
   } catch (error) {
     console.error("Avatar appearance load failed", error);
@@ -48,7 +48,7 @@ export async function PUT(request: NextRequest, { params }: Context) {
           WHERE user_id = ${session.id}::uuid AND version = ${parsed.expectedVersion}
           RETURNING version::text AS version, updated_at AS "updatedAt"`;
     if (rows.length === 0) {
-      const current = await sql`SELECT version FROM user_avatar_appearances
+      const current = await sql`SELECT version::text AS version FROM user_avatar_appearances
         WHERE user_id = ${session.id}::uuid LIMIT 1`;
       return NextResponse.json({
         error: "Appearance changed on another session. Reload before saving again.",
