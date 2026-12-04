@@ -233,6 +233,8 @@ test("facial mailbox rejects stale utterance frames after invalidation", () => {
   const reset = block(mailbox, "public void SubmitReset()");
   const update = block(mailbox, "private void LateUpdate()");
   assert.ok(mailbox.includes("public int CurrentGeneration"));
+  assert.ok(!mailbox.includes("public void SubmitFrame(AvatarFaceFrame frame)"),
+    "do not expose an unversioned submission path that can revive stale provider frames");
   assert.ok(submit.indexOf("frameGeneration != generation") >= 0);
   assert.ok(submit.indexOf("frameGeneration != generation") < submit.indexOf("pendingFrame = frame"));
   assert.ok(submit.includes("resetPending"));
