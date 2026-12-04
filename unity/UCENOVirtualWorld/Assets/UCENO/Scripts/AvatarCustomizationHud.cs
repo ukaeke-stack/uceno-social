@@ -111,8 +111,11 @@ namespace UCENO.VirtualWorld
             DrawChoiceRow(panel, ref y, rowHeight, scale, "TROUSERS", TrousersOptions, ref palette.trousers, "trousers");
             DrawChoiceRow(panel, ref y, rowHeight, scale, "SHOES", ShoeOptions, ref palette.shoes, "shoes");
 
+            string saveLabel = appearanceSync == null
+                ? "SAVE LOOK ON THIS DEVICE"
+                : "SAVE LOOK TO UCENO ACCOUNT";
             if (GUI.Button(new Rect(panel.x + 12f, y + 3f, width - 24f, 38f * scale),
-                "SAVE LOOK TO UCENO ACCOUNT", buttonStyle))
+                saveLabel, buttonStyle))
                 SavePalette();
 
             if (appearanceSync != null && appearanceSync.HasSaveConflict)
