@@ -280,6 +280,7 @@ for token in (
     "QueueOverflowFailsClosed",
     "InterruptionInvalidatesOldFaceGeneration",
     "FaceFramesRequireActiveUtteranceAndGeneration",
+    "ResetsClearSpeakingAndListeningIndicators",
     "ProviderErrorFailsClosed",
     "TeardownIsIdempotent",
 ):
