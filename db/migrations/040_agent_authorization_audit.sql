@@ -25,3 +25,6 @@ CREATE INDEX IF NOT EXISTS virtual_world_agent_authorization_audit_owner_time_id
   ON virtual_world_agent_authorization_audit (owner_user_id, occurred_at DESC);
 CREATE INDEX IF NOT EXISTS virtual_world_agent_authorization_audit_grant_time_idx
   ON virtual_world_agent_authorization_audit (grant_id, occurred_at DESC);
+
+-- Prevent default PUBLIC roles from mutating historical decisions.
+REVOKE UPDATE, DELETE, TRUNCATE ON TABLE virtual_world_agent_authorization_audit FROM PUBLIC;
