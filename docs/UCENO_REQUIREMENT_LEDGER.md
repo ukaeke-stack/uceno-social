@@ -165,3 +165,16 @@ The recovered artifact is not a release pack. Source files remain pending human 
 ### Throughput — scheduled coordinator baseline
 
 This is the first scheduled-run telemetry entry with explicit run start time and tool-observed results in the current coordinator history. Historical scheduled/manual elapsed-time telemetry is incomplete, so no earlier cumulative runtime is inferred. This run inspected the live PR/branch/workflow state, recovered and audited one 56,058,951-byte artifact, recorded the evidence in the city audit and requirement ledger, and made two documentation commits. No continuous background time is counted.
+
+
+## 2026-12-04 manual coordinator checkpoint — city dimension validation
+
+| Requirement | State | Evidence | Blocker / dependency | Next action |
+|---|---|---|---|---|
+| Provider dimension semantics | Unverified; fail-closed | 3DAssets.dev OpenAPI exposes `stats.sizeMeters` as three numbers without axis labels/order; glTF 2.0 itself is +Y-up and metre-based | Provider metadata tuple ordering is not documented; GLB node transforms may affect world bounds | Compute world-space bounds from GLB geometry and full node transforms; retain provider tuple as audit-only |
+| Nine-city source acquisition | Partial; 29 source GLBs from the recovered artifact | Run 47110954651 / artifact 15722198439, as previously recorded in the asset audit | Fewer than 12 unique source candidates per city; current discovery workflow failed | Expand provider coverage without relaxing complete-building, licence, texture or city-theme rules |
+| Unity imported city art | Blocked / not imported | Latest PR #38 nine-city imported-art gate failed; no verified Unity import or visual approval | Unity Editor access/licensing, 108 genuine prefabs, nine manifests, nine HDRIs and 36 district scenes | Keep import and visual acceptance separate from source acquisition |
+
+The current discovery/acquisition code uses the second metadata dimension as height. The provider's published schema does not substantiate that ordering. No code change was made to that assumption in this checkpoint; changing it by guess could silently misclassify building height and city eligibility. The GLB standard defines +Y as up, but world-space extents must be derived from actual mesh positions with node transforms applied. See [3DAssets.dev API schema](https://3dassets.dev/api/v1/openapi.json) and [Khronos glTF 2.0 coordinate system](https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html#coordinate-system-and-units).
+
+At the inspected PR #38 head `7d14d2b65fafd341198e439428a035813c683b79`, all associated workflows were completed before this documentation update. The city audit regression and gateway/content source checks passed; city architecture discovery/acquisition and the nine-city imported-art release gate failed. No acquisition run was active at inspection. This documentation-only update does not claim those failures were repaired.
