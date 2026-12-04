@@ -42,7 +42,8 @@ export type AgentAuthorizationDecision =
         | "owner_mismatch"
         | "capability_not_granted"
         | "world_not_granted"
-        | "resource_not_granted";
+        | "resource_not_granted"
+        | "consent_required";
     };
 
 const CAPABILITIES: readonly AgentCapability[] = [
