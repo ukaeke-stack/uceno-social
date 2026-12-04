@@ -103,6 +103,7 @@ namespace UCENO.VirtualWorld
 
         private void ConfirmCreator()
         {
+            if (appearanceSync != null && appearanceSync.HasSaveConflict) return;
             if (creatorSession != null && creatorSession.IsActive)
                 creatorSession.Confirm();
             else SavePalette();
