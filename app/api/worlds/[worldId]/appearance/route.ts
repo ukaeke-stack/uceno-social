@@ -12,7 +12,7 @@ export async function GET(request: NextRequest, { params }: Context) {
   if (!session) return NextResponse.json({ error: "Authentication required" }, { status: 401 });
   try {
     const sql = getDb();
-    const rows = await sql`SELECT appearance, version, updated_at AS "updatedAt"
+    const rows = await sql`SELECT appearance, version::text AS version, updated_at AS "updatedAt"
       FROM user_avatar_appearances WHERE user_id = ${session.id}::uuid LIMIT 1`;
     return NextResponse.json({ appearance: rows[0]?.appearance ?? null,
       version: rows[0]?.version ?? 0, updatedAt: rows[0]?.updatedAt ?? null },
@@ -44,13 +44,13 @@ export async function PUT(request: NextRequest, { params }: Context) {
         version = user_avatar_appearances.version + 1,
         updated_at = NOW()
       WHERE user_avatar_appearances.version = ${parsed.expectedVersion}
-      RETURNING version, updated_at AS "updatedAt"`;
+      RETURNING version::text AS version, updated_at AS "updatedAt"`;
     if (rows.length === 0) {
       const current = await sql`SELECT version FROM user_avatar_appearances
         WHERE user_id = ${session.id}::uuid LIMIT 1`;
       return NextResponse.json({
         error: "Appearance changed on another session. Reload before saving again.",
-        version: current[0]?.version ?? 0,
+        version: current[0]?.version ?? "0",
       }, { status: 409, headers: { "Cache-Control": "no-store, private" } });
     }
     return NextResponse.json({ saved: true, ...rows[0] },
