@@ -559,6 +559,69 @@ test("PostgreSQL session and activity fencing integration", { skip: !databaseUrl
       assert.equal(incorrectlyRestoredByOld.length, 0);
     });
 
+
+    await t.test("avatar appearance writes are first-create safe and compare-and-swap fenced", async () => {
+      const userId = ids.host;
+      const otherUserId = ids.guest;
+      const paletteA = { skin: "#111111", hair: "#222222", top: "#333333", trousers: "#444444", shoes: "#555555" };
+      const paletteB = { skin: "#AAAAAA", hair: "#BBBBBB", top: "#CCCCCC", trousers: "#DDDDDD", shoes: "#EEEEEE" };
+      const paletteC = { skin: "#123456", hair: "#234567", top: "#345678", trousers: "#456789", shoes: "#56789A" };
+      await withSchema(tx => tx`DELETE FROM user_avatar_appearances
+        WHERE user_id IN (${userId}::uuid, ${otherUserId}::uuid)`);
+
+      const insertFirstAppearance = appearance => withSchema(tx => tx`
+        INSERT INTO user_avatar_appearances (user_id, appearance, version, updated_at)
+        VALUES (${userId}::uuid, ${JSON.stringify(appearance)}::jsonb, 1, NOW())
+        ON CONFLICT (user_id) DO NOTHING
+        RETURNING version::text AS version
+      `);
+      const firstCreates = await Promise.all([
+        insertFirstAppearance(paletteA),
+        insertFirstAppearance(paletteB)
+      ]);
+      assert.equal(firstCreates.reduce((count, rows) => count + rows.length, 0), 1,
+        "only one concurrent first-time account appearance insert may win");
+
+      const updateAppearance = (expectedVersion, appearance) => withSchema(tx => tx`
+        UPDATE user_avatar_appearances
+        SET appearance = ${JSON.stringify(appearance)}::jsonb,
+            version = version + 1,
+            updated_at = NOW()
+        WHERE user_id = ${userId}::uuid AND version = ${expectedVersion}
+        RETURNING version::text AS version
+      `);
+      const concurrentEdits = await Promise.all([
+        updateAppearance(1, paletteB),
+        updateAppearance(1, paletteC)
+      ]);
+      assert.equal(concurrentEdits.reduce((count, rows) => count + rows.length, 0), 1,
+        "only one edit using the same expected version may win");
+
+      const current = await withSchema(tx => tx`
+        SELECT appearance, version::text AS version
+        FROM user_avatar_appearances WHERE user_id = ${userId}::uuid
+      `);
+      assert.equal(current.length, 1);
+      assert.equal(current[0].version, "2",
+        "BIGINT versions must be returned as decimal text for the Unity client");
+      assert.ok(
+        JSON.stringify(current[0].appearance) === JSON.stringify(paletteB) ||
+        JSON.stringify(current[0].appearance) === JSON.stringify(paletteC),
+        "the persisted appearance must be one of the successful concurrent edits"
+      );
+
+      const staleEdit = await updateAppearance(1, paletteA);
+      assert.equal(staleEdit.length, 0,
+        "a stale device must not overwrite the latest account appearance");
+
+      const isolatedAccount = await withSchema(tx => tx`
+        SELECT appearance, version::text AS version
+        FROM user_avatar_appearances WHERE user_id = ${otherUserId}::uuid
+      `);
+      assert.equal(isolatedAccount.length, 0,
+        "one account's appearance must never be created for another account");
+    });
+
   } finally {
     await db.end({ timeout: 5 });
     await admin`DROP SCHEMA IF EXISTS ${ident} CASCADE`;
