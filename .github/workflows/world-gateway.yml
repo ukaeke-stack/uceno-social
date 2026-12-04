@@ -47,6 +47,8 @@ jobs:
         with:
           node-version: 22
       - run: npm install
+      - name: Run focused API and utility unit tests
+        run: npm run test:unit
       - run: npm --prefix runtime/world-gateway install
       - run: npm run build
 
