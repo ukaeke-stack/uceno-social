@@ -82,48 +82,65 @@ def hits(text: str, terms: tuple[str, ...]) -> list[str]:
 
 
 def classify_roles(asset: dict) -> dict[str, list[str]]:
-    """Classify from model title, tags and category—not broad description keywords."""
+    """Assign functional roles only from model title plus validated category context.
+
+    Catalogue tags/descriptions often contain incidental terms (e.g. "bench" on a
+    bench vice or "school" on a school desk); they are not sufficient role evidence.
+    """
     title = normalize(asset.get("name"))
     category = normalize(asset.get("category"))
-    tags = asset.get("tags") or []
-    if not isinstance(tags, list):
-        tags = []
-    tag_text = normalize(" ".join(map(str, tags)))
-    title_tag = f"{title} {tag_text}"
-    architecture = "architecture" in category or "buildings" in category
+    architecture_building = (
+        "architecture/buildings" in category
+        or category.startswith("architecture/buildings/")
+    )
     furniture = category.startswith("furniture/")
     nature = category.startswith("nature/")
     result: dict[str, list[str]] = {}
 
     for role, terms in ROLE_TERMS.items():
-        evidence = hits(title_tag, terms)
+        evidence = hits(title, terms)
         if not evidence:
             continue
-        if role in {"residential", "commercial", "civic_cultural"} and not architecture:
-            continue
-        if role == "transport_industrial" and not (
-            any(part in category for part in ("transport", "industrial & infrastructure"))
-            or any(term in title for term in ("station", "terminal", "airport", "factory", "warehouse", "bridge", "harbour", "harbor"))
-        ):
-            continue
-        if role == "street_furniture":
-            if any(term in title for term in ("vice", "clamp", "workbench")):
+        if role in {"residential", "commercial", "civic_cultural"}:
+            if not architecture_building:
                 continue
-            if not (furniture or any(term in title for term in ("streetlight", "lamp post", "bus stop", "bollard", "litter bin", "trash can", "bench"))):
+            if building_screen(asset) != "candidate-needs-dimensions-visual-and-unity-import-review":
                 continue
-        if role == "vegetation" and not (nature or evidence):
-            continue
-        if role == "terrain" and not (nature or evidence):
-            continue
-        if role == "recreation" and not (
-            "recreation" in category or "sports" in category
-            or any(term in title for term in ("playground", "stadium", "swimming pool", "park", "amusement"))
-        ):
-            continue
-        if role == "interior" and not (
-            furniture or any(term in title for term in ("sofa", "chair", "table", "bed", "kitchen", "cabinet", "desk"))
-        ):
-            continue
+        elif role == "transport_industrial":
+            if not (
+                category.startswith("transport/")
+                or category.startswith("industrial & infrastructure/")
+                or any(term in title for term in (
+                    "station", "terminal", "airport", "factory", "warehouse",
+                    "bridge", "harbour", "harbor",
+                ))
+            ):
+                continue
+        elif role == "street_furniture":
+            if any(term in title for term in ("vice", "clamp", "workbench", "picnic table")):
+                continue
+            explicit_street_item = any(term in title for term in (
+                "streetlight", "lamp post", "bus stop", "bollard",
+                "litter bin", "trash can",
+            ))
+            if not (explicit_street_item or (furniture and category.startswith("furniture/seating/") and "bench" in title)):
+                continue
+        elif role == "vegetation":
+            if not (nature or any(term in title for term in ("tree", "plant", "bush", "grass", "flower", "palm"))):
+                continue
+        elif role == "terrain":
+            if not (nature or any(term in title for term in ("rock", "cliff", "boulder", "sand", "terrain", "mountain"))):
+                continue
+        elif role == "recreation":
+            if not (
+                category.startswith("leisure/sports/")
+                or category.startswith("recreation/")
+                or any(term in title for term in ("playground", "stadium", "swimming pool", "park", "amusement"))
+            ):
+                continue
+        elif role == "interior":
+            if not furniture:
+                continue
         result[role] = evidence
     return result
 
