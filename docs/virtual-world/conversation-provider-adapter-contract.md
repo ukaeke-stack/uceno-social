@@ -150,3 +150,14 @@ Run locally from the repository root:
 `dotnet run --project unity/UCENOVirtualWorld/Tests/AvatarConversationCoordinator/AvatarConversationCoordinator.Tests.csproj --configuration Release`
 
 The harness is deliberately not a replacement for Unity Test Framework tests or a Unity Editor compile. It verifies the coordinator's deterministic control logic against the actual checked-in production C# files, while Unity API behaviour is represented by minimal test doubles. Runtime scene, facial blendshape, audio scheduling and platform acceptance remain separate gates.
+
+
+### Test implementation and indicator-reset correction — 2026-12-04
+
+The standalone deterministic harness now runs ten cases against the production coordinator and scheduler C# source: lifecycle/duplicate sequence, session isolation/invalid transitions, malformed envelopes, worker-thread ingress, queue overflow, interruption generation invalidation, active-utterance and generation validation for face frames, listening/speaking indicator resets, provider-error fail-closed behaviour, and idempotent teardown.
+
+The test work exposed and corrected two implementation details:
+- Repeated `CloseSession()` previously repeated facial generation resets. It now exits without duplicate reset side effects after closure, and does not attempt to re-close an already faulted session with no active identity.
+- Facial reset now clears both speaking and listening indicators immediately before scheduling the facial neutral reset, preventing stale visible activity after speech end, interruption, provider failure, or teardown.
+
+GitHub Actions run [47414872891](https://github.com/ukaeke-stack/uceno-social/actions/runs/47414872891) completed successfully on commit `231ed9101c4d41317f418782941c76d5b61183fe`. The source contract passed and the deterministic harness reported **10 tests passed**. This is deterministic control-logic verification with Unity API test doubles, not Unity Editor compilation or a device/visual acceptance result.
