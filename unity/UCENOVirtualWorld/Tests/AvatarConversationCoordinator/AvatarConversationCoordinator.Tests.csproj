@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>disable</Nullable>
+    <LangVersion>latest</LangVersion>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../Assets/UCENO/Scripts/AvatarConversationSessionCoordinator.cs" Link="Production/AvatarConversationSessionCoordinator.cs" />
+    <Compile Include="../../Assets/UCENO/Scripts/AvatarTimestampedFaceFrameScheduler.cs" Link="Production/AvatarTimestampedFaceFrameScheduler.cs" />
+  </ItemGroup>
+</Project>
