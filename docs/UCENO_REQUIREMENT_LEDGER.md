@@ -209,3 +209,13 @@
 - Added tests for audit-before-provider ordering, denied-decision recording, and audit-store failure. The audit writer is an injected persistence port only; a trusted durable database adapter and gateway wiring are still outstanding.
 - PR #75 is draft/open/unmerged. CI is running against code head `c2c434b2a579f4809fbaefe4f5b8f87ab19818f1`; results must be checked before counting this increment as verified.
 - **Plan 7 remains IN PROGRESS — NOT COMPLETE.** No production migration, deployment, live provider or external credential was used.
+
+
+### 2026-12-04 Plan 7 — PostgreSQL audit persistence adapter (PR #76)
+
+- Added migration `db/migrations/040_agent_authorization_audit.sql` with constrained minimal authorization-decision fields, owner/grant time indexes, and revoked PUBLIC UPDATE/DELETE/TRUNCATE privileges.
+- Added `createPostgresAgentAuditWriter` using parameterized PostgreSQL inserts. It persists identifiers, capability, world/resource scope, decision, outcome and timestamp only; no prompts or message bodies. Storage failures propagate to the fail-closed audit-before-provider boundary introduced in PR #75.
+- Added adapter tests for SQL parameter mapping, exclusion of conversation content, and database failure propagation. Added the test to the gateway activity test script.
+- PR [#76](https://github.com/ukaeke-stack/uceno-social/pull/76) is draft/open/unmerged and stacks on PR #75. CI was triggered for the code head; completion must be verified before marking this increment CI-verified.
+- **Not production-wired:** migration has not been applied; the adapter is not connected to the live HTTP/WebSocket gateway; database runtime-role grants and authenticated grant loading remain outstanding. No production writes or deployments were performed.
+- Plan 7 remains **IN PROGRESS — NOT COMPLETE**.
