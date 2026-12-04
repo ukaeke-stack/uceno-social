@@ -239,3 +239,12 @@
 - Added tests for server-derived owner isolation, fresh grant reload/revocation, missing grants and audit failure. The helper is a reusable enforcement boundary, not yet wired into an HTTP/WebSocket AI route; current gateway JWT authentication is separate from AI agent request routing.
 - **Outstanding:** add durable user consent records and consent revocation; wire this helper into actual AI HTTP/WebSocket handlers; verify authenticated agent identity and provider execution end-to-end. Migration 041 remains unapplied; no production deployment, provider activation or APK build.
 - Plan 7 remains **in progress**. Do not mark the AI agent runtime complete until real request routing and consent enforcement are tested.
+
+
+### 2026-12-04 Plan 7 — durable explicit agent consent (PR increment)
+
+- Added migration `db/migrations/042_agent_consents.sql` for owner-, agent-, grant-, world- and capability-scoped consent, optional resource scope, consent version, expiry and revocation. Consent is a separate record; an existing permission grant does not imply consent.
+- Added a parameterized PostgreSQL consent store with create, exact-scope active lookup and owner-scoped active-only revocation. The lookup is time-bounded and returns no record when consent is absent, expired, revoked or outside the requested scope. Database errors propagate; callers must fail closed.
+- Added adapter tests for parameterized creation, invalid scope rejection, owner/agent/grant/world/capability lookup constraints, absent consent, database failure and revocation.
+- This is persistence/source groundwork only. The consent store is not yet composed into `authorizeAuthenticatedAgentRequest`, no user-facing consent grant/revoke route exists, and migration 042 is not applied. Do not claim consent is enforced until the authorization boundary requires and tests an active consent record.
+- PR is draft and stacked on PR #77. Plan 7 remains **IN PROGRESS — NOT COMPLETE**.
