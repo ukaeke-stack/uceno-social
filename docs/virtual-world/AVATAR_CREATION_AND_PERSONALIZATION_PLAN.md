@@ -224,3 +224,11 @@ Implement the account-level avatar identity/default-selection contract only afte
 - Corrected the exporter to populate that field only from the avatar's observed mapped-bone list. The separate `humanoidBones` field remains the same observed list.
 - This is a source-level correctness fix only. It has not been compiled or executed in Unity; the generated manifest still does not exist until the FBX is imported and the Editor menu is run.
 - No runtime, device, prefab or Addressables gate is closed by this change.
+
+
+## 2026-12-04 — account wardrobe restore now enforces server asset identity
+
+- Source review found an inconsistency between interactive equip and account restore. Interactive equip checked the server-returned `prefabKey` and `assetVersion` against the local Addressables catalogue, but initial account restore called the controller's legacy `ApplyEquipped` path, which could use a local Resources fallback and did not compare the server asset identity.
+- Changed account restore to clear the previous local outfit, resolve each equipped item against the authenticated account's owned inventory, require a non-empty server prefab key and positive asset version, then call the same version/key-checked Addressables path used by interactive equip.
+- If the account response lacks matching owned-item metadata, the client now refuses to render that selection rather than guessing a local asset.
+- This closes a source-level trust/consistency gap. It does not establish that any real wardrobe prefab exists, that Addressables are configured/published, or that the C# compiles/runs in Unity. Those gates remain blocked.
