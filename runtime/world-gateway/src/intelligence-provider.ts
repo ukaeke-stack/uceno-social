@@ -118,8 +118,14 @@ export class IntelligenceProviderRegistry {
     if (!Array.isArray(provider.capabilities) || provider.capabilities.length === 0) {
       throw new TypeError("A provider must declare at least one capability.");
     }
-    if (!provider.dataPolicy || !Array.isArray(provider.dataPolicy.processingRegions)) {
-      throw new TypeError("A provider must declare its data-handling policy and processing regions.");
+    if (
+      !provider.dataPolicy ||
+      !["zero-retention", "transient", "provider-defined"].includes(provider.dataPolicy.retention) ||
+      !["never", "explicit-opt-in", "provider-defined"].includes(provider.dataPolicy.trainingUse) ||
+      !Array.isArray(provider.dataPolicy.processingRegions) ||
+      provider.dataPolicy.processingRegions.some(region => !isNonEmptyString(region))
+    ) {
+      throw new TypeError("A provider must declare a valid data-handling policy and processing regions.");
     }
     const priority = registration.priority ?? 0;
     if (!Number.isFinite(priority)) throw new TypeError("Provider priority must be finite.");
@@ -151,7 +157,7 @@ export class IntelligenceProviderRegistry {
 
     const allowedIds = request.allowedProviderIds ? new Set(request.allowedProviderIds) : null;
     const preferredIds = request.preferredProviderIds ?? [];
-    const preferenceRank = new Map(preferredIds.map((id, index) => [id, index]));
+    const preferenceRank = new Map<string, number>(preferredIds.map((id, index): [string, number] => [id, index]));
 
     const candidates = [...this.registrations.values()]
       .filter(({ provider }) =>
