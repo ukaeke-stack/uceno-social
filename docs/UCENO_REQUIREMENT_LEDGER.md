@@ -256,3 +256,12 @@
 - Corrected the SQL template delimiters in commit `1f57840c9552feb43d806877aedaf16c3bcab3e1`. This is a source correction only. The rerun on the corrected head must pass before the adapter is counted as validated.
 - The web-app workflow also failed; its specific error is being checked separately and must not be attributed to the consent adapter without evidence.
 - PR #78 remains draft/open/unmerged. Migration 042 remains unapplied. Plan 7 remains **IN PROGRESS — NOT COMPLETE**.
+
+
+### 2026-12-04 Plan 7 — mandatory consent enforcement
+
+- Composed the PostgreSQL consent-store contract into `authorizeAuthenticatedAgentRequest`. An otherwise-valid permission grant is now insufficient: every action must also load an active consent matching authenticated owner, agent, grant, world, capability and optional resource scope.
+- Added explicit `consent_required` denial and audit event for absent/expired/revoked/out-of-scope consent. Grant denials are evaluated first; consent is not queried for an already-denied grant.
+- Consent-store errors propagate before audit/action execution (fail closed); audit-writer errors also prevent the caller from proceeding.
+- Reworked authorization tests to cover active consent, absent consent, scope forwarding, repeated lookup/revocation, database failure, audit failure, and grant denial ordering.
+- This is a reusable authorization helper, not yet a live gateway route. Callers must use this helper before any private-data read, provider invocation or side effect. No route integration is claimed.
