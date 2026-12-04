@@ -115,3 +115,18 @@ No provider has been selected by this document. No credentials, purchases, deplo
 ## Acceptance
 
 The adapter is considered integrated only after a real provider completes an end-to-end Unity session with scheduled audio and timestamped visemes, survives interruption/disconnect tests, and passes Android device profiling. A document, fake provider, source-string test, or green repository CI run alone is not integration acceptance.
+
+
+## Unity session coordinator increment
+
+`AvatarConversationSessionCoordinator` is now present as a provider-neutral Unity lifecycle boundary.
+
+- Opens a local conversation session only after the trusted gateway has accepted the authenticated and consented request. Its public method is not an authorization mechanism.
+- Accepts normalized provider events through a bounded, thread-safe queue. Provider callbacks do not touch Unity objects; state changes and facial component calls are applied from Unity's main thread.
+- Rejects events for a different session, duplicate/regressing sequence numbers, invalid session/utterance identifiers, and events that do not match the current conversation state.
+- Models connecting, listening, thinking, speaking, interrupted, faulted and closed states.
+- Associates face frames with the active utterance and scheduler generation. Interruption, provider error, session end, disable and queue overflow invalidate queued facial work and reset the face.
+- Queue overflow fails the session closed rather than silently dropping an arbitrary event.
+- Does not capture microphone audio, synthesize/play audio, call a provider, retain transcripts, authorize agents, or execute world/business actions.
+
+This is source implementation only. It has not yet passed Unity compilation, deterministic C# lifecycle tests, real provider integration, face-rig validation or Android device profiling. The next source gate is to add automated tests for every state transition, sequence/session rejection, queue overflow, worker-thread submission, interruption generation invalidation, and idempotent teardown before wiring any real provider.
