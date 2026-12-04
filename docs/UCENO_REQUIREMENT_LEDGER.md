@@ -178,3 +178,20 @@ This is the first scheduled-run telemetry entry with explicit run start time and
 The current discovery/acquisition code uses the second metadata dimension as height. The provider's published schema does not substantiate that ordering. No code change was made to that assumption in this checkpoint; changing it by guess could silently misclassify building height and city eligibility. The GLB standard defines +Y as up, but world-space extents must be derived from actual mesh positions with node transforms applied. See [3DAssets.dev API schema](https://3dassets.dev/api/v1/openapi.json) and [Khronos glTF 2.0 coordinate system](https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html#coordinate-system-and-units).
 
 At the inspected PR #38 head `7d14d2b65fafd341198e439428a035813c683b79`, all associated workflows were completed before this documentation update. The city audit regression and gateway/content source checks passed; city architecture discovery/acquisition and the nine-city imported-art release gate failed. No acquisition run was active at inspection. This documentation-only update does not claim those failures were repaired.
+
+
+## 2026-12-04 manual coordinator checkpoint — PR #38 CI result
+
+The complete workflow set triggered by head `d98155c385c1c8f0e4562d4e325e22caaf235adb` has now finished. All 12 workflows are complete:
+
+- **Passed (10):** City Asset Audit Regression; World Gateway Tests; World Gateway Activity Tests; World Gateway and Unity Client (web build, gateway build and Unity source validation); World Entry Gateway Source Contract; content delivery source checks; Humanoid Animation Source Contract; Home Interior Source Contract; Voice HUD Source Checks; Unity Build Automation artifact handoff source checks.
+- **Failed (2):** city architecture source discovery/acquisition; nine-city imported-art release gate.
+- Audit regression compiled and its regression tests passed. This is not proof of visual quality or Unity import.
+- The acquisition workflow retained partial evidence but failed the required 12 unique verified candidates per city. Its final combined counts were SolsticeBay 2, VerdantReach 4, NexusDelta 4, AuroraHeights 2, SaffronDunes 1, MonsoonHarbour 2, EclipseCentral 2, OriginPlains 3 and AtlasFrontier 4 (24 total). The 3DAssets.dev-specific pass acquired only one SolsticeBay and one MonsoonHarbour model; other cities had zero from that provider. The 3D Valley pass had zero qualifying candidates in every city. These provider-specific results explain the source-coverage failure; do not lower the filters.
+- The imported-art validator still reports missing city source manifests and configured prefab files. No Unity-imported prefab, visually approved model, Addressables bundle, or device-tested city is established by these runs.
+
+### Geometry metadata evidence update
+
+The provider's current API schema defines `stats.sizeMeters` as exactly three numeric values but does not state their ordering. Its current documentation says the models are authored in metres with +Y up and that the API publishes bounding-box dimensions. That supports using +Y as the GLB vertical axis, but the schema still does not explicitly define the tuple's field order. Keep the axis-order uncertainty explicit; compute mesh bounds from the downloaded GLB before using height as an acceptance criterion. References: [3DAssets.dev API schema](https://3dassets.dev/api/v1/openapi.json), [3DAssets.dev model-coordinate guidance](https://3dassets.dev/blog/ai-assistant-3d-models-mcp), [Khronos glTF 2.0 coordinate system](https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html#coordinate-system-and-units).
+
+No code change was made to geometry-axis handling in this checkpoint. No merges, deployments, production migrations, secrets, APK builds, payments or escrow changes were performed.
