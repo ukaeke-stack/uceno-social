@@ -160,6 +160,13 @@ namespace UCENO.VirtualWorld
             y += rowHeight;
         }
 
+        /// <summary>Persists a confirmed creator palette to device and, when signed in, the UCENO account.</summary>
+        public void CommitPalette(AvatarAppearanceProfile.Palette committedPalette)
+        {
+            palette = committedPalette;
+            SavePalette();
+        }
+
         private void SavePalette()
         {
             SaveColor("skin", palette.skin);
