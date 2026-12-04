@@ -281,3 +281,15 @@
 - CI on the prior head found a TypeScript union-narrowing defect: the denied branch of the authenticated authorization result exposed the full allow/deny decision union.
 - Narrowed that branch to the explicit denied decision type. This is a compile-time contract correction; no authorization behavior was relaxed.
 - The prior CI also reports the web-app ESLint configuration error `nextVitals is not iterable`, independent of the world-gateway TypeScript failure. It remains a separate repository build issue until verified/fixed.
+
+
+### 2026-12-04 Plan 7 — CI verification on authenticated runtime head
+
+- Re-ran and inspected all required workflow jobs for PR #78 head `28d1ea9c7b9114bb5e8a0d39a454cc2de5cc8587`.
+- `UCENO World Gateway Tests` run `47413558301`: completed successfully; gateway test job passed.
+- `World Gateway Activity Tests` run `47413558458`: completed successfully; TypeScript compilation and activity test job passed.
+- `UCENO World Gateway and Unity Client` run `47413558581`: completed successfully; web app build, gateway build plus PostgreSQL fencing/process failover tests, and Unity source validation all passed.
+- The previously observed `nextVitals is not iterable` web-build failure is not present in this head's successful web build. Do not carry it forward as a current blocker.
+- These results verify the exact PR #78 head above only. PR #78 remains open/draft/unmerged, as do stacked PRs #75–#77. GitHub's mergeable flag is not merge approval and does not resolve dependency order.
+- No migrations 040–042 were applied; no production deployment, provider activation, APK build, or live AI endpoint verification occurred.
+- **Plan 7 remains IN PROGRESS — NOT COMPLETE.** The next critical dependency is identifying and verifying the actual social/mobile authenticated-session mechanism before adding an AI HTTP/WebSocket route. The existing gateway token is scoped to Unity clients and world membership; it is not yet accepted as general social-app authentication.
