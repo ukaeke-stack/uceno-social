@@ -334,3 +334,20 @@ The nine-city imported-art gate [47110965811](https://github.com/ukaeke-stack/uc
 1. Visually inspect the 29 source GLBs for complete-building geometry, scale, axis/orientation, city-theme fit, material quality and duplicate/near-duplicate content.
 2. Expand source coverage by city with provider-diverse searches and exact source-page revalidation; preserve the 12-unique-candidate-per-city threshold rather than lowering it.
 3. Add a separate review/import queue that consumes only explicitly approved source records. Unity Editor import remains blocked pending licensed workstation/editor access and must be verified independently.
+
+
+## 2026-12-04 manual coordinator checkpoint — dimension-axis contract
+
+The provider metadata contract was checked before changing the city dimension filter:
+
+- The 3DAssets.dev OpenAPI Asset.stats schema defines `sizeMeters` as an array of exactly three numbers, but does not label the axes or state their ordering. The public REST API guide likewise does not define the array order. See [3DAssets.dev REST API](https://3dassets.dev/docs/api) and [OpenAPI schema](https://3dassets.dev/api/v1/openapi.json).
+- The Khronos glTF 2.0 specification defines a right-handed coordinate system, +Y up, +Z forward, and metre units. That establishes the coordinate convention for a conforming GLB, but it does not prove that the provider's separate `stats.sizeMeters` tuple is serialized as [X, Y, Z], nor that any provider `boundingBox` metadata uses the same convention. See [glTF 2.0, Coordinate System and Units](https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html#coordinate-system-and-units).
+- The current discovery/acquisition code assigns tuple element 1 to the height check. That assumption is not supported by the provider's published schema. A standards-based GLB coordinate system alone is insufficient evidence for the metadata tuple's ordering.
+
+**Decision: do not change or relax the filter based on an unverified axis guess.** Until the provider documents the metadata ordering, treat provider-reported dimensions as non-authoritative for height/footprint acceptance. The next implementation should calculate world-space bounds from the actual GLB mesh positions after applying the full node transform hierarchy, then explicitly map the GLB +Y axis to vertical. The calculation must reject malformed accessors, unsupported compression/quantization paths, non-finite coordinates, invalid node transforms and empty geometry rather than silently falling back to provider metadata. Record both the raw provider tuple and independently computed X/Y/Z extents in the candidate audit.
+
+### Current workflow evidence
+
+At the inspected PR #38 head `7d14d2b65fafd341198e439428a035813c683b79`, all associated workflows had completed before this documentation update. World Gateway Tests, Activity Tests, World Gateway/Unity Client, city audit regression, content delivery, UBA handoff, gateway source contract, voice HUD, humanoid animation and home-interior source checks succeeded. The nine-city imported-art gate and city architecture discovery/acquisition workflow failed. The latter remains a source-coverage failure, not permission to weaken candidate acceptance. No acquisition workflow was active at inspection time.
+
+No asset was promoted to visually accepted or Unity-imported. The 108-prefab, nine-manifest, nine-HDRI and 36-district-scene requirements remain unchanged.
