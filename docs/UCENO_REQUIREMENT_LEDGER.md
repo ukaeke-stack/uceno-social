@@ -229,3 +229,13 @@
 - Added the grant-store test to the gateway activity test command.
 - This increment is stacked on PR #76 and remains unvalidated until CI completes. Migration 041 is not applied; no gateway dispatch integration, database role configuration, production writes or deployment are claimed.
 - Plan 7 remains **IN PROGRESS — NOT COMPLETE**.
+
+
+## 2026-12-04 intelligence engine checkpoint
+
+- PR [#76](https://github.com/ukaeke-stack/uceno-social/pull/76) adds durable authorization audit persistence; PR [#77](https://github.com/ukaeke-stack/uceno-social/pull/77) adds owner-scoped agent permission grants and the PostgreSQL adapter. Both remain open/draft and stacked; migration 040/041 are not confirmed applied.
+- PR #77 head `7c85c5d91e186ab5c81df9082620ed018a13675d` passed the observed GitHub Actions jobs: gateway tests, gateway build, Unity source validation, web app build and activity tests. This verifies that exact head only; subsequent commits require fresh CI.
+- Added `agent-request-authorization.ts`: each request reloads the grant using the owner ID supplied by verified server context, evaluates agent/capability/world/resource scope, and writes the decision to the durable audit sink before returning permission. A failed audit write rejects the request. No process cache is used, so persisted revocation is observed on the next authorization check.
+- Added tests for server-derived owner isolation, fresh grant reload/revocation, missing grants and audit failure. The helper is a reusable enforcement boundary, not yet wired into an HTTP/WebSocket AI route; current gateway JWT authentication is separate from AI agent request routing.
+- **Outstanding:** add durable user consent records and consent revocation; wire this helper into actual AI HTTP/WebSocket handlers; verify authenticated agent identity and provider execution end-to-end. Migration 041 remains unapplied; no production deployment, provider activation or APK build.
+- Plan 7 remains **in progress**. Do not mark the AI agent runtime complete until real request routing and consent enforcement are tested.
