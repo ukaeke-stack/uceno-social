@@ -8,6 +8,7 @@ on:
   push:
     branches:
       - "feature/uceno-unity-foundation"
+      - "feature/uceno-intelligence-engine"
     paths:
       - "runtime/world-gateway/**"
       - ".github/workflows/world-gateway-tests.yml"
