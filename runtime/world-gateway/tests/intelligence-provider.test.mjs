@@ -17,11 +17,11 @@ function provider(id, options = {}) {
       processingRegions: ["eu"],
     },
     isAvailable: async () => options.available !== false,
-    generateText: async request => {
+    generateText: options.generateText ?? (async request => {
       calls.push({ id, request });
       if (options.error) throw options.error;
       return { text: options.text ?? `reply-from-${id}` };
-    },
+    }),
   };
 }
 
@@ -117,4 +117,25 @@ test("respects an already-aborted request before selecting a provider", async ()
   const controller = new AbortController();
   controller.abort(new Error("caller cancelled"));
   await assert.rejects(registry.generateText({ ...request, signal: controller.signal }), /caller cancelled/);
+});
+
+test("rejects malformed adapters before they enter the registry", () => {
+  const registry = new IntelligenceProviderRegistry();
+  const broken = provider("broken");
+  broken.generateText = undefined;
+  assert.throws(() => registry.register({ provider: broken }), /must implement/);
+});
+
+test("does not return a provider response after the caller cancels in flight", async () => {
+  const registry = new IntelligenceProviderRegistry();
+  let release;
+  registry.register({ provider: provider("slow", {
+    generateText: () => new Promise(resolve => { release = resolve; }),
+  }) });
+  const controller = new AbortController();
+  const pending = registry.generateText({ ...request, signal: controller.signal });
+  while (!release) await Promise.resolve();
+  controller.abort(new Error("cancelled while generating"));
+  release({ text: "late response" });
+  await assert.rejects(pending, /cancelled while generating/);
 });
