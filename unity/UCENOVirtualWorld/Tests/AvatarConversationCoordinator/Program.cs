@@ -51,6 +51,7 @@ static class Tests
         InterruptionInvalidatesOldFaceGeneration();
         FaceFramesRequireActiveUtteranceAndGeneration();
         ResetsClearSpeakingAndListeningIndicators();
+        ListeningStartedCancelsActiveUtterance();
         ProviderErrorFailsClosed();
         TeardownIsIdempotent();
         Console.WriteLine($"RESULT: {passed} deterministic coordinator tests passed.");
@@ -192,6 +193,26 @@ static class Tests
         c.CloseSession();
         Assert(!driver.Speaking && !driver.Listening, "teardown clears both activity indicators");
         Pass(nameof(ResetsClearSpeakingAndListeningIndicators));
+    }
+
+    private static void ListeningStartedCancelsActiveUtterance()
+    {
+        var (c, scheduler, driver) = CreateWithFaceDriver();
+        c.OpenAcceptedSession("barge-in-session");
+        c.SubmitProviderEvent(Event("barge-in-session", 0, AvatarConversationEventType.SessionReady)); Tick(c);
+        c.SubmitProviderEvent(Event("barge-in-session", 1, AvatarConversationEventType.AssistantThinking)); Tick(c);
+        c.SubmitProviderEvent(Event("barge-in-session", 2, AvatarConversationEventType.AssistantSpeechStarted, "utt-active")); Tick(c);
+        int oldGeneration = scheduler.CurrentGeneration;
+        Assert(driver.Speaking, "assistant is speaking before listening resumes");
+        c.SubmitProviderEvent(Event("barge-in-session", 3, AvatarConversationEventType.ListeningStarted)); Tick(c);
+        Assert(c.State == AvatarConversationState.Listening, "listening-start event returns session to listening");
+        Assert(!driver.Speaking && driver.Listening, "barge-in clears speaking and restores listening indicator");
+        Assert(scheduler.CurrentGeneration != oldGeneration, "listening resume invalidates old face generation");
+        var lateFrame = Event("barge-in-session", 4, AvatarConversationEventType.FaceFrame, "utt-active", oldGeneration);
+        lateFrame.TargetDspTime = AudioSettings.dspTime + 1;
+        c.SubmitProviderEvent(lateFrame); Tick(c);
+        Assert(scheduler.BufferedFrameCount == 0, "late frame from interrupted utterance is ignored");
+        Pass(nameof(ListeningStartedCancelsActiveUtterance));
     }
 
     private static void ProviderErrorFailsClosed()
