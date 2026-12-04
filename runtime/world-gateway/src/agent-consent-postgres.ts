@@ -65,7 +65,7 @@ export function createPostgresAgentConsentStore(sql: ReturnType<typeof postgres>
   return {
     async create(input) {
       validate(input);
-      const rows = await sql<Row[]>\`
+      const rows = await sql<Row[]>`
         INSERT INTO virtual_world_agent_consents
           (consent_id, owner_user_id, agent_id, grant_id, world_id, capabilities,
            resource_ids, consent_version, granted_at, expires_at)
@@ -77,7 +77,7 @@ export function createPostgresAgentConsentStore(sql: ReturnType<typeof postgres>
           agent_id AS "agentId", grant_id AS "grantId", world_id AS "worldId",
           capabilities, resource_ids AS "resourceIds", consent_version AS "consentVersion",
           granted_at AS "grantedAt", expires_at AS "expiresAt", revoked_at AS "revokedAt"
-      \`;
+      `;
       if (!rows[0]) throw new Error("agent_consent_insert_returned_no_row");
       return map(rows[0]);
     },
@@ -85,7 +85,7 @@ export function createPostgresAgentConsentStore(sql: ReturnType<typeof postgres>
       if (!request || !validId(request.authenticatedOwnerUserId) || !validId(request.agentId) ||
           !validId(request.grantId) || !validId(request.worldId) ||
           !allowed.includes(request.capability) || !Number.isFinite(request.now)) return null;
-      const rows = await sql<Row[]>\`
+      const rows = await sql<Row[]>`
         SELECT consent_id AS "consentId", owner_user_id AS "ownerUserId",
           agent_id AS "agentId", grant_id AS "grantId", world_id AS "worldId",
           capabilities, resource_ids AS "resourceIds", consent_version AS "consentVersion",
@@ -99,17 +99,17 @@ export function createPostgresAgentConsentStore(sql: ReturnType<typeof postgres>
           AND revoked_at IS NULL
           AND (resource_ids IS NULL OR (${request.resourceId ?? ""} <> '' AND ${request.resourceId ?? ""} = ANY(resource_ids)))
         ORDER BY granted_at DESC LIMIT 1
-      \`;
+      `;
       return rows[0] ? map(rows[0]) : null;
     },
     async revokeForOwner(consentId, authenticatedOwnerUserId, revokedAt) {
       if (!validId(consentId) || !validId(authenticatedOwnerUserId) ||
           !Number.isFinite(revokedAt) || revokedAt < 0) throw new TypeError("A valid consent, owner and revocation timestamp are required.");
-      const rows = await sql\`
+      const rows = await sql`
         UPDATE virtual_world_agent_consents SET revoked_at = to_timestamp(${revokedAt} / 1000.0)
         WHERE consent_id = ${consentId} AND owner_user_id = ${authenticatedOwnerUserId}
           AND revoked_at IS NULL RETURNING consent_id
-      \`;
+      `;
       return rows.length === 1;
     },
   };
