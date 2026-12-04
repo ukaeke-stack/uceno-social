@@ -200,3 +200,12 @@
 - CI was re-run against this exact head after the ledger update. Runs: gateway tests [47287464117](https://github.com/ukaeke-stack/uceno-social/actions/runs/47287464117), gateway/web/Unity source checks [47287463184](https://github.com/ukaeke-stack/uceno-social/actions/runs/47287463184), and activity tests [47287463195](https://github.com/ukaeke-stack/uceno-social/actions/runs/47287463195). All jobs completed successfully.
 - Both complete gateway test jobs report 173 passed, 0 failed, 0 skipped. Gateway TypeScript build, web build and Unity source validation passed. This remains CI/source validation only; no Unity Editor/device or APK verification was performed.
 - No production deployment, database migration, live provider, or external credential activation was performed. Plan 7 remains **IN PROGRESS — NOT COMPLETE**.
+
+
+### 2026-12-04 Plan 7 — audit-before-execution gate (PR #75)
+
+- PR [#75](https://github.com/ukaeke-stack/uceno-social/pull/75) adds a mandatory asynchronous audit-writer dependency to authorized agent text generation.
+- Valid authorization allow/deny decisions are passed to the audit writer before provider execution or return. If audit persistence rejects, execution fails closed and no provider is invoked. Malformed-grant denials remain fail-closed without attempting to construct an event from invalid identity data.
+- Added tests for audit-before-provider ordering, denied-decision recording, and audit-store failure. The audit writer is an injected persistence port only; a trusted durable database adapter and gateway wiring are still outstanding.
+- PR #75 is draft/open/unmerged. CI is running against code head `c2c434b2a579f4809fbaefe4f5b8f87ab19818f1`; results must be checked before counting this increment as verified.
+- **Plan 7 remains IN PROGRESS — NOT COMPLETE.** No production migration, deployment, live provider or external credential was used.
