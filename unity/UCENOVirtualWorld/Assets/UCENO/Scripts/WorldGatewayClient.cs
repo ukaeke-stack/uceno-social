@@ -846,7 +846,18 @@ namespace UCENO.VirtualWorld
 
             if (packet.type == "district_content_required")
             {
-                pendingDistrictId = packet.districtId ?? "";
+                string nextDistrictId = packet.districtId ?? "";
+                string nextNonce = packet.nonce ?? "";
+                // A reconnect can deliver a fresh transition after the previous
+                // acknowledgement expired. Release its unused scene lease instead
+                // of retaining an orphaned resident district indefinitely.
+                if ((pendingDistrictId != nextDistrictId || pendingDistrictNonce != nextNonce) &&
+                    !string.IsNullOrEmpty(pendingDistrictResidentLabel) &&
+                    pendingDistrictResidentLabel != activeDistrictLabel)
+                    contentDelivery?.ReleaseContent(pendingDistrictResidentLabel);
+                if (pendingDistrictId != nextDistrictId || pendingDistrictNonce != nextNonce)
+                    pendingDistrictResidentLabel = "";
+                pendingDistrictId = nextDistrictId;
                 pendingDistrictNonce = packet.nonce ?? "";
                 pendingDistrictLabel = packet.contentLabel ?? "";
                 pendingDistrictName = packet.districtName ?? "new district";
