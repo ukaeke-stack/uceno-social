@@ -827,6 +827,10 @@ namespace UCENO.VirtualWorld
                     localPlayer.SetServerAuthority(true);
                 }
                 ConnectionStatus = "ONLINE";
+                // A district download or acknowledgement may have been interrupted by a
+                // transport outage. Resume it only after the gateway welcomes this session.
+                if (!string.IsNullOrEmpty(pendingDistrictId) && !districtDownloadRunning)
+                    BeginDistrictContentDownload();
                 if (!entryContextConsumed && session != null)
                 {
                     bool requested = false;
