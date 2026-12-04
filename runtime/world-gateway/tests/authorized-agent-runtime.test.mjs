@@ -1,0 +1,127 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { IntelligenceProviderRegistry } from "../dist/intelligence-provider.js";
+import { generateAuthorizedAgentText } from "../dist/authorized-agent-runtime.js";
+
+const grant = (overrides = {}) => ({
+  grantId: "grant-001",
+  agentId: "assistant-001",
+  ownerUserId: "user-001",
+  worldIds: ["world-a"],
+  capabilities: ["conversation.respond"],
+  issuedAt: 1_000,
+  expiresAt: 5_000,
+  revokedAt: null,
+  ...overrides,
+});
+const action = (overrides = {}) => ({
+  agentId: "assistant-001",
+  ownerUserId: "user-001",
+  capability: "conversation.respond",
+  worldId: "world-a",
+  ...overrides,
+});
+const request = (overrides = {}) => ({
+  grant: grant(),
+  action: action(),
+  now: 2_000,
+  messages: [{ role: "user", content: "Hello" }],
+  maxOutputTokens: 64,
+  ...overrides,
+});
+function registry(counter = { calls: 0 }) {
+  const value = new IntelligenceProviderRegistry();
+  value.register({
+    provider: {
+      id: "test-provider",
+      capabilities: ["text.generate"],
+      dataPolicy: { retention: "zero-retention", trainingUse: "never", processingRegions: ["eu"] },
+      isAvailable: () => true,
+      generateText: async () => {
+        counter.calls++;
+        return { text: "Hello from UCENO AI" };
+      },
+    },
+  });
+  return value;
+}
+
+test("authorized conversation request reaches the provider and returns a minimal audit event", async () => {
+  const counter = { calls: 0 };
+  const result = await generateAuthorizedAgentText(registry(counter), request());
+  assert.equal(result.authorized, true);
+  if (!result.authorized) return;
+  assert.equal(counter.calls, 1);
+  assert.equal(result.execution.providerId, "test-provider");
+  assert.equal(result.auditEvent.decisionCode, "authorized");
+  assert.equal("messages" in result.auditEvent, false);
+});
+
+test("denied capability never invokes a provider", async () => {
+  const counter = { calls: 0 };
+  const result = await generateAuthorizedAgentText(
+    registry(counter),
+    request({ grant: grant({ capabilities: ["world.read"] }) }),
+  );
+  assert.equal(result.authorized, false);
+  if (result.authorized) return;
+  assert.equal(result.decision.code, "capability_not_granted");
+  assert.equal(counter.calls, 0);
+});
+
+test("owner mismatch never invokes a provider", async () => {
+  const counter = { calls: 0 };
+  const result = await generateAuthorizedAgentText(
+    registry(counter),
+    request({ action: action({ ownerUserId: "someone-else" }) }),
+  );
+  assert.equal(result.authorized, false);
+  if (result.authorized) return;
+  assert.equal(result.decision.code, "owner_mismatch");
+  assert.equal(counter.calls, 0);
+});
+
+test("world mismatch never invokes a provider", async () => {
+  const counter = { calls: 0 };
+  const result = await generateAuthorizedAgentText(
+    registry(counter),
+    request({ action: action({ worldId: "world-b" }) }),
+  );
+  assert.equal(result.authorized, false);
+  if (result.authorized) return;
+  assert.equal(result.decision.code, "world_not_granted");
+  assert.equal(counter.calls, 0);
+});
+
+test("expired grant never invokes a provider", async () => {
+  const counter = { calls: 0 };
+  const result = await generateAuthorizedAgentText(
+    registry(counter),
+    request({ now: 5_000 }),
+  );
+  assert.equal(result.authorized, false);
+  if (result.authorized) return;
+  assert.equal(result.decision.code, "grant_expired");
+  assert.equal(counter.calls, 0);
+});
+
+test("text generation rejects a different capability instead of widening permission", async () => {
+  await assert.rejects(
+    generateAuthorizedAgentText(registry(), request({
+      action: action({ capability: "world.interact" }),
+    })),
+    /requires the conversation.respond capability/,
+  );
+});
+
+test("provider data-policy constraints are preserved after authorization", async () => {
+  const counter = { calls: 0 };
+  const value = registry(counter);
+  const result = await generateAuthorizedAgentText(value, request({
+    requireNoTraining: true,
+    requireZeroRetention: true,
+    allowedProcessingRegions: ["eu"],
+  }));
+  assert.equal(result.authorized, true);
+  assert.equal(counter.calls, 1);
+});

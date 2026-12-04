@@ -170,3 +170,33 @@
 - PR #72 (agent authorization policy) adds a pure deny-by-default evaluator binding agent ID, owner ID, world scope, capability, optional resource scope, issue/expiry/revocation timestamps, plus minimal audit-event construction. This is policy source only; it is not yet wired into gateway transport, token authentication, grant persistence, consent UI or revocation APIs.
 - PR #72 adds 11 unit tests covering exact grant matching, default deny, agent/owner isolation, world/resource boundaries, explicit world-wide scope, revocation, expiry, malformed grants and audit payload minimization. CI result must be recorded after it completes; no passing result is assumed here.
 - No live provider, external tool execution, agent memory, social messaging/calling, commerce transaction, production migration/deployment, Unity build or APK was performed.
+
+
+## 2026-12-04 Plan 7 — authorized agent runtime composition
+
+- Added `runtime/world-gateway/src/authorized-agent-runtime.ts` to compose the deny-by-default `conversation.respond` authorization policy with the provider-neutral intelligence registry. The provider is invoked only after the grant evaluator authorizes the exact agent, owner, capability and world scope.
+- Provider allow-lists, processing-region constraints, no-training/zero-retention requirements, output limits and cancellation are passed through to the existing provider registry.
+- Denied actions return a policy decision and a minimal audit event where the grant/request identity is valid. Malformed grants fail closed without attempting audit construction or provider execution.
+- Added seven fake-provider integration tests covering authorized invocation, capability/owner/world/expiry denial, capability separation and data-policy propagation. The tests are included in the complete gateway test command.
+- **Scope boundary:** this is an in-process composition point only. The gateway's HTTP/WebSocket dispatch is not yet wired to it; it does not authenticate users/agents, persist grants, provide consent/revocation APIs, or persist audit events. It must not be exposed as production enforcement until those controls are implemented and reviewed.
+- PR #72's three workflow runs on head `ed8f526d033e13dda2a454b0c57a6bfb5453d3fc` completed successfully: gateway tests, activity tests, web build, gateway build and Unity source validation all passed. This validates the prior provider/policy foundation, not this new increment.
+- New composition source and tests are committed on `feature/uceno-authorized-agent-runtime`; validation is pending its own PR CI. No live provider, credentials, production migration/deployment, Unity Editor build or APK build was performed.
+
+
+## 2026-12-04 Plan 7 status review — CI verified
+
+- **Plan 7 — UCENO Intelligence Engine: IN PROGRESS, NOT COMPLETE.** Provider abstraction/routing and deny-by-default agent authorization have source and CI evidence, but the end-to-end production intelligence engine acceptance criteria are not met.
+- PR [#73](https://github.com/ukaeke-stack/uceno-social/pull/73) adds the first in-process composition of authorization policy and provider routing. Its latest tested merge commit is `acb08a734b01d1d216062a50d36764edcb86bd96`.
+- PR #73 CI completed successfully: World Gateway Activity Tests run [47287157600](https://github.com/ukaeke-stack/uceno-social/actions/runs/47287157600), UCENO World Gateway and Unity Client run [47287157616](https://github.com/ukaeke-stack/uceno-social/actions/runs/47287157616), and UCENO World Gateway Tests run [47287157620](https://github.com/ukaeke-stack/uceno-social/actions/runs/47287157620). Gateway TypeScript build, web build, Unity source validation and gateway/activity suites passed. Gateway test log reports 173 passed, 0 failed, 0 skipped.
+- Completed source scope: provider-neutral adapter contract and registry; provider capability/data-policy declarations; provider allow-list and region filtering; no-training/zero-retention constraints; cancellation and transient-only fallback; deny-by-default grants scoped to agent, owner, world, capability and optional resource; expiry/revocation evaluation; minimal audit-event construction; in-process authorization-before-provider composition.
+- Remaining acceptance work: trusted user/agent authentication; persistent agent identity and grants; user consent and permission-management UI/API; durable and promptly propagated revocation; enforcement at actual HTTP/WebSocket gateway dispatch (not caller-trusted in-process invocation); durable audit-event storage and monitoring; governed memory/personalization with user controls; real provider adapters and independently verified provider privacy/data-processing terms; streaming/speech/tool execution with separate capability enforcement; moderation/safety controls; rate/cost budgets, quotas and observability; integration/security testing with authenticated end-to-end flows; runtime deployment verification.
+- **External blockers:** no new key or Unity licence is needed for the next source-only authorization, persistence-contract and gateway integration work. Real provider connection later requires approved provider credentials/configuration and verified data-processing terms. Unity Editor/device verification remains a separate environment requirement and is not a blocker for backend source work.
+- **Plan decision:** continue Plan 7. Do not skip or mark complete. Do not deploy, enable live providers, or apply production migrations without explicit authorization and the required security review.
+
+
+### 2026-12-04 Plan 7 — refreshed PR #73 head verification
+
+- Re-inspected PR #73 and its current head: `7c15397888dea8d464b8fd7475d4bcda9e7f129f`. PR remains open, draft and unmerged; it targets the agent-authorization branch, not main.
+- CI was re-run against this exact head after the ledger update. Runs: gateway tests [47287464117](https://github.com/ukaeke-stack/uceno-social/actions/runs/47287464117), gateway/web/Unity source checks [47287463184](https://github.com/ukaeke-stack/uceno-social/actions/runs/47287463184), and activity tests [47287463195](https://github.com/ukaeke-stack/uceno-social/actions/runs/47287463195). All jobs completed successfully.
+- Both complete gateway test jobs report 173 passed, 0 failed, 0 skipped. Gateway TypeScript build, web build and Unity source validation passed. This remains CI/source validation only; no Unity Editor/device or APK verification was performed.
+- No production deployment, database migration, live provider, or external credential activation was performed. Plan 7 remains **IN PROGRESS — NOT COMPLETE**.
