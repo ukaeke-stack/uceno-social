@@ -99,8 +99,9 @@ namespace UCENO.VirtualWorld.Editor
                 manifest.humanoidBones = mappedBones.ToArray();
             }
 
-            manifest.availableHumanBodyBones = Enum.GetNames(typeof(HumanBodyBones))
-                .Where(name => name != nameof(HumanBodyBones.LastBone)).ToArray();
+            // Report only bones actually mapped by this imported avatar. Listing every
+            // enum slot here would falsely imply the rig implements missing body bones.
+            manifest.availableHumanBodyBones = manifest.humanoidBones;
 
             var rendererReports = new List<AvatarRigRendererManifest>();
             var detected = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
