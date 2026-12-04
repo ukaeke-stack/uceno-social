@@ -168,3 +168,14 @@
 - The workflow result verifies required source tokens and repository source-contract invariants only. It does **not** compile C# or execute the coordinator in Unity.
 - PR #68 remains open and draft. GitHub currently reports it non-mergeable against its stacked base; no merge was attempted. The PR's dependency on PR #38 and branch reconciliation remain separate gates.
 - **Plan 8 remains In progress**, not complete. Deterministic runtime tests, Unity 6 Editor compilation, a real imported face rig, actual speech/audio provider integration, Android latency/drift profiling and visual acceptance remain outstanding.
+
+
+### Plan 8 continuation — deterministic lifecycle verification
+
+- Added a .NET 8 harness under `unity/UCENOVirtualWorld/Tests/AvatarConversationCoordinator/`. It compiles the actual production coordinator and timestamped facial scheduler source against minimal Unity API test doubles.
+- Added deterministic cases for session lifecycle, duplicate sequence rejection, foreign-session isolation, illegal transitions, worker-thread ingress, bounded queue overflow, interruption generation invalidation, stale utterance/generation facial-frame rejection, and idempotent teardown.
+- Fixed a real lifecycle defect found while writing the tests: repeated `CloseSession()` calls previously advanced the facial reset generation repeatedly. Teardown now returns without repeating reset side effects once closed (and does not re-close a faulted session with no active identity).
+- Updated the humanoid source-contract workflow to install .NET 8 and run the deterministic harness. Both push and pull-request path filters now include the coordinator and test harness.
+- **CI status at ledger update:** the source contract passed on run 643 before the test harness was added; the new .NET harness workflow run is still in progress. Do not report the runtime harness as passed until the final run conclusion is successful.
+- The harness uses Unity API test doubles. It does not constitute Unity Editor compilation, actual scene/Animator execution, face-rig visual acceptance, audio-device integration or Android profiling.
+- **Plan 8 remains In progress.** Next gates: successful harness CI, proper Unity Editor compile, real humanoid rig import/visual checks, provider adapter plus synchronized audio/viseme pipeline after Plan 7 security enforcement, and Android latency/drift profiling.
