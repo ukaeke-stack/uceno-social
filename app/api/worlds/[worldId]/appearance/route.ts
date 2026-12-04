@@ -36,15 +36,17 @@ export async function PUT(request: NextRequest, { params }: Context) {
 
   try {
     const sql = getDb();
-    const rows = await sql`INSERT INTO user_avatar_appearances (user_id, appearance, version, updated_at)
-      SELECT ${session.id}::uuid, ${JSON.stringify(parsed.appearance)}::jsonb, 1, NOW()
-      WHERE ${parsed.expectedVersion} = 0
-      ON CONFLICT (user_id) DO UPDATE SET
-        appearance = EXCLUDED.appearance,
-        version = user_avatar_appearances.version + 1,
-        updated_at = NOW()
-      WHERE user_avatar_appearances.version = ${parsed.expectedVersion}
-      RETURNING version::text AS version, updated_at AS "updatedAt"`;
+    const rows = parsed.expectedVersion === 0
+      ? await sql`INSERT INTO user_avatar_appearances (user_id, appearance, version, updated_at)
+          VALUES (${session.id}::uuid, ${JSON.stringify(parsed.appearance)}::jsonb, 1, NOW())
+          ON CONFLICT (user_id) DO NOTHING
+          RETURNING version::text AS version, updated_at AS "updatedAt"`
+      : await sql`UPDATE user_avatar_appearances
+          SET appearance = ${JSON.stringify(parsed.appearance)}::jsonb,
+              version = version + 1,
+              updated_at = NOW()
+          WHERE user_id = ${session.id}::uuid AND version = ${parsed.expectedVersion}
+          RETURNING version::text AS version, updated_at AS "updatedAt"`;
     if (rows.length === 0) {
       const current = await sql`SELECT version FROM user_avatar_appearances
         WHERE user_id = ${session.id}::uuid LIMIT 1`;
