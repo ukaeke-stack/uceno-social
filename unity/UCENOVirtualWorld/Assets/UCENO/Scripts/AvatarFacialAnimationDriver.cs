@@ -126,6 +126,18 @@ namespace UCENO.VirtualWorld
             return !float.IsNaN(value) && !float.IsInfinity(value);
         }
 
+        /// <summary>
+        /// True when an imported blendshape name belongs to a channel written by
+        /// this driver. The Editor animation-library gate uses the same mapping
+        /// to reject clips that would compete with runtime facial ownership.
+        /// </summary>
+        public static bool IsDriverOwnedBlendShapeName(string shapeName)
+        {
+            return TryResolveViseme(shapeName, out _) ||
+                TryResolveExpression(shapeName, out _) ||
+                ContainsAny(Normalize(shapeName), "browattention", "listeningbrow");
+        }
+
         public void SetListening(bool value) { listening = value; }
         public void SetSpeaking(bool value) { speaking = value; }
 
