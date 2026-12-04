@@ -160,3 +160,17 @@ This is a real improvement to the existing palette creator, not a claim that the
 ## Updated next engineering task
 
 Run the exporter in Unity 6000.3 when Editor/workstation access is available, inspect the generated report, then build a rig-specific allow-listed morph/viseme mapping. Only after that should we implement body/face morph sliders and wire them into the account appearance API. Until then, keep unsupported morph controls out of the UI.
+
+
+## 2026-12-04 19:52 UTC — creator-session CI recheck
+
+- Latest PR #74 head at inspection: `6d14ac99a78f1fc15bc75fdf3b6a374f2261521f`.
+- The preceding spatial source-contract failure was traced to a stale assertion requiring the removed literal label `SAVE LOOK ON THIS DEVICE`. The current HUD uses the creator-session flow and exposes `CONFIRM LOOK`, `CANCEL AND RESTORE`, undo/redo/reset, and account conflict/reload behavior. Updated the contract to check those current workflow markers plus the creator-session begin/commit wiring. This avoids changing runtime UI merely to satisfy an obsolete text assertion.
+- Fresh CI on the corrected head completed successfully for UCENO World Gateway Tests (run 1951), World Entry Gateway Source Contract (run 145), World Gateway Activity Tests (run 2046), and UCENO World Gateway and Unity Client (run 2846). These results verify repository tests/source contracts and gateway/client build jobs only; they do not compile Unity C# in the Editor or prove visual/runtime/device behavior.
+- PR #74 remains open, draft and unmerged. GitHub reports mergeable, but the branch comparison remains diverged: 49 commits ahead and 7 behind `feature/uceno-unity-foundation`. Do not treat the mergeable flag as proof that the seven base-only commits have been reconciled. Inspect the actual changed files/semantics from those base-only commits and merge/rebase the current base before any merge decision; then rerun all required checks on the resulting head.
+- The avatar creation lifecycle is still not implemented: no account-level avatar existence/default-selection contract, no asset selection/spawn flow, and no dedicated first-time creator gate before world entry. Rig-backed morphs, approved hair/accessory assets, two-session cross-world identity testing, Unity Editor compilation, and Android device testing remain outstanding.
+- No migration, production deployment, Unity build, Addressables publication, or APK build was performed.
+
+### Next engineering action
+
+Implement the account-level avatar identity/default-selection contract only after reconciling the branch's seven base-only commits and reviewing the current world-entry/session APIs and migration sequence. Keep this additive and backward-compatible with existing five-channel appearance rows; do not infer avatar existence from an appearance row alone, because appearance is not an avatar asset/identity record.
