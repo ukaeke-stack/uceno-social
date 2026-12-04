@@ -19,10 +19,12 @@ namespace UCENO.VirtualWorld
         public AvatarAppearancePayload appearance;
         public bool saved;
         public string error;
+        public long version;
     }
     [Serializable] internal sealed class AvatarAppearanceSaveRequest
     {
         public AvatarAppearancePayload appearance;
+        public long expectedVersion;
     }
 
     /// <summary>Loads and saves the signed-in account's appearance; bearer tokens remain in memory.</summary>
@@ -36,6 +38,8 @@ namespace UCENO.VirtualWorld
         private bool loaded;
         private bool loading;
         private float nextLoadAttempt;
+        private long appearanceVersion;
+        public bool HasSaveConflict { get; private set; }
 
         public void Initialize(WorldSessionClient worldSession, AvatarAppearanceProfile appearanceProfile)
         {
@@ -52,7 +56,7 @@ namespace UCENO.VirtualWorld
 
         public void Save(AvatarAppearanceProfile.Palette palette)
         {
-            if (!loaded || session == null || !session.IsAuthenticated) return;
+            if (!loaded || HasSaveConflict || session == null || !session.IsAuthenticated) return;
             pendingSave = true;
             if (!saving) StartCoroutine(SaveRoutine(palette));
         }
@@ -72,6 +76,7 @@ namespace UCENO.VirtualWorld
                 if (request.result == UnityWebRequest.Result.Success)
                 {
                     AvatarAppearanceResponse response = JsonUtility.FromJson<AvatarAppearanceResponse>(request.downloadHandler.text);
+                    appearanceVersion = response != null ? Math.Max(0L, response.version) : 0L;
                     if (response != null && response.appearance != null)
                     {
                         AvatarAppearanceProfile.Palette palette = profile.CurrentPalette;
@@ -104,7 +109,9 @@ namespace UCENO.VirtualWorld
                     skin = Hex(palette.skin), hair = Hex(palette.hair), top = Hex(palette.top),
                     trousers = Hex(palette.trousers), shoes = Hex(palette.shoes)
                 };
-                string json = JsonUtility.ToJson(new AvatarAppearanceSaveRequest { appearance = payload });
+                string json = JsonUtility.ToJson(new AvatarAppearanceSaveRequest {
+                    appearance = payload, expectedVersion = appearanceVersion
+                });
                 byte[] bytes = Encoding.UTF8.GetBytes(json);
                 string url = session.ApiBaseUrl.TrimEnd('/') + "/api/worlds/" + UnityWebRequest.EscapeURL(session.WorldId) + "/appearance";
                 using (UnityWebRequest request = new UnityWebRequest(url, "PUT"))
@@ -115,12 +122,35 @@ namespace UCENO.VirtualWorld
                     request.SetRequestHeader("Content-Type", "application/json");
                     request.timeout = 15;
                     yield return request.SendWebRequest();
-                    if (request.result != UnityWebRequest.Result.Success)
+                    if (request.result == UnityWebRequest.Result.Success)
+                    {
+                        AvatarAppearanceResponse response =
+                            JsonUtility.FromJson<AvatarAppearanceResponse>(request.downloadHandler.text);
+                        if (response != null) appearanceVersion = Math.Max(appearanceVersion, response.version);
+                    }
+                    else if (request.responseCode == 409)
+                    {
+                        HasSaveConflict = true;
+                        pendingSave = false;
+                        Debug.LogWarning("UCENO appearance changed in another session. Reload the account appearance before saving.");
+                    }
+                    else
+                    {
                         Debug.LogWarning("UCENO account appearance save failed: " + request.responseCode);
+                    }
                 }
                 if (pendingSave && profile != null) palette = profile.CurrentPalette;
             }
             saving = false;
+        }
+
+        public void ReloadFromAccount()
+        {
+            if (saving || loading || session == null || !session.IsAuthenticated) return;
+            pendingSave = false;
+            HasSaveConflict = false;
+            loaded = false;
+            nextLoadAttempt = 0f;
         }
 
         private static string Hex(Color color) => "#" +
