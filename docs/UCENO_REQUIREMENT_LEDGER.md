@@ -148,3 +148,20 @@
 2. If compilation passes, inspect any subsequent audit assertions before further acquisition changes. Keep source manifests and model binaries as pending review until their provenance, dimensions, complete-building geometry, textures, city relevance and Unity import are verified.
 3. Continue source coverage work only after the audit tool is executable; do not relax candidate thresholds to force the nine-city gate green.
 4. Reconcile PR #38's stacked base and dependencies before any merge consideration. Keep PR #67 persistence schema and event-policy contract fixes isolated on their existing branch.
+
+
+## 2026-12-04 scheduled coordinator checkpoint — recovered city acquisition evidence
+
+| Requirement | State | Evidence | Blocker / dependency | Next action |
+|---|---|---|---|---|
+| Nine-city source acquisition | Partial; 29 source GLBs binary-audited | Run 47110954651 artifact 15722198439; 24 Tevy + 3 Innerscene + 2 3DAssets.dev; all nine cities have at least one source record | Only 1–6 source models per city in this batch; acquisition requires 12 unique candidates per city | Expand provider-diverse acquisition without weakening filters |
+| Source provenance / embedded texture integrity | Binary-audit passed for recovered files | Artifact quality audit reports zero binary/provenance errors; texture evidence for all 29 GLBs | Does not establish visual quality, complete-building geometry or city-theme suitability | Human geometry/material review and duplicate check |
+| Unity imported city prefabs | Blocked / not imported | Nine-city gate run 47110965811 failed; validator reports missing city manifests and configured prefab paths | Unity Editor import, 108 genuine prefabs, nine complete manifests | Import only reviewed assets after Unity Editor access is available |
+| City-specific HDRIs and districts | Not verified / incomplete | No qualifying nine-city HDRI or 36-scene completion evidence in this artifact | Acquisition, import and city-level review | Acquire/import and validate separately |
+| Asset acquisition workflow | Failed with partial evidence retained | 47110954651 job logs: Innerscene coverage threshold not met; 3D Valley yielded no qualifying candidates in some cities; eight 3DAssets.dev candidates rejected for texture evidence | Provider coverage and strict candidate quality | Diagnose provider gaps and continue with independent sources |
+
+The recovered artifact is not a release pack. Source files remain pending human visual approval and Unity import. No requirement was promoted to imported, visually approved, Addressables-published or device-verified.
+
+### Throughput — scheduled coordinator baseline
+
+This is the first scheduled-run telemetry entry with explicit run start time and tool-observed results in the current coordinator history. Historical scheduled/manual elapsed-time telemetry is incomplete, so no earlier cumulative runtime is inferred. This run inspected the live PR/branch/workflow state, recovered and audited one 56,058,951-byte artifact, recorded the evidence in the city audit and requirement ledger, and made two documentation commits. No continuous background time is counted.
