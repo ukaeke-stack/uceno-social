@@ -125,6 +125,11 @@ for token in (
     "float animatedWeight = channel.renderer.GetBlendShapeWeight(channel.index)",
     "Mathf.Lerp(animatedWeight, 100f, weight / 100f)",
     "Read the Animator-authored base value each frame",
+    "private void OnValidate()",
+    "maxYaw = IsFinite(maxYaw) ? Mathf.Clamp(maxYaw, 0f, 90f) : 32f;",
+    "maxPitch = IsFinite(maxPitch) ? Mathf.Clamp(maxPitch, 0f, 60f) : 18f;",
+    "blinkDuration = IsFinite(blinkDuration)",
+    "target.IsChildOf(transform)",
 ):
     require(token in expressions, "social expression driver is missing: " + token)
 require("headBaseRotation" not in expressions,
