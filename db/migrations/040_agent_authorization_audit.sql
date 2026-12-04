@@ -1,5 +1,5 @@
 -- Append-only authorization decision audit records for delegated UCENO agents.
--- The gateway role receives INSERT/SELECT only; no update/delete policy is granted here.
+-- Configure the deployed gateway role for INSERT/SELECT only; do not grant mutation privileges.
 CREATE TABLE IF NOT EXISTS virtual_world_agent_authorization_audit (
   id BIGSERIAL PRIMARY KEY,
   event_type TEXT NOT NULL CHECK (event_type = 'agent.action.authorization'),
