@@ -140,37 +140,41 @@ namespace UCENO.VirtualWorld
             DrawChoiceRow(panel, ref y, rowHeight, scale, "TROUSERS", TrousersOptions, ref palette.trousers, "trousers");
             DrawChoiceRow(panel, ref y, rowHeight, scale, "SHOES", ShoeOptions, ref palette.shoes, "shoes");
 
-            float actionWidth = (width - 36f) / 2f;
-            if (GUI.Button(new Rect(panel.x + 12f, y + 2f, actionWidth, 36f * scale),
-                "UNDO", buttonStyle) && creatorSession != null && creatorSession.Undo())
-                palette = creatorSession.Current;
-            if (GUI.Button(new Rect(panel.x + 24f + actionWidth, y + 2f, actionWidth, 36f * scale),
-                "REDO", buttonStyle) && creatorSession != null && creatorSession.Redo())
-                palette = creatorSession.Current;
-
-            float actionY = y + 42f * scale;
-            if (GUI.Button(new Rect(panel.x + 12f, actionY, actionWidth, 36f * scale),
-                "RESET", buttonStyle) && creatorSession != null && creatorSession.Reset())
-                palette = creatorSession.Current;
-            if (GUI.Button(new Rect(panel.x + 24f + actionWidth, actionY, actionWidth, 36f * scale),
-                "CONFIRM LOOK", buttonStyle))
-                ConfirmCreator();
-            if (GUI.Button(new Rect(panel.x + 12f, actionY + 40f * scale, width - 24f, 32f * scale),
-                "CANCEL AND RESTORE", buttonStyle))
-                SetVisible(false);
-
             if (appearanceSync != null && appearanceSync.HasSaveConflict)
             {
-                GUI.Label(new Rect(panel.x + 12f, y + 44f * scale, width - 24f, 26f * scale),
-                    "This avatar changed on another device. Reload before saving.", buttonStyle);
-                if (GUI.Button(new Rect(panel.x + 12f, y + 72f * scale, width - 24f, 32f * scale),
-                    "RELOAD ACCOUNT LOOK", buttonStyle))
+                GUI.Label(new Rect(panel.x + 12f, y + 8f * scale, width - 24f, 42f * scale),
+                    "This avatar changed on another device. Cancel this preview and reload the account copy.", buttonStyle);
+                if (GUI.Button(new Rect(panel.x + 12f, y + 52f * scale, width - 24f, 34f * scale),
+                    "CANCEL AND RELOAD ACCOUNT LOOK", buttonStyle))
+                {
+                    SetVisible(false);
                     appearanceSync.ReloadFromAccount();
+                }
             }
-            else if (appearanceSync != null && !string.IsNullOrEmpty(appearanceSync.SaveStatus))
+            else
             {
-                GUI.Label(new Rect(panel.x + 12f, y + 44f * scale, width - 24f, 24f * scale),
-                    appearanceSync.SaveStatus, buttonStyle);
+                float actionWidth = (width - 36f) / 2f;
+                if (GUI.Button(new Rect(panel.x + 12f, y + 2f, actionWidth, 36f * scale),
+                    "UNDO", buttonStyle) && creatorSession != null && creatorSession.Undo())
+                    palette = creatorSession.Current;
+                if (GUI.Button(new Rect(panel.x + 24f + actionWidth, y + 2f, actionWidth, 36f * scale),
+                    "REDO", buttonStyle) && creatorSession != null && creatorSession.Redo())
+                    palette = creatorSession.Current;
+
+                float actionY = y + 42f * scale;
+                if (GUI.Button(new Rect(panel.x + 12f, actionY, actionWidth, 36f * scale),
+                    "RESET", buttonStyle) && creatorSession != null && creatorSession.Reset())
+                    palette = creatorSession.Current;
+                if (GUI.Button(new Rect(panel.x + 24f + actionWidth, actionY, actionWidth, 36f * scale),
+                    "CONFIRM LOOK", buttonStyle))
+                    ConfirmCreator();
+                if (GUI.Button(new Rect(panel.x + 12f, actionY + 40f * scale, width - 24f, 32f * scale),
+                    "CANCEL AND RESTORE", buttonStyle))
+                    SetVisible(false);
+
+                if (appearanceSync != null && !string.IsNullOrEmpty(appearanceSync.SaveStatus))
+                    GUI.Label(new Rect(panel.x + 12f, y + 82f * scale, width - 24f, 24f * scale),
+                        appearanceSync.SaveStatus, buttonStyle);
             }
         }
 
