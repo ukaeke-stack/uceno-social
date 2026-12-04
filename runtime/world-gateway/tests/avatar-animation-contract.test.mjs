@@ -172,3 +172,26 @@ test("facial scheduler invalidates interrupted utterances before accepting new f
   assert.ok(submit.includes("frames.Count >= MaxBufferedFrames"),
     "retain the bounded queue under bursty provider callbacks");
 });
+
+
+test("conversation provider adapter contract defines timing, lifecycle, privacy and verification gates", () => {
+  const contract = read("../../../docs/virtual-world/conversation-provider-adapter-contract.md");
+  for (const token of [
+    "No provider SDK, credentials, live speech stream, or production adapter is connected",
+    "sessionId",
+    "utteranceId",
+    "sequence",
+    "receivedMonotonicTime",
+    "audioChunkStartDspTime + visemeOffsetSeconds",
+    "CurrentGeneration",
+    "SubmitReset()",
+    "User barge-in",
+    "Provider disconnect/error",
+    "End the session idempotently",
+    "Nigeria/regional availability",
+    "A fake deterministic provider only for automated contract tests",
+    "No Unity API calls from worker threads",
+    "No audio or facial activity after session end",
+    "Android device profiling"
+  ]) assert.ok(contract.includes(token), "missing provider adapter requirement: " + token);
+});
