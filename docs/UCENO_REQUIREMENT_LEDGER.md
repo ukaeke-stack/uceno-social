@@ -219,3 +219,13 @@
 - PR [#76](https://github.com/ukaeke-stack/uceno-social/pull/76) is draft/open/unmerged and stacks on PR #75. CI was triggered for the code head; completion must be verified before marking this increment CI-verified.
 - **Not production-wired:** migration has not been applied; the adapter is not connected to the live HTTP/WebSocket gateway; database runtime-role grants and authenticated grant loading remain outstanding. No production writes or deployments were performed.
 - Plan 7 remains **IN PROGRESS — NOT COMPLETE**.
+
+
+### 2026-12-04 Plan 7 — persistent owner-scoped agent permission grants (next stacked increment)
+
+- Added migration `db/migrations/041_agent_permission_grants.sql` for persistent agent grants with explicit owner, agent, world, capability, optional resource scope, expiry and revocation fields.
+- Added a parameterized PostgreSQL store with create, owner-scoped load and owner-scoped revocation operations. The adapter requires the caller to provide an authenticated server-derived owner ID; it is not an authentication mechanism and must not be exposed directly to clients.
+- Added tests for validation, parameterized persistence, owner isolation, idempotent active-only revocation and database failure propagation.
+- Added the grant-store test to the gateway activity test command.
+- This increment is stacked on PR #76 and remains unvalidated until CI completes. Migration 041 is not applied; no gateway dispatch integration, database role configuration, production writes or deployment are claimed.
+- Plan 7 remains **IN PROGRESS — NOT COMPLETE**.
