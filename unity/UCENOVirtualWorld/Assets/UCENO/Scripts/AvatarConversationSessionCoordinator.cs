@@ -256,6 +256,10 @@ namespace UCENO.VirtualWorld
 
         public void CloseSession()
         {
+            if (State == AvatarConversationState.Closed ||
+                (activeSessionId == null && State == AvatarConversationState.Faulted))
+                return;
+
             ClearPendingEvents();
             activeUtteranceId = null;
             activeSessionId = null;
