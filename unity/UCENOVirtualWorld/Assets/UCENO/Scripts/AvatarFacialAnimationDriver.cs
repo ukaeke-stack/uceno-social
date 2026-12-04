@@ -72,6 +72,13 @@ namespace UCENO.VirtualWorld
             return channels;
         }
 
+        private void OnValidate()
+        {
+            blendSpeed = IsFinite(blendSpeed) ? Mathf.Clamp(blendSpeed, 0.01f, 60f) : 18f;
+            listeningAttentionWeight = IsFinite(listeningAttentionWeight)
+                ? Mathf.Clamp01(listeningAttentionWeight) : 0.12f;
+        }
+
         private void Awake()
         {
             CacheFaceChannels();
@@ -150,17 +157,32 @@ namespace UCENO.VirtualWorld
                 for (int i = 0; i < mesh.blendShapeCount; i++)
                 {
                     string shape = mesh.GetBlendShapeName(i);
-                    if (TryResolveViseme(shape, out AvatarViseme viseme))
+                    bool isViseme = TryResolveViseme(shape, out AvatarViseme viseme);
+                    bool isExpression = TryResolveExpression(shape, out AvatarFaceExpression expression);
+                    bool isListening = ContainsAny(Normalize(shape), "browattention", "listeningbrow");
+
+                    // A single blendshape cannot be safely owned by multiple live
+                    // facial systems. Reject ambiguous aliases instead of allowing
+                    // speech, expression and listening updates to overwrite each other.
+                    int owners = (isViseme ? 1 : 0) + (isExpression ? 1 : 0) + (isListening ? 1 : 0);
+                    if (owners > 1)
+                    {
+                        Debug.LogWarning("UCENO facial channel is ambiguously mapped and will be ignored: " +
+                            renderer.name + "/" + shape, renderer);
+                        continue;
+                    }
+
+                    if (isViseme)
                     {
                         hasFaceMesh = true;
                         visemeChannels[(int)viseme].Add(new BlendShapeBinding { renderer = renderer, index = i });
                     }
-                    if (TryResolveExpression(shape, out AvatarFaceExpression expression))
+                    else if (isExpression)
                     {
                         hasFaceMesh = true;
                         expressionChannels[(int)expression].Add(new BlendShapeBinding { renderer = renderer, index = i });
                     }
-                    if (ContainsAny(shape, "browattention", "listeningbrow"))
+                    else if (isListening)
                     {
                         hasFaceMesh = true;
                         HasListeningChannels = true;
