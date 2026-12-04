@@ -35,10 +35,12 @@ static class Tests
     {
         SessionLifecycleAndDuplicateSequence();
         SessionIsolationAndInvalidTransitions();
+        RejectsMalformedEventEnvelope();
         WorkerThreadIngress();
         QueueOverflowFailsClosed();
         InterruptionInvalidatesOldFaceGeneration();
         FaceFramesRequireActiveUtteranceAndGeneration();
+        ProviderErrorFailsClosed();
         TeardownIsIdempotent();
         Console.WriteLine($"RESULT: {passed} deterministic coordinator tests passed.");
         return 0;
@@ -76,6 +78,18 @@ static class Tests
         Tick(c);
         Assert(c.State == AvatarConversationState.Listening, "valid active-session event still works");
         Pass(nameof(SessionIsolationAndInvalidTransitions));
+    }
+
+
+    private static void RejectsMalformedEventEnvelope()
+    {
+        var (_, c, _) = Create();
+        c.OpenAcceptedSession("valid-session");
+        Assert(!c.SubmitProviderEvent(Event("", 0, AvatarConversationEventType.SessionReady)), "empty session id rejected");
+        Assert(!c.SubmitProviderEvent(Event(new string('x', 129), 0, AvatarConversationEventType.SessionReady)), "oversized session id rejected");
+        Assert(!c.SubmitProviderEvent(Event("valid-session", -1, AvatarConversationEventType.SessionReady)), "negative sequence rejected");
+        Assert(c.State == AvatarConversationState.Connecting, "malformed envelopes do not mutate state");
+        Pass(nameof(RejectsMalformedEventEnvelope));
     }
 
     private static void WorkerThreadIngress()
@@ -144,6 +158,21 @@ static class Tests
         c.SubmitProviderEvent(wrongGeneration); Tick(c);
         Assert(scheduler.BufferedFrameCount == 1, "stale generation frame rejected");
         Pass(nameof(FaceFramesRequireActiveUtteranceAndGeneration));
+    }
+
+
+    private static void ProviderErrorFailsClosed()
+    {
+        var (_, c, scheduler) = Create();
+        c.OpenAcceptedSession("error-session");
+        c.SubmitProviderEvent(Event("error-session", 0, AvatarConversationEventType.SessionReady)); Tick(c);
+        c.SubmitProviderEvent(Event("error-session", 1, AvatarConversationEventType.ProviderError)); Tick(c);
+        Assert(c.State == AvatarConversationState.Faulted, "provider error faults session");
+        Assert(c.ActiveSessionId == null, "provider error clears active session");
+        int generation = scheduler.CurrentGeneration;
+        c.CloseSession();
+        Assert(scheduler.CurrentGeneration == generation, "closing an already faulted session is idempotent");
+        Pass(nameof(ProviderErrorFailsClosed));
     }
 
     private static void TeardownIsIdempotent()
