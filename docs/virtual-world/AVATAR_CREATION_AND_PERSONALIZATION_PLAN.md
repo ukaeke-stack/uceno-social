@@ -1,0 +1,96 @@
+# UCENO Avatar Creation and Personalization — Plan 6
+
+**Status:** In progress — partial source implementation; not complete or runtime-verified  
+**Workstream boundary:** Avatar creation, appearance customization, wardrobe, account identity continuity, and avatar presentation. Do not expand into unrelated AI-provider, city, marketplace, or social features.
+
+## Completion definition
+
+A signed-in UCENO user can create or select a humanoid avatar, customize its supported appearance, save it to the UCENO account, and see the same avatar consistently in every supported world and on another device. The avatar must use approved, properly licensed character assets and a compatible rig. Appearance changes must not corrupt another avatar, bypass wardrobe ownership, or silently substitute missing assets.
+
+## Existing implementation found during the Plan 6 audit
+
+The Unity foundation branch already contains:
+
+- `AvatarAppearanceProfile`: per-avatar material-property-block tinting for skin, hair, top, trousers, and shoes. It avoids instantiating materials and only changes semantically named material slots.
+- `AvatarCustomizationHud`: five palette categories, local PlayerPrefs persistence, and a basic in-world customization panel.
+- `AvatarAppearanceSyncClient`: authenticated account load/save through the world appearance API.
+- `db/migrations/026_user_avatar_appearance.sql`: one JSONB appearance record per user, with version and size constraint.
+- `app/api/worlds/[worldId]/appearance/route.ts`: authenticated GET/PUT routes with strict five-channel hex-colour validation.
+- `AvatarWardrobeCatalog`, `AvatarWardrobeController`, `AvatarWardrobeHud`, and `AvatarWardrobeSyncClient`: catalogue-backed wardrobe slots, owned inventory, equipped selections, Addressables key/version checks, and server synchronization.
+- `db/migrations/027_avatar_wardrobe.sql` and `app/api/worlds/[worldId]/wardrobe/route.ts`: account inventory/equipment persistence and server-side ownership/slot validation.
+- `WorldGatewayClient` and gateway snapshot work carry the account appearance to remote avatars.
+- PR #68 adds facial-expression/viseme animation drivers and a timestamped face-frame scheduler. That work is an adjacent dependency for avatar presentation, not proof of a complete avatar creator.
+
+These are source-level capabilities. They do not establish that the character model has the required blendshapes, that wardrobe prefabs are available, or that the Unity scene/device renders the result correctly.
+
+## Gaps that prevent completion
+
+1. **Creation flow:** no verified end-to-end first-time avatar creation flow, preview/confirm/cancel lifecycle, or account-level default-avatar selection has been demonstrated.
+2. **Geometry customization:** current appearance persistence is five colour values. It does not yet provide validated body proportions, face shape, eye/nose/mouth/jaw controls, age-neutral stylization controls, or other rig-backed morph parameters.
+3. **Hair and accessories:** wardrobe code supports slots, but no complete, visually approved, production wardrobe catalogue or real imported hair/accessory prefab set has been evidenced.
+4. **Character asset quality:** the default FBX and parameter file exist on the foundation branch, but the audit has not established photorealistic visual quality, rig compatibility, facial blendshape coverage, animation retargeting quality, licence acceptance, or Android performance.
+5. **Cross-world identity:** source paths exist for account persistence and gateway snapshots, but full cross-world and multi-device integration has not been proven with two authenticated sessions.
+6. **UI quality/accessibility:** the current palette HUD uses Unity IMGUI and is a basic control surface, not a finished avatar-creation experience. It needs a proper responsive, accessible creator flow with a live preview and clear save/error states.
+7. **Validation:** the source checks do not replace Unity Editor compilation, imported-rig inspection, visual review, runtime interaction tests, or physical Android profiling.
+
+## Implementation sequence
+
+### A. Stabilize the existing account contract
+- Define a versioned appearance document with explicit schema version, validated colour fields, optional rig-backed morph parameters, and equipped item identifiers.
+- Keep server validation allow-listed and bounded; reject unknown keys, NaN/infinite/out-of-range morph values, unsupported schema versions, and oversized payloads.
+- Preserve backward compatibility with existing five-colour records.
+- Ensure a failed save never reports success or silently loses the pending local selection.
+- Test ownership and slot constraints against the real PostgreSQL schema.
+
+### B. Build the actual creator workflow
+- First-time users enter a dedicated creator before world entry if no avatar exists.
+- Provide live preview, category navigation, reset, randomize, undo/redo, cancel, and explicit save/confirm.
+- Separate appearance editing from wardrobe inventory/equipment.
+- Support accessible touch targets, keyboard/gamepad navigation where available, safe-area layout, and clear loading/offline/error states.
+- Do not ship controls for morphs unless the approved avatar rig actually exposes and validates the corresponding blendshapes/bones.
+
+### C. Complete visual customization
+- Add rig-backed face and body morphs only after inspecting the actual imported character rig.
+- Add hairstyle and accessory choices through licensed, versioned Addressables prefabs.
+- Keep skin/hair/clothing materials physically plausible; colour tinting must not be presented as texture/material replacement.
+- Validate clipping, skinning, deformation, hair attachment, animation compatibility, and LOD behavior.
+
+### D. Verify identity continuity
+- Load the same account avatar in two worlds and on a second device/session.
+- Verify movement snapshots and remote-avatar rendering use the same saved appearance.
+- Verify logout/account switching cannot leak the previous account's appearance.
+- Verify unavailable or stale wardrobe content fails closed without substituting a different item.
+
+### E. Release evidence
+- Unit and API validation for schema, authorization, bounds, versioning, and wardrobe ownership.
+- PostgreSQL integration tests for persistence, concurrent saves, and account isolation.
+- Unity Editor compilation and rig/import validation.
+- Visual acceptance on the target humanoid asset.
+- Android device tests for touch UX, memory, frame time, downloads/cache, reconnect, and cross-session identity.
+- No Plan 6 completion claim until all applicable evidence is attached and critical/high defects are resolved.
+
+## Dependencies and constraints
+
+- Requires an approved humanoid asset with a documented licence, humanoid rig, facial blendshapes, and usable animation retargeting.
+- Unity Editor/workstation access and licensing are still unverified; without them, import, rig inspection, visual QA, and device build verification cannot be completed.
+- Addressables content must be versioned and downloaded through the existing delivery system. Do not add large character assets to the startup APK or reduce their visual quality to make the APK smaller.
+- Do not create placeholder meshes, fake wardrobe catalogue rows, empty manifests, or source-only tests that claim runtime completion.
+- No production migration, deployment, APK build, or purchase of assets is authorized by this work item.
+
+## Current acceptance ledger
+
+| Capability | Status | Evidence boundary |
+|---|---|---|
+| Five-channel appearance tinting | Source implemented | Unity runtime/visual verification pending |
+| Local appearance persistence | Source implemented | Device persistence test pending |
+| Account appearance API/schema | Source implemented | Production migration state and PostgreSQL integration recheck pending |
+| Wardrobe ownership/equipment | Source implemented | Real catalogue assets and end-to-end runtime test pending |
+| Remote avatar appearance snapshots | Source implemented | Two-session runtime verification pending |
+| Facial animation foundation | In PR #68 | Source/CI only; real rig and live face-frame validation pending |
+| First-time creator and preview/confirm flow | Not verified | Must be implemented and tested |
+| Face/body geometry morphs | Not implemented/verified | Requires actual rig capability inspection |
+| Approved hairstyles/accessories catalogue | Not verified | Requires licensed imported prefabs and visual approval |
+| Cross-world/multi-device identity | Not verified | Requires integrated runtime test |
+| Plan 6 overall | **IN PROGRESS** | Not eligible for completion |
+
+**Next engineering task:** inspect the actual default humanoid FBX/parameter metadata and the wardrobe catalogue/controller contracts, then define the supported rig capability manifest before implementing any face/body morph controls. This avoids adding UI controls that the actual character cannot render.
