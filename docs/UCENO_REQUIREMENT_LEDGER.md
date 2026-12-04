@@ -265,3 +265,12 @@
 - Consent-store errors propagate before audit/action execution (fail closed); audit-writer errors also prevent the caller from proceeding.
 - Reworked authorization tests to cover active consent, absent consent, scope forwarding, repeated lookup/revocation, database failure, audit failure, and grant denial ordering.
 - This is a reusable authorization helper, not yet a live gateway route. Callers must use this helper before any private-data read, provider invocation or side effect. No route integration is claimed.
+
+
+### 2026-12-04 Plan 7 — authenticated AI runtime composition
+
+- Added `generateAuthenticatedAgentText` as the provider execution path that composes persisted owner-scoped grant lookup, mandatory explicit-consent lookup, durable authorization audit, and provider-neutral text generation.
+- The provider registry is not called unless both authorization records pass and the audit writer confirms persistence.
+- Grant-store, consent-store and audit-writer failures propagate before provider invocation. The owner identity is taken only from the server-supplied authenticated context; extra client-supplied owner fields are ignored.
+- Added tests for the positive path, missing consent, persistence failures, audit failure, and trusted-owner precedence.
+- This closes the in-process execution composition gap, but does not authenticate HTTP requests or expose a live AI endpoint. A gateway route still requires a verified session integration and route-level abuse controls.
