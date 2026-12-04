@@ -7,7 +7,7 @@ export type Appearance = {
 };
 
 export type AppearancePayloadResult =
-  | { ok: true; appearance: Appearance }
+  | { ok: true; appearance: Appearance; expectedVersion: number }
   | { ok: false; status: 400 | 413; error: string };
 
 export function parseAppearancePayload(
