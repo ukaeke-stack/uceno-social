@@ -293,3 +293,44 @@ The Tevy manifest records CC0-1.0 source pages; 3DAssets.dev records CC0 1.0 lic
 - The 24 Tevy models are the strongest current import-pilot candidates because their LOD0 files contain embedded textures and the source manifest pins their hashes. Select one only after checking exact city fit and confirming the licence record; then use the guarded import-only workflow when Unity licensing and authorization are available.
 
 **Status remains blocked.** These are 34 acquired source models, not 34 accepted prefabs. No city source manifests or prefab files are created by this report. The missing 117 source-art records remain missing; do not fill them with generated placeholders, duplicated models or unreviewed catalogue assets.
+
+
+## 2026-12-04 — re-audit of acquisition run 47110954651
+
+The acquisition run completed with **failure**, but uploaded artifact [15722198439](https://github.com/ukaeke-stack/uceno-social/actions/runs/47110954651/artifacts/15722198439) was recovered and inspected. The archive contains 56,058,951 bytes. The quality-audit JSON reports no binary/provenance errors and explicitly limits its scope to binary and provenance integrity, not visual or Unity acceptance.
+
+### Recovered source evidence
+
+| City | Tevy GLBs | Innerscene GLBs | 3DAssets.dev GLBs | Total source GLBs |
+|---|---:|---:|---:|---:|
+| SolsticeBay | 2 | 1 | 1 | 4 |
+| VerdantReach | 4 | 0 | 0 | 4 |
+| NexusDelta | 4 | 2 | 0 | 6 |
+| AuroraHeights | 2 | 0 | 0 | 2 |
+| SaffronDunes | 1 | 0 | 0 | 1 |
+| MonsoonHarbour | 2 | 0 | 1 | 3 |
+| EclipseCentral | 2 | 0 | 0 | 2 |
+| OriginPlains | 3 | 0 | 0 | 3 |
+| AtlasFrontier | 4 | 0 | 0 | 4 |
+| **Total** | **24** | **3** | **2** | **29** |
+
+The audit records embedded, material-referenced textures for all 24 Tevy LOD0 models, all three Innerscene models and both 3DAssets.dev models. Tevy supplies LOD0/1/2 files for its 24 models. The three Innerscene source records declare CC0 and include pinned SHA-256 and page/dimension evidence. The two 3DAssets.dev manifest records declare CC0 1.0 and include source URLs, dimensions, hashes and texture counts.
+
+### Why acquisition still failed
+
+- The Tevy manifest has 24 source models, not the 108 imported prefabs required by the release contract.
+- Innerscene's live acquisition step stopped because it requires 12 unique verified building candidates per city; its observed per-city acquired counts were 1–4 (SaffronDunes 1, AuroraHeights 2, MonsoonHarbour 2, EclipseCentral 2, SolsticeBay 2, OriginPlains 3, VerdantReach 4, AtlasFrontier 4, NexusDelta 4).
+- The 3D Valley run reported no qualifying candidates for several city searches; discovery output is not acquisition evidence.
+- The 3DAssets.dev acquisition manifest contains two successful models. Eight other candidates were rejected for lacking an embedded image referenced by a material texture.
+
+### Evidence boundary and status
+
+All 29 recovered GLBs are **source-acquired / binary-audited only**. The manifest explicitly leaves visual review pending and Unity import not performed where those fields are present. This does not prove that every model is a complete, correctly oriented, city-relevant building; dimensions and mesh metadata still need human geometry review. No accepted Unity prefabs, city source manifests, HDRI set, additive district scenes, Unity scene export, Addressables publication or Android verification were produced by this run.
+
+The nine-city imported-art gate [47110965811](https://github.com/ukaeke-stack/uceno-social/actions/runs/47110965811) failed. Its validator output reports missing per-city source manifests and configured prefab files. Keep the 108-prefab, nine-manifest, city-specific HDRI and 36-district-scene requirements unchanged. Do not promote these 29 source GLBs to imported/approved status.
+
+### Next acquisition checkpoint
+
+1. Visually inspect the 29 source GLBs for complete-building geometry, scale, axis/orientation, city-theme fit, material quality and duplicate/near-duplicate content.
+2. Expand source coverage by city with provider-diverse searches and exact source-page revalidation; preserve the 12-unique-candidate-per-city threshold rather than lowering it.
+3. Add a separate review/import queue that consumes only explicitly approved source records. Unity Editor import remains blocked pending licensed workstation/editor access and must be verified independently.
