@@ -19,6 +19,16 @@ static class Tests
         return (go, coordinator, scheduler);
     }
 
+
+    private static (AvatarConversationSessionCoordinator coordinator, AvatarTimestampedFaceFrameScheduler scheduler, AvatarFacialAnimationDriver driver) CreateWithFaceDriver()
+    {
+        var go = new GameObject();
+        var driver = go.AddComponent<AvatarFacialAnimationDriver>();
+        var scheduler = go.AddComponent<AvatarTimestampedFaceFrameScheduler>();
+        var coordinator = go.AddComponent<AvatarConversationSessionCoordinator>();
+        return (coordinator, scheduler, driver);
+    }
+
     private static void Tick(AvatarConversationSessionCoordinator coordinator)
     {
         typeof(AvatarConversationSessionCoordinator)
@@ -40,6 +50,7 @@ static class Tests
         QueueOverflowFailsClosed();
         InterruptionInvalidatesOldFaceGeneration();
         FaceFramesRequireActiveUtteranceAndGeneration();
+        ResetsClearSpeakingAndListeningIndicators();
         ProviderErrorFailsClosed();
         TeardownIsIdempotent();
         Console.WriteLine($"RESULT: {passed} deterministic coordinator tests passed.");
@@ -160,6 +171,28 @@ static class Tests
         Pass(nameof(FaceFramesRequireActiveUtteranceAndGeneration));
     }
 
+
+
+    private static void ResetsClearSpeakingAndListeningIndicators()
+    {
+        var (c, _, driver) = CreateWithFaceDriver();
+        c.OpenAcceptedSession("indicator-session");
+        c.SubmitProviderEvent(Event("indicator-session", 0, AvatarConversationEventType.SessionReady)); Tick(c);
+        Assert(driver.Listening && !driver.Speaking, "ready session shows listening only");
+        c.SubmitProviderEvent(Event("indicator-session", 1, AvatarConversationEventType.AssistantThinking)); Tick(c);
+        Assert(!driver.Listening && !driver.Speaking, "thinking clears listening and speaking");
+        c.SubmitProviderEvent(Event("indicator-session", 2, AvatarConversationEventType.AssistantSpeechStarted, "utt-1")); Tick(c);
+        Assert(driver.Speaking && !driver.Listening, "assistant speech shows speaking only");
+        c.SubmitProviderEvent(Event("indicator-session", 3, AvatarConversationEventType.AssistantSpeechEnded, "utt-1")); Tick(c);
+        Assert(!driver.Speaking && driver.Listening, "speech end returns to listening");
+        c.SubmitProviderEvent(Event("indicator-session", 4, AvatarConversationEventType.AssistantThinking)); Tick(c);
+        c.SubmitProviderEvent(Event("indicator-session", 5, AvatarConversationEventType.AssistantSpeechStarted, "utt-2")); Tick(c);
+        c.SubmitProviderEvent(Event("indicator-session", 6, AvatarConversationEventType.Interrupted)); Tick(c);
+        Assert(!driver.Speaking && !driver.Listening, "interruption clears both activity indicators");
+        c.CloseSession();
+        Assert(!driver.Speaking && !driver.Listening, "teardown clears both activity indicators");
+        Pass(nameof(ResetsClearSpeakingAndListeningIndicators));
+    }
 
     private static void ProviderErrorFailsClosed()
     {
