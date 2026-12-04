@@ -15,7 +15,7 @@ The Unity foundation branch already contains:
 - `AvatarCustomizationHud`: five palette categories, local PlayerPrefs persistence, and a basic in-world customization panel.
 - `AvatarAppearanceSyncClient`: authenticated account load/save through the world appearance API.
 - `db/migrations/026_user_avatar_appearance.sql`: one JSONB appearance record per user, with version and size constraint.
-- `app/api/worlds/[worldId]/appearance/route.ts`: authenticated GET/PUT routes with strict five-channel hex-colour validation.
+- `app/api/worlds/[worldId]/appearance/route.ts`: authenticated GET/PUT routes with strict five-channel hex-colour validation. The Plan 6 branch now also rejects unexpected envelope fields and rejects serialized request bodies over 4 KiB at the API boundary.
 - `AvatarWardrobeCatalog`, `AvatarWardrobeController`, `AvatarWardrobeHud`, and `AvatarWardrobeSyncClient`: catalogue-backed wardrobe slots, owned inventory, equipped selections, Addressables key/version checks, and server synchronization.
 - `db/migrations/027_avatar_wardrobe.sql` and `app/api/worlds/[worldId]/wardrobe/route.ts`: account inventory/equipment persistence and server-side ownership/slot validation.
 - `WorldGatewayClient` and gateway snapshot work carry the account appearance to remote avatars.
@@ -122,6 +122,14 @@ The report records:
 The exporter is deliberately observational: it does not invent missing channels or infer runtime morph support from the generator parameter JSON. The name-based classifications are candidates that still require manual mapping and visual verification.
 
 **Validation status:** the Editor tool has been committed to the PR branch, but it has not been compiled or executed in Unity. No capability manifest has been generated yet. The FBX must not be accepted as production-ready based on this source change.
+
+## Appearance API hardening — source change in this update
+
+The PUT handler now requires the exact `{ appearance: ... }` envelope, rejects unknown top-level fields, and enforces a 4 KiB serialized-body limit before attempting the database write. This aligns client-error handling with the existing database JSONB size guard: oversized requests return HTTP 413 rather than surfacing as a database 503. Existing five-colour payloads remain unchanged, so this is backward-compatible for the current client shape.
+
+**Still unresolved:** the API returns a monotonically increasing record version, but the PUT path does not yet accept an expected version or reject stale writes. Concurrent edits from multiple devices therefore remain last-write-wins. Add optimistic concurrency only after confirming and updating every current client call site; do not silently make a breaking request-contract change.
+
+**Validation boundary:** the change is committed as source only. The repository currently exposes a build and smoke-test script but no dedicated API unit-test runner in `package.json`. No production database, migration, or deployment was touched. CI results for this PR must be checked separately from this source review.
 
 ## Updated next engineering task
 
