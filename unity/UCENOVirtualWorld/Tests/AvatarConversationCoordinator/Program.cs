@@ -1,0 +1,136 @@
+using System.Reflection;
+using UCENO.VirtualWorld;
+using UnityEngine;
+
+static class Tests
+{
+    private static int passed;
+
+    private static void Assert(bool condition, string message)
+    {
+        if (!condition) throw new Exception("ASSERTION FAILED: " + message);
+    }
+
+    private static (GameObject gameObject, AvatarConversationSessionCoordinator coordinator, AvatarTimestampedFaceFrameScheduler scheduler) Create()
+    {
+        var go = new GameObject();
+        var scheduler = go.AddComponent<AvatarTimestampedFaceFrameScheduler>();
+        var coordinator = go.AddComponent<AvatarConversationSessionCoordinator>();
+        return (go, coordinator, scheduler);
+    }
+
+    private static void Tick(AvatarConversationSessionCoordinator coordinator)
+    {
+        typeof(AvatarConversationSessionCoordinator)
+            .GetMethod("Update", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .Invoke(coordinator, null);
+    }
+
+    private static AvatarConversationEvent Event(string session, long sequence, AvatarConversationEventType type, string utterance = null, int generation = 0)
+        => new() { SessionId = session, Sequence = sequence, Type = type, UtteranceId = utterance, FaceGeneration = generation };
+
+    private static void Pass(string name) { passed++; Console.WriteLine("PASS " + name); }
+
+    public static int Main()
+    {
+        SessionLifecycleAndDuplicateSequence();
+        SessionIsolationAndInvalidTransitions();
+        WorkerThreadIngress();
+        QueueOverflowFailsClosed();
+        InterruptionInvalidatesOldFaceGeneration();
+        TeardownIsIdempotent();
+        Console.WriteLine($"RESULT: {passed} deterministic coordinator tests passed.");
+        return 0;
+    }
+
+    private static void SessionLifecycleAndDuplicateSequence()
+    {
+        var (_, c, _) = Create();
+        Assert(c.OpenAcceptedSession("session-A"), "valid session should open");
+        Assert(!c.OpenAcceptedSession("session-B"), "active session must not be replaced");
+        Assert(c.SubmitProviderEvent(Event("session-A", 0, AvatarConversationEventType.SessionReady)), "ready event queued");
+        Tick(c);
+        Assert(c.State == AvatarConversationState.Listening, "ready transitions to listening");
+        Assert(c.SubmitProviderEvent(Event("session-A", 1, AvatarConversationEventType.AssistantThinking)), "thinking event queued");
+        Tick(c);
+        Assert(c.State == AvatarConversationState.Thinking, "listening transitions to thinking");
+        Assert(c.SubmitProviderEvent(Event("session-A", 2, AvatarConversationEventType.AssistantSpeechStarted, "utt-1")), "speech start queued");
+        Tick(c);
+        Assert(c.State == AvatarConversationState.Speaking, "thinking transitions to speaking");
+        Assert(!c.SubmitProviderEvent(Event("session-A", 2, AvatarConversationEventType.Interrupted)), "duplicate sequence rejected by monotonic cursor");
+        Tick(c);
+        Assert(c.State == AvatarConversationState.Speaking, "duplicate sequence cannot change state");
+        Pass(nameof(SessionLifecycleAndDuplicateSequence));
+    }
+
+    private static void SessionIsolationAndInvalidTransitions()
+    {
+        var (_, c, _) = Create();
+        c.OpenAcceptedSession("session-A");
+        Assert(c.SubmitProviderEvent(Event("session-B", 0, AvatarConversationEventType.SessionReady)), "foreign event may enter bounded ingress");
+        Assert(c.SubmitProviderEvent(Event("session-A", 1, AvatarConversationEventType.AssistantThinking)), "invalid transition event queued");
+        Tick(c);
+        Assert(c.State == AvatarConversationState.Connecting, "foreign and invalid transition events cannot advance state");
+        Assert(c.SubmitProviderEvent(Event("session-A", 2, AvatarConversationEventType.SessionReady)), "valid ready event queued");
+        Tick(c);
+        Assert(c.State == AvatarConversationState.Listening, "valid active-session event still works");
+        Pass(nameof(SessionIsolationAndInvalidTransitions));
+    }
+
+    private static void WorkerThreadIngress()
+    {
+        var (_, c, _) = Create();
+        c.OpenAcceptedSession("thread-session");
+        bool accepted = false;
+        var worker = new Thread(() => accepted = c.SubmitProviderEvent(Event("thread-session", 0, AvatarConversationEventType.SessionReady)));
+        worker.Start();
+        worker.Join();
+        Assert(accepted, "worker thread can submit normalized event");
+        Assert(c.State == AvatarConversationState.Connecting, "worker thread does not mutate Unity-facing state");
+        Tick(c);
+        Assert(c.State == AvatarConversationState.Listening, "main-thread tick applies worker event");
+        Pass(nameof(WorkerThreadIngress));
+    }
+
+    private static void QueueOverflowFailsClosed()
+    {
+        var (_, c, _) = Create();
+        c.OpenAcceptedSession("overflow-session");
+        for (int i = 0; i < 128; i++)
+            Assert(c.SubmitProviderEvent(Event("overflow-session", i, AvatarConversationEventType.SessionReady)), "queue accepts event within bound");
+        Assert(!c.SubmitProviderEvent(Event("overflow-session", 128, AvatarConversationEventType.SessionReady)), "129th pending event rejected");
+        Tick(c);
+        Assert(c.State == AvatarConversationState.Faulted, "overflow faults session closed");
+        Assert(c.ActiveSessionId == null, "overflow clears active session");
+        Pass(nameof(QueueOverflowFailsClosed));
+    }
+
+    private static void InterruptionInvalidatesOldFaceGeneration()
+    {
+        var (_, c, scheduler) = Create();
+        c.OpenAcceptedSession("face-session");
+        c.SubmitProviderEvent(Event("face-session", 0, AvatarConversationEventType.SessionReady)); Tick(c);
+        c.SubmitProviderEvent(Event("face-session", 1, AvatarConversationEventType.AssistantThinking)); Tick(c);
+        c.SubmitProviderEvent(Event("face-session", 2, AvatarConversationEventType.AssistantSpeechStarted, "utt-old")); Tick(c);
+        int oldGeneration = scheduler.CurrentGeneration;
+        c.SubmitProviderEvent(Event("face-session", 3, AvatarConversationEventType.Interrupted)); Tick(c);
+        Assert(c.State == AvatarConversationState.Interrupted, "interruption changes state");
+        Assert(scheduler.CurrentGeneration != oldGeneration, "interruption increments facial generation");
+        Assert(!scheduler.SubmitFrameAtDspTime(default, AudioSettings.dspTime + 1, oldGeneration), "late old-generation face frame rejected");
+        Pass(nameof(InterruptionInvalidatesOldFaceGeneration));
+    }
+
+    private static void TeardownIsIdempotent()
+    {
+        var (_, c, scheduler) = Create();
+        c.OpenAcceptedSession("close-session");
+        c.CloseSession();
+        int generationAfterFirstClose = scheduler.CurrentGeneration;
+        c.CloseSession();
+        Assert(c.State == AvatarConversationState.Closed, "closed state remains stable");
+        Assert(c.ActiveSessionId == null, "closed session identity cleared");
+        Assert(scheduler.CurrentGeneration != generationAfterFirstClose, "second close still advances reset generation safely");
+        Assert(!c.SubmitProviderEvent(Event("close-session", 0, AvatarConversationEventType.SessionReady)), "closed session cannot be revived by stale event");
+        Pass(nameof(TeardownIsIdempotent));
+    }
+}
