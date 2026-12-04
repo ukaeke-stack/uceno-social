@@ -60,8 +60,15 @@ def validate_candidate(item: dict[str, Any], root: Path) -> list[str]:
     title = str(item.get("title", "")).strip()
     category = str(item.get("category", "")).strip().lower()
     require(bool(title), "title", "source title is required")
-    require(category.startswith("architecture/buildings"),
-            "category", "whole-building category must be architecture/buildings")
+    category_parts = category.split("/")
+    category_is_whole_building = (
+        len(category_parts) >= 2
+        and category_parts[0:2] == ["architecture", "buildings"]
+        and not any(part in {"component", "components", "part", "parts", "modular", "kit", "kits"}
+                    for part in category_parts[2:])
+    )
+    require(category_is_whole_building,
+            "category", "whole-building category must identify a complete building, not parts or components")
     require(_has_term(title, BUILDING_TERMS),
             "title", "title does not identify a complete building type")
     require(not _has_term(title, REJECT_TERMS),
