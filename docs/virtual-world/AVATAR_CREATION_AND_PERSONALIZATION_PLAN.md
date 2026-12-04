@@ -232,3 +232,14 @@ Implement the account-level avatar identity/default-selection contract only afte
 - Changed account restore to clear the previous local outfit, resolve each equipped item against the authenticated account's owned inventory, require a non-empty server prefab key and positive asset version, then call the same version/key-checked Addressables path used by interactive equip.
 - If the account response lacks matching owned-item metadata, the client now refuses to render that selection rather than guessing a local asset.
 - This closes a source-level trust/consistency gap. It does not establish that any real wardrobe prefab exists, that Addressables are configured/published, or that the C# compiles/runs in Unity. Those gates remain blocked.
+
+
+## 2026-12-04 21:30 UTC — wardrobe API payload hardening
+
+- Found that the authenticated wardrobe PUT route called `request.json()` directly, unlike the appearance route, which reads at most 4 KiB. The wardrobe route therefore had no application-level bound on the request stream and accepted extra top-level envelope fields.
+- Added `lib/avatar-wardrobe-payload.js` and its TypeScript declaration. The parser rejects a declared body over 4 KiB before reading, enforces the same limit while streaming when Content-Length is absent or inaccurate, decodes UTF-8 strictly, rejects malformed JSON, requires exactly one top-level `equipped` field, and validates the six supported slots and item-id format. Explicit `null` remains supported for unequipping.
+- Updated the authenticated wardrobe PUT route to use the bounded parser before any database work. The existing server-side inventory ownership, enabled-catalogue and slot checks remain authoritative; payload validation does not grant ownership.
+- Added six focused Node tests covering valid selections/unequip, unknown fields and slots, invalid identifiers, empty/oversized slot maps, declared and streamed size limits, malformed JSON and invalid UTF-8.
+- Local Node validation of the parser logic passed 6/6 cases. This was a focused parser harness, not a full repository test run. GitHub Actions was triggered for the resulting PR head; at the time of this note, three jobs were still running and two source-contract jobs had passed.
+- Latest source commit at note creation: `2435187de59f4832118d89d9310ee6c9b38be9e0`. PR #74 remains open, draft and unmerged. No merge, migration, deployment, Unity build/import, Addressables publication or APK build was performed.
+- This closes an API request-size/shape validation gap only. It does not close the missing genuine wardrobe prefab catalogue, Unity runtime, cross-world identity or Android device acceptance gates.
