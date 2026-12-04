@@ -78,7 +78,7 @@ def searchable_text(asset: dict) -> str:
 
 
 def hits(text: str, terms: tuple[str, ...]) -> list[str]:
-    return [term for term in terms if re.search(r"(?<!\\w)" + re.escape(term) + r"(?!\\w)", text)]
+    return [term for term in terms if re.search(r"(?<!\w)" + re.escape(term) + r"(?!\w)", text)]
 
 
 def classify_roles(asset: dict) -> dict[str, list[str]]:
