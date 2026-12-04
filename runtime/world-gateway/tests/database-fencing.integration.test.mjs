@@ -604,12 +604,16 @@ test("PostgreSQL session and activity fencing integration", { skip: !databaseUrl
       assert.equal(current.length, 1);
       assert.equal(current[0].version, "2",
         "BIGINT versions must be returned as decimal text for the Unity client");
-      const normalized = value => Object.fromEntries(Object.entries(value).sort(([a], [b]) => a.localeCompare(b)));
-      assert.ok(
-        JSON.stringify(normalized(current[0].appearance)) === JSON.stringify(normalized(paletteB)) ||
-        JSON.stringify(normalized(current[0].appearance)) === JSON.stringify(normalized(paletteC)),
-        "the persisted appearance must be one of the successful concurrent edits"
-      );
+      const normalized = value => {
+        const parsed = typeof value === "string" ? JSON.parse(value) : value;
+        return Object.fromEntries(Object.entries(parsed).sort(([a], [b]) => a.localeCompare(b)));
+      };
+      const winningEditIndex = concurrentEdits.findIndex(rows => rows.length === 1);
+      assert.notEqual(winningEditIndex, -1,
+        "one concurrent edit must be identified as the compare-and-swap winner");
+      const winningPalette = winningEditIndex === 0 ? paletteB : paletteC;
+      assert.deepEqual(normalized(current[0].appearance), normalized(winningPalette),
+        "the persisted appearance must equal the palette from the successful concurrent edit");
 
       const staleEdit = await updateAppearance(1, paletteA);
       assert.equal(staleEdit.length, 0,
