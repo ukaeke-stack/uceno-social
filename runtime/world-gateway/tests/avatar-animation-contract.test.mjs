@@ -115,3 +115,29 @@ test("timestamped facial frames are scheduled on the audio DSP clock with bounde
   ]) assert.ok(faceScheduler.includes(token), "missing timestamp scheduler contract: " + token);
   assert.ok(!faceScheduler.includes("UnityEngine.Object.FindObjectOfType"));
 });
+
+
+test("humanoid social gaze and blink tuning is bounded and rejects self-targets", () => {
+  const social = read("../../../unity/UCENOVirtualWorld/Assets/UCENO/Scripts/AvatarSocialExpressionDriver.cs");
+  for (const token of [
+    "private void OnValidate()",
+    "headTurnSpeed = IsFinite(headTurnSpeed) ? Mathf.Clamp(headTurnSpeed, 0.1f, 20f) : 5f;",
+    "maxYaw = IsFinite(maxYaw) ? Mathf.Clamp(maxYaw, 0f, 90f) : 32f;",
+    "maxPitch = IsFinite(maxPitch) ? Mathf.Clamp(maxPitch, 0f, 60f) : 18f;",
+    "blinkIntervalMin = IsFinite(blinkIntervalMin)",
+    "blinkIntervalMax = IsFinite(blinkIntervalMax)",
+    "blinkDuration = IsFinite(blinkDuration)",
+    "idleHeadYaw = IsFinite(idleHeadYaw)",
+    "idleHeadPitch = IsFinite(idleHeadPitch)",
+    "target.IsChildOf(transform)",
+    "HumanBodyBones.Head",
+    "UpdateHeadLook();",
+    "UpdateBlink();",
+    "Mathf.Clamp(targetYaw, -maxYaw, maxYaw)",
+    "Mathf.Clamp(targetPitch, -maxPitch, maxPitch)",
+    "ScheduleNextBlink();"
+  ]) assert.ok(social.includes(token), "missing safe gaze/blink behaviour: " + token);
+  assert.ok(social.includes("head.localRotation = Quaternion.Slerp("));
+  assert.ok(social.includes("float animatedWeight = channel.renderer.GetBlendShapeWeight(channel.index)"));
+  assert.ok(!social.includes("headBaseRotation"));
+});
