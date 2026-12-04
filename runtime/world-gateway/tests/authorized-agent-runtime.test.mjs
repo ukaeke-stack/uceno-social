@@ -22,6 +22,7 @@ const action = (overrides = {}) => ({
   ...overrides,
 });
 const request = (overrides = {}) => ({
+  auditWriter: async () => {},
   grant: grant(),
   action: action(),
   now: 2_000,
@@ -46,9 +47,14 @@ function registry(counter = { calls: 0 }) {
   return value;
 }
 
-test("authorized conversation request reaches the provider and returns a minimal audit event", async () => {
+test("authorized conversation request persists its decision before provider invocation", async () => {
   const counter = { calls: 0 };
-  const result = await generateAuthorizedAgentText(registry(counter), request());
+  const events = [];
+  const result = await generateAuthorizedAgentText(registry(counter), request({
+    auditWriter: async event => { events.push(event); assert.equal(counter.calls, 0); },
+  }));
+  assert.equal(events.length, 1);
+  assert.equal(events[0].decisionCode, "authorized");
   assert.equal(result.authorized, true);
   if (!result.authorized) return;
   assert.equal(counter.calls, 1);
@@ -124,4 +130,31 @@ test("provider data-policy constraints are preserved after authorization", async
   }));
   assert.equal(result.authorized, true);
   assert.equal(counter.calls, 1);
+});
+
+
+test("denied valid requests persist a minimal authorization event", async () => {
+  const counter = { calls: 0 };
+  const events = [];
+  const result = await generateAuthorizedAgentText(registry(counter), request({
+    grant: grant({ capabilities: ["world.read"] }),
+    auditWriter: async event => events.push(event),
+  }));
+  assert.equal(result.authorized, false);
+  assert.equal(events.length, 1);
+  assert.equal(events[0].allowed, false);
+  assert.equal(events[0].decisionCode, "capability_not_granted");
+  assert.equal("messages" in events[0], false);
+  assert.equal(counter.calls, 0);
+});
+
+test("audit persistence failure prevents provider invocation", async () => {
+  const counter = { calls: 0 };
+  await assert.rejects(
+    generateAuthorizedAgentText(registry(counter), request({
+      auditWriter: async () => { throw new Error("audit_store_unavailable"); },
+    })),
+    /audit_store_unavailable/,
+  );
+  assert.equal(counter.calls, 0);
 });
