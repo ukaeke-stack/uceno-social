@@ -281,6 +281,7 @@ for token in (
     "InterruptionInvalidatesOldFaceGeneration",
     "FaceFramesRequireActiveUtteranceAndGeneration",
     "ResetsClearSpeakingAndListeningIndicators",
+    "ListeningStartedCancelsActiveUtterance",
     "ProviderErrorFailsClosed",
     "TeardownIsIdempotent",
 ):
