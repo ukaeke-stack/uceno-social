@@ -1,8 +1,8 @@
 import unittest
 
 from scripts.discover_polyhaven_city_assets_v2 import (
-    CITY_THEMES, ROLE_TERMS, building_screen, hits, searchable_text,
-    summarize_city_coverage,
+    CITY_THEMES, ROLE_TERMS, building_screen, classify_city_themes,
+    classify_roles, hits, searchable_text, summarize_city_coverage,
 )
 
 
@@ -43,6 +43,50 @@ class CityAssetDiscoveryTests(unittest.TestCase):
     def test_malformed_tags_do_not_break_discovery(self):
         text = searchable_text({"name": "Oak Tree", "tags": "not-a-list"})
         self.assertEqual(hits(text, ROLE_TERMS["vegetation"]), ["tree"])
+
+    def test_description_only_keywords_do_not_create_role_or_city_matches(self):
+        asset = {
+            "name": "Plain Storage Crate",
+            "category": "Containers & Storage/Boxes & Crates",
+            "description": "A coastal office building beside a harbour and forest",
+            "tags": [],
+        }
+        self.assertEqual(classify_roles(asset), {})
+        self.assertEqual(classify_city_themes(asset), {})
+
+    def test_bench_vice_is_not_classified_as_street_furniture(self):
+        asset = {
+            "name": "Bench Vice 01",
+            "category": "Tools & Equipment/Workshop Equipment/Vices & Clamps",
+            "tags": [],
+        }
+        self.assertNotIn("street_furniture", classify_roles(asset))
+
+    def test_office_furniture_is_not_classified_as_commercial_building(self):
+        asset = {
+            "name": "Metal Office Desk",
+            "category": "Furniture/Tables/Desks",
+            "tags": ["office"],
+        }
+        self.assertNotIn("commercial", classify_roles(asset))
+        self.assertIn("interior", classify_roles(asset))
+
+    def test_building_category_and_title_are_required_for_commercial_role(self):
+        asset = {
+            "name": "Modern Office Building",
+            "category": "Architecture/Buildings",
+            "tags": [],
+        }
+        self.assertIn("commercial", classify_roles(asset))
+
+    def test_city_theme_matches_do_not_come_from_generic_category_or_description(self):
+        asset = {
+            "name": "Industrial Storage Cabinet",
+            "category": "Furniture/Storage Furniture",
+            "description": "A modern harbour office in a tropical forest",
+            "tags": [],
+        }
+        self.assertEqual(classify_city_themes(asset), {})
 
     def test_modular_facade_is_rejected_as_a_building_candidate(self):
         asset = {
