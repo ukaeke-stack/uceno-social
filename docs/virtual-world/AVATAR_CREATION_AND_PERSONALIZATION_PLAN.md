@@ -125,7 +125,7 @@ The exporter is deliberately observational: it does not invent missing channels 
 
 ## Appearance API concurrency protection — source change in this update
 
-The appearance save contract now carries the version returned by GET as `expectedVersion`. The server performs a compare-and-swap update: a first insert is accepted only at version 0; an update succeeds only when the stored version still equals the client's expected version. A stale or competing save receives HTTP 409 and the current account version instead of silently overwriting another device's changes.
+The appearance save contract now carries the version returned by GET as `expectedVersion`. The server performs a compare-and-swap write: a first insert at version 0 uses a unique-key-safe `INSERT ... ON CONFLICT DO NOTHING`; later saves use an `UPDATE ... WHERE version = expectedVersion`. This keeps concurrent first-time creation safe as well as concurrent edits. A stale or competing save receives HTTP 409 and the current account version instead of silently overwriting another device's changes.
 
 The API returns the database BIGINT version as decimal text, avoiding JSON integer precision/coercion differences across JavaScript and Unity. The Unity client parses that value into a checked 64-bit integer.
 
@@ -136,11 +136,11 @@ The Unity sync client now:
 - Exposes an explicit reload action; the customization HUD tells the user another session changed the appearance and offers to reload the account copy.
 - Uses distinct save labels for device-only and account-backed sessions.
 
-The payload parser now requires exactly two envelope fields: the existing five-colour `appearance` object and a non-negative safe-integer `expectedVersion`. The focused Node test suite has been extended to reject missing, negative, fractional, unsafe, and string versions, in addition to its existing size/JSON/colour validation cases.
+The payload parser now requires exactly two envelope fields: the existing five-colour `appearance` object and a non-negative safe-integer `expectedVersion`. The focused Node test suite has been extended to reject missing, negative, fractional, unsafe, and string versions, in addition to its existing size/JSON/colour validation cases. The world-gateway CI web-build job now invokes `npm run test:unit` so these tests are part of PR validation.
 
 **Compatibility note:** the API request contract is now intentionally stricter. All in-repository appearance writes found in this workstream use the Unity sync client updated in the same PR. Any external or older client still sending only `{ appearance }` must be upgraded before this change is deployed.
 
-**Validation boundary:** parser tests are present under `scripts/tests/avatar-appearance-payload.test.mjs` and are invoked by `npm run test:unit`. The previously recorded seven parser tests passed locally before this concurrency extension; the extended suite has not yet been rerun in this session. The route's PostgreSQL compare-and-swap behavior still needs integration testing, and the Unity C# changes need Unity 6000.3 compilation/runtime validation. No production database, migration, or deployment was touched.
+**Validation boundary:** parser tests are present under `scripts/tests/avatar-appearance-payload.test.mjs` and are invoked by `npm run test:unit`. The previously recorded seven parser tests passed locally before this concurrency extension; the extended suite is awaiting the newly added CI step. The route's PostgreSQL compare-and-swap behavior still needs integration testing, and the Unity C# changes need Unity 6000.3 compilation/runtime validation. No production database, migration, or deployment was touched.
 
 ## Updated next engineering task
 
