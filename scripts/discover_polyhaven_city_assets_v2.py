@@ -19,15 +19,15 @@ USER_AGENT = "UCENO-Virtual-World-AssetDiscovery/2.0 (+https://github.com/ukaeke
 
 ROLE_TERMS = {
     "residential": ("house", "apartment", "residential", "villa", "townhouse", "cabin"),
-    "commercial": ("shop", "store", "market", "mall", "office", "commercial", "restaurant"),
-    "civic_cultural": ("museum", "library", "school", "gallery", "civic", "theatre", "theater", "temple"),
-    "transport_industrial": ("station", "terminal", "airport", "factory", "warehouse", "industrial", "bridge"),
+    "commercial": ("shop", "store", "market", "mall", "office building", "restaurant", "cafe", "storefront"),
+    "civic_cultural": ("museum", "library", "school", "gallery", "civic centre", "civic center", "theatre", "theater", "temple"),
+    "transport_industrial": ("station", "terminal", "airport", "factory", "warehouse", "bridge", "harbour", "harbor"),
     "landmark": ("monument", "statue", "tower", "observatory", "pavilion", "sculpture", "fountain"),
-    "street_furniture": ("bench", "streetlight", "lamp post", "bus stop", "sign", "bollard", "bin"),
+    "street_furniture": ("streetlight", "lamp post", "bus stop", "bollard", "litter bin", "trash can", "bench"),
     "vegetation": ("tree", "plant", "bush", "grass", "flower", "palm"),
     "terrain": ("rock", "cliff", "boulder", "sand", "terrain", "mountain"),
-    "recreation": ("playground", "sports", "stadium", "pool", "park", "amusement"),
-    "interior": ("sofa", "chair", "table", "bed", "kitchen", "interior", "cabinet", "desk"),
+    "recreation": ("playground", "stadium", "swimming pool", "park", "amusement"),
+    "interior": ("sofa", "chair", "table", "bed", "kitchen", "cabinet", "desk"),
 }
 CITY_THEMES = {
     "SolsticeBay": ("coastal", "waterfront", "marina", "beach", "port"),
@@ -62,20 +62,82 @@ def fetch_json(path: str):
         return json.loads(response.read().decode("utf-8"))
 
 
+def normalize(value: object) -> str:
+    return re.sub(r"[_-]+", " ", str(value or "").lower())
+
+
 def searchable_text(asset: dict) -> str:
+    """Retain a full searchable string for diagnostics; not sole role evidence."""
     tags = asset.get("tags") or []
     if not isinstance(tags, list):
         tags = []
-    raw = " ".join(
+    return normalize(" ".join(
         [str(asset.get("name") or ""), str(asset.get("description") or ""),
          str(asset.get("category") or ""), " ".join(map(str, tags))]
-    ).lower()
-    return re.sub(r"[_-]+", " ", raw)
+    ))
 
 
 def hits(text: str, terms: tuple[str, ...]) -> list[str]:
-    return [term for term in terms if re.search(r"(?<!\w)" + re.escape(term) + r"(?!\w)", text)]
+    return [term for term in terms if re.search(r"(?<!\\w)" + re.escape(term) + r"(?!\\w)", text)]
 
+
+def classify_roles(asset: dict) -> dict[str, list[str]]:
+    """Classify from model title, tags and category—not broad description keywords."""
+    title = normalize(asset.get("name"))
+    category = normalize(asset.get("category"))
+    tags = asset.get("tags") or []
+    if not isinstance(tags, list):
+        tags = []
+    tag_text = normalize(" ".join(map(str, tags)))
+    title_tag = f"{title} {tag_text}"
+    architecture = "architecture" in category or "buildings" in category
+    furniture = category.startswith("furniture/")
+    nature = category.startswith("nature/")
+    result: dict[str, list[str]] = {}
+
+    for role, terms in ROLE_TERMS.items():
+        evidence = hits(title_tag, terms)
+        if not evidence:
+            continue
+        if role in {"residential", "commercial", "civic_cultural"} and not architecture:
+            continue
+        if role == "transport_industrial" and not (
+            any(part in category for part in ("transport", "industrial & infrastructure"))
+            or any(term in title for term in ("station", "terminal", "airport", "factory", "warehouse", "bridge", "harbour", "harbor"))
+        ):
+            continue
+        if role == "street_furniture":
+            if any(term in title for term in ("vice", "clamp", "workbench")):
+                continue
+            if not (furniture or any(term in title for term in ("streetlight", "lamp post", "bus stop", "bollard", "litter bin", "trash can", "bench"))):
+                continue
+        if role == "vegetation" and not (nature or evidence):
+            continue
+        if role == "terrain" and not (nature or evidence):
+            continue
+        if role == "recreation" and not (
+            "recreation" in category or "sports" in category
+            or any(term in title for term in ("playground", "stadium", "swimming pool", "park", "amusement"))
+        ):
+            continue
+        if role == "interior" and not (
+            furniture or any(term in title for term in ("sofa", "chair", "table", "bed", "kitchen", "cabinet", "desk"))
+        ):
+            continue
+        result[role] = evidence
+    return result
+
+
+def classify_city_themes(asset: dict) -> dict[str, list[str]]:
+    """Use title and explicit tags only; descriptions/categories create false city matches."""
+    tags = asset.get("tags") or []
+    if not isinstance(tags, list):
+        tags = []
+    evidence = normalize(" ".join([str(asset.get("name") or ""), *map(str, tags)]))
+    return {
+        city: matched for city, terms in CITY_THEMES.items()
+        if (matched := hits(evidence, terms))
+    }
 
 def building_screen(asset: dict) -> str:
     """Screen likely whole-building models without treating a catalogue hit as approval."""
@@ -129,13 +191,10 @@ def main():
     for asset_id, asset in models.items():
         if not isinstance(asset, dict):
             continue
-        text = searchable_text(asset)
-        roles = {role: matched for role, terms in ROLE_TERMS.items()
-                 if (matched := hits(text, terms))}
+        roles = classify_roles(asset)
         if not roles:
             continue
-        themes = {city: matched for city, terms in CITY_THEMES.items()
-                  if (matched := hits(text, terms))}
+        themes = classify_city_themes(asset)
         screen = building_screen(asset)
         building_screen_counts[screen] += 1
         row = {
@@ -146,6 +205,7 @@ def main():
             "has_lods": bool(asset.get("lods", False)),
             "roles": roles,
             "possible_city_theme_matches": themes,
+            "classification_evidence": "model title/category/tags only; descriptions excluded",
             "building_screen": screen,
             "source_url": f"https://polyhaven.com/a/{asset_id}",
             "licence": "CC0 1.0 (verify current asset page before use)",
