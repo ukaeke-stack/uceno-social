@@ -1,7 +1,7 @@
 name: UCENO CI
 on:
   push:
-    branches: [main]
+    branches: [main, "feature/**"]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -153,3 +153,26 @@ jobs:
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 7
+
+  polyhaven-discovery:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Compile discovery code and tests
+        run: python -m compileall -q scripts/discover_polyhaven_city_assets_v2.py scripts/tests/test_discover_polyhaven_city_assets_v2.py
+      - name: Test city coverage and candidate matching
+        run: python -m unittest scripts.tests.test_discover_polyhaven_city_assets_v2 -v
+      - name: Discover live Poly Haven CC0 model candidates
+        run: python scripts/discover_polyhaven_city_assets_v2.py
+      - name: Preserve candidate-only discovery evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: uceno-polyhaven-city-candidate-discovery
+          path: artifacts/polyhaven-city-discovery/candidates.json
+          if-no-files-found: warn
+          retention-days: 30
