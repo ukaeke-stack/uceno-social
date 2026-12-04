@@ -129,7 +129,7 @@ The PUT handler now requires the exact `{ appearance: ... }` envelope, rejects u
 
 **Still unresolved:** the API returns a monotonically increasing record version, but the PUT path does not yet accept an expected version or reject stale writes. Concurrent edits from multiple devices therefore remain last-write-wins. Add optimistic concurrency only after confirming and updating every current client call site; do not silently make a breaking request-contract change.
 
-**Validation boundary:** the change is committed as source only. The repository currently exposes a build and smoke-test script but no dedicated API unit-test runner in `package.json`. No production database, migration, or deployment was touched. CI results for this PR must be checked separately from this source review.
+**Validation boundary:** the API payload parser is now isolated in `lib/avatar-appearance-payload.js` and covered by `scripts/tests/avatar-appearance-payload.test.mjs`, invoked through `npm run test:unit`. Seven focused tests passed in a local Node 22.16 execution. This verifies the parser's bounded-read and validation behavior, not the Next.js route's authentication/database integration. Latest GitHub CI is still running. No production database, migration, or deployment was touched.
 
 ## Updated next engineering task
 
