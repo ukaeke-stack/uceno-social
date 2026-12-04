@@ -248,3 +248,11 @@
 - Added adapter tests for parameterized creation, invalid scope rejection, owner/agent/grant/world/capability lookup constraints, absent consent, database failure and revocation.
 - This is persistence/source groundwork only. The consent store is not yet composed into `authorizeAuthenticatedAgentRequest`, no user-facing consent grant/revoke route exists, and migration 042 is not applied. Do not claim consent is enforced until the authorization boundary requires and tests an active consent record.
 - PR is draft and stacked on PR #77. Plan 7 remains **IN PROGRESS — NOT COMPLETE**.
+
+
+### 2026-12-04 Plan 7 — consent adapter CI correction
+
+- PR #78's first CI run exposed an authoring defect in `agent-consent-postgres.ts`: SQL tagged-template delimiters had been committed with literal escape characters, causing TypeScript parse errors. Gateway tests, gateway build and activity tests therefore failed at compilation; the consent tests did not execute.
+- Corrected the SQL template delimiters in commit `1f57840c9552feb43d806877aedaf16c3bcab3e1`. This is a source correction only. The rerun on the corrected head must pass before the adapter is counted as validated.
+- The web-app workflow also failed; its specific error is being checked separately and must not be attributed to the consent adapter without evidence.
+- PR #78 remains draft/open/unmerged. Migration 042 remains unapplied. Plan 7 remains **IN PROGRESS — NOT COMPLETE**.
