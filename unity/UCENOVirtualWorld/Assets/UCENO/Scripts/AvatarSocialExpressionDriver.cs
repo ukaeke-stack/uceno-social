@@ -48,6 +48,25 @@ namespace UCENO.VirtualWorld
             lookTarget = null;
         }
 
+        private void OnValidate()
+        {
+            headTurnSpeed = IsFinite(headTurnSpeed) ? Mathf.Clamp(headTurnSpeed, 0.1f, 20f) : 5f;
+            maxYaw = IsFinite(maxYaw) ? Mathf.Clamp(maxYaw, 0f, 90f) : 32f;
+            maxPitch = IsFinite(maxPitch) ? Mathf.Clamp(maxPitch, 0f, 60f) : 18f;
+            blinkIntervalMin = IsFinite(blinkIntervalMin) ? Mathf.Clamp(blinkIntervalMin, 0.8f, 30f) : 2.4f;
+            blinkIntervalMax = IsFinite(blinkIntervalMax)
+                ? Mathf.Clamp(blinkIntervalMax, blinkIntervalMin + 0.1f, 60f)
+                : Mathf.Max(5.8f, blinkIntervalMin + 0.1f);
+            blinkDuration = IsFinite(blinkDuration) ? Mathf.Clamp(blinkDuration, 0.04f, 1f) : 0.14f;
+            idleHeadYaw = IsFinite(idleHeadYaw) ? Mathf.Clamp(idleHeadYaw, 0f, 12f) : 2.2f;
+            idleHeadPitch = IsFinite(idleHeadPitch) ? Mathf.Clamp(idleHeadPitch, 0f, 8f) : 1.1f;
+        }
+
+        private static bool IsFinite(float value)
+        {
+            return !float.IsNaN(value) && !float.IsInfinity(value);
+        }
+
         private void Awake()
         {
             Animator animator = GetComponent<Animator>();

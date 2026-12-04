@@ -18,6 +18,7 @@ namespace UCENO.VirtualWorld
         private Animator animator;
         private AvatarLocomotionDriver locomotion;
         private AvatarSocialExpressionDriver expressions;
+        private AvatarFacialAnimationDriver facial;
         private Renderer[] renderers;
         private LODGroup meshLodGroup;
         private Camera targetCamera;
@@ -29,6 +30,7 @@ namespace UCENO.VirtualWorld
             animator = GetComponentInChildren<Animator>(true);
             locomotion = GetComponentInChildren<AvatarLocomotionDriver>(true);
             expressions = GetComponentInChildren<AvatarSocialExpressionDriver>(true);
+            facial = GetComponentInChildren<AvatarFacialAnimationDriver>(true);
             renderers = GetComponentsInChildren<Renderer>(true);
             meshLodGroup = GetComponentInChildren<LODGroup>(true);
             if (meshLodGroup == null || meshLodGroup.GetLODs().Length < 3 ||
@@ -51,7 +53,9 @@ namespace UCENO.VirtualWorld
             int tier = distance <= fullDetailDistance ? 0 :
                 distance <= crowdDetailDistance ? 1 :
                 distance <= renderDistance ? 2 : 3;
-            if (tier != currentTier) ApplyTier(tier);
+            bool activeConversation = facial != null && (facial.IsListening || facial.IsSpeaking);
+            bool facialStateChanged = facial != null && facial.enabled != (tier == 0 || activeConversation);
+            if (tier != currentTier || facialStateChanged) ApplyTier(tier);
         }
 
         private void ApplyTier(int tier)
@@ -59,7 +63,7 @@ namespace UCENO.VirtualWorld
             currentTier = tier;
             bool visible = tier < 3;
             bool animate = visible;
-            bool facial = tier == 0;
+            bool facialDetail = tier == 0;
 
             if (animator != null)
             {
@@ -75,7 +79,9 @@ namespace UCENO.VirtualWorld
                 }
             }
             if (locomotion != null) locomotion.enabled = animate;
-            if (expressions != null) expressions.enabled = facial;
+            if (expressions != null) expressions.enabled = facialDetail;
+            bool activeConversation = facial != null && (facial.IsListening || facial.IsSpeaking);
+            if (facial != null) facial.enabled = facialDetail || activeConversation;
 
             // Beyond the authored crowd horizon, hide the full skinned model.
             // Nearer tiers keep all renderers; an authored LODGroup takes

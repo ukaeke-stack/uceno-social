@@ -14,6 +14,9 @@ WARDROBE_CONTROLLER = ASSETS / "Scripts/AvatarWardrobeController.cs"
 WARDROBE_CATALOG = ASSETS / "Scripts/AvatarWardrobeCatalog.cs"
 WARDROBE_SYNC = ASSETS / "Scripts/AvatarWardrobeSyncClient.cs"
 EXPRESSIONS = ASSETS / "Scripts/AvatarSocialExpressionDriver.cs"
+FACIAL = ASSETS / "Scripts/AvatarFacialAnimationDriver.cs"
+FACE_SCHEDULER = ASSETS / "Scripts/AvatarTimestampedFaceFrameScheduler.cs"
+CONVERSATION = ASSETS / "Scripts/AvatarConversationSessionCoordinator.cs"
 ANIMATION_ROOT = ASSETS / "Animations/Imported"
 BASE_AVATAR = ASSETS / "Characters/Imported/UCENO_Default_Avatar.fbx"
 MANIFEST = ANIMATION_ROOT / "animation-source-manifest.json"
@@ -22,7 +25,7 @@ def require(condition: bool, message: str) -> None:
     if not condition:
         raise SystemExit("UCENO humanoid animation source contract failed: " + message)
 
-if not all(path.is_file() for path in (VALIDATOR, README, LOCOMOTION, CROWD_LOD, EXPRESSIONS, APPEARANCE, WARDROBE_HUD, WARDROBE_CONTROLLER, WARDROBE_CATALOG, WARDROBE_SYNC)):
+if not all(path.is_file() for path in (VALIDATOR, README, LOCOMOTION, CROWD_LOD, EXPRESSIONS, FACIAL, FACE_SCHEDULER, CONVERSATION, APPEARANCE, WARDROBE_HUD, WARDROBE_CONTROLLER, WARDROBE_CATALOG, WARDROBE_SYNC)):
     raise SystemExit("UCENO humanoid animation validator, runtime drivers or import instructions are missing.")
 
 source = VALIDATOR.read_text(encoding="utf-8")
@@ -30,6 +33,9 @@ guide = README.read_text(encoding="utf-8")
 locomotion = LOCOMOTION.read_text(encoding="utf-8")
 crowd_lod = CROWD_LOD.read_text(encoding="utf-8")
 expressions = EXPRESSIONS.read_text(encoding="utf-8")
+facial = FACIAL.read_text(encoding="utf-8")
+face_scheduler = FACE_SCHEDULER.read_text(encoding="utf-8")
+conversation = CONVERSATION.read_text(encoding="utf-8")
 appearance = APPEARANCE.read_text(encoding="utf-8")
 wardrobe_hud = WARDROBE_HUD.read_text(encoding="utf-8")
 wardrobe_controller = WARDROBE_CONTROLLER.read_text(encoding="utf-8")
@@ -104,6 +110,11 @@ for token in (
     "AnimatorCullingMode.CullUpdateTransforms",
     "meshLodGroup.GetLODs().Length < 3",
     "animator.enabled = visible",
+    "AvatarFacialAnimationDriver facial;",
+    "facial.IsListening || facial.IsSpeaking",
+    "facial.enabled = facialDetail || activeConversation",
+    "bool facialStateChanged",
+    "facial.enabled != (tier == 0 || activeConversation)",
 ):
     require(token in crowd_lod, "human/AI crowd LOD policy is missing: " + token)
 
@@ -116,12 +127,54 @@ for token in (
     "float animatedWeight = channel.renderer.GetBlendShapeWeight(channel.index)",
     "Mathf.Lerp(animatedWeight, 100f, weight / 100f)",
     "Read the Animator-authored base value each frame",
+    "private void OnValidate()",
+    "maxYaw = IsFinite(maxYaw) ? Mathf.Clamp(maxYaw, 0f, 90f) : 32f;",
+    "maxPitch = IsFinite(maxPitch) ? Mathf.Clamp(maxPitch, 0f, 60f) : 18f;",
+    "blinkDuration = IsFinite(blinkDuration)",
+    "target.IsChildOf(transform)",
 ):
     require(token in expressions, "social expression driver is missing: " + token)
 require("headBaseRotation" not in expressions,
         "social gaze must not reset imported head animation to the Awake-time bind pose")
 require("blinkStartWeight" not in expressions and "RestoreBlinkChannels" not in expressions,
         "blink overlay must not restore stale cached facial values over live Animator output")
+
+for token in (
+    "AvatarViseme", "AvatarFaceExpression", "AvatarFaceFrame",
+    "ApplyFrame(AvatarFaceFrame frame)", "SetViseme(", "SetExpression(",
+    "SetListening(", "SetSpeaking(", "ResetFrame()", "HasVisemeChannels", "HasExpressionChannels", "HasListeningChannels",
+    "hasFaceMesh = true;",
+    "CacheFaceChannels()", "TryResolveViseme(", "TryResolveExpression(",
+    "renderer.SetBlendShapeWeight", "Mathf.Exp(",
+    "Enum.IsDefined(typeof(AvatarViseme), viseme)",
+    "Enum.IsDefined(typeof(AvatarFaceExpression), expression)",
+    "!float.IsNaN(value) && !float.IsInfinity(value)",
+    "!IsFinite(weight)",
+):
+    require(token in facial, "provider-neutral facial animation driver is missing: " + token)
+require("Nuplex" not in facial and "MetaHuman" not in facial,
+        "facial animation input must remain provider- and character-pipeline-neutral")
+
+for token in (
+    "SubmitFrameAtDspTime(AvatarFaceFrame frame, double targetDspTime, int generation)",
+    "CurrentGeneration",
+    "generation != currentGeneration",
+    "currentGeneration = currentGeneration == int.MaxValue ? 1 : currentGeneration + 1",
+    "AudioSettings.dspTime",
+    "MaxBufferedFrames = 256",
+    "lock (gate)",
+    "double.IsNaN(targetDspTime)",
+    "double.IsInfinity(targetDspTime)",
+    "targetDspTime <= lastAppliedDspTime || targetDspTime <= latestObservedDspTime",
+    "latestObservedDspTime = System.Math.Max(latestObservedDspTime, now)",
+    "frames.Insert(low",
+    "frames.RemoveAt(0)",
+    "SubmitReset()",
+    "driver.ResetFrame()",
+    "driver.ApplyFrame(dueFrame)",
+):
+    require(token in face_scheduler, "timestamped facial frame scheduler is missing: " + token)
+
 
 for token in (
     "MaterialPropertyBlock",
@@ -182,7 +235,7 @@ base_exists = BASE_AVATAR.is_file()
 manifest_exists = MANIFEST.is_file()
 print("UCENO humanoid animation source contract passed.")
 print("- Validator checks actual imported AnimationClip sub-assets, Humanoid motion curves and exact base-Avatar retargeting.")
-print("- Runtime contract checks imported-Animator locomotion, replicated gesture entry points, facial expression hooks and three-tier crowd LOD.")
+print("- Runtime contract checks imported-Animator locomotion, replicated gestures, authored viseme/expression inputs and three-tier crowd LOD.")
 print(f"- UCENO base avatar FBX present: {'yes' if base_exists else 'no'}")
 print(f"- Imported animation FBX files currently present: {len(fbxs)}")
 print(f"- Animation provenance manifest present: {'yes' if manifest_exists else 'no'}")
@@ -192,3 +245,26 @@ elif not manifest_exists:
     print("STATUS: INCOMPLETE — animation FBXs exist without a verified source/licence manifest.")
 else:
     print("STATUS: ASSETS FOUND — Unity import, retarget validation and in-motion Android review are still required.")
+
+
+for token in (
+    "AvatarConversationState", "AvatarConversationEventType",
+    "MaxPendingEvents = 128", "OpenAcceptedSession(",
+    "SubmitProviderEvent(", "lock (queueGate)",
+    "pendingEvents.Enqueue(conversationEvent)",
+    "if (pendingEvents.Count >= MaxPendingEvents)",
+    "lastAppliedSequence", "item.Sequence <= lastAppliedSequence",
+    "string.Equals(item.SessionId, activeSessionId, StringComparison.Ordinal)",
+    "AssistantSpeechStarted", "AssistantSpeechEnded",
+    "SubmitFrameAtDspTime(", "item.FaceGeneration",
+    "case AvatarConversationEventType.Interrupted:",
+    "case AvatarConversationEventType.ProviderError:",
+    "case AvatarConversationEventType.SessionEnded:",
+    "FailClosed()", "ResetFace()", "CloseSession()",
+    "Unity component access is deferred to Update",
+    "does not authenticate users",
+):
+    require(token in conversation, "conversation lifecycle coordinator is missing: " + token)
+require("Microphone.Start" not in conversation and "UnityWebRequest" not in conversation,
+        "provider/session coordinator must not own microphone capture or provider transport")
+print("- Provider-neutral conversation lifecycle source contract is present.")
