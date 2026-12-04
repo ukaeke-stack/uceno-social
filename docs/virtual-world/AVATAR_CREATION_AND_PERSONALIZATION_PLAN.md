@@ -93,4 +93,36 @@ These are source-level capabilities. They do not establish that the character mo
 | Cross-world/multi-device identity | Not verified | Requires integrated runtime test |
 | Plan 6 overall | **IN PROGRESS** | Not eligible for completion |
 
-**Next engineering task:** inspect the actual default humanoid FBX/parameter metadata and the wardrobe catalogue/controller contracts, then define the supported rig capability manifest before implementing any face/body morph controls. This avoids adding UI controls that the actual character cannot render.
+## Rig capability inspection — source audit update
+
+The foundation branch contains a real FBX file at `Assets/UCENO/Characters/Imported/UCENO_Default_Avatar.fbx` (GitHub reports 24,415,596 bytes), plus `uceno_default_avatar.params.json`. The parameter file specifies generator settings for age, muscle, weight, height, proportions, face shapes, speech shapes, eyes, hair, outfit and accessories.
+
+**Important distinction:** these are generator/export parameters. They do not prove that the committed FBX contains corresponding runtime morph targets, facial blendshapes, or adjustable bones. The binary FBX has not been imported and inspected in Unity during this session.
+
+The existing `AvatarRigCompatibilityValidator` verifies a valid Humanoid skeleton and reports a limited set of facial channels, but it does not export a complete machine-readable inventory of every blendshape, renderer, mapped bone, triangle count, and animation clip.
+
+### Engineering change added in this update
+
+Added `AvatarRigCapabilityManifestExporter.cs` under the Unity Editor tools. It adds the menu action:
+
+`UCENO > Avatar > Export Rig Capability Manifest`
+
+When run inside the Unity Editor after importing the project, it reads the actual FBX import and writes:
+
+`Assets/UCENO/Characters/Generated/uceno_default_avatar.rig-capabilities.json`
+
+The report records:
+- Humanoid Avatar validity and mapped HumanBodyBones.
+- Skinned renderer and mesh names.
+- Vertex and triangle counts.
+- Every observed blendshape name per renderer.
+- Observed animation clip names.
+- Detected blink, eye-look, expression, jaw/mouth and speech-viseme channel candidates.
+
+The exporter is deliberately observational: it does not invent missing channels or infer runtime morph support from the generator parameter JSON. The name-based classifications are candidates that still require manual mapping and visual verification.
+
+**Validation status:** the Editor tool has been committed to the PR branch, but it has not been compiled or executed in Unity. No capability manifest has been generated yet. The FBX must not be accepted as production-ready based on this source change.
+
+## Updated next engineering task
+
+Run the exporter in Unity 6000.3 when Editor/workstation access is available, inspect the generated report, then build a rig-specific allow-listed morph/viseme mapping. Only after that should we implement body/face morph sliders and wire them into the account appearance API. Until then, keep unsupported morph controls out of the UI.
