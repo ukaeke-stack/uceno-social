@@ -193,7 +193,7 @@ namespace UCENO.VirtualWorld.Editor
 
         private static bool ContainsAny(string value, params string[] tokens)
         {
-            return tokens.Any(value.Contains);
+            return tokens.Any(token => value.Contains(token));
         }
 
         private static bool IsViseme(string value)
