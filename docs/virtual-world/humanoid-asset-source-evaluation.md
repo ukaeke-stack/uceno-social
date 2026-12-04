@@ -49,3 +49,31 @@ A candidate must pass every gate below before it can be called an approved produ
 No Ara character export has been imported into Unity, visually reviewed in the UCENO project, profiled on Android, or integrated into the runtime. This evaluation is a source-selection record, not evidence that any gate has passed.
 
 The next valid step is to produce one representative rigged FBX export with a documented licence bundle, then validate it in Unity when Editor access and a licensed build environment are available. Do not populate the nine city folders or mark the humanoid acceptance checklist complete using unverified candidate exports.
+
+## Representative export profile for the first controlled test
+
+Use one export only. This is a test fixture, not a production character approval.
+
+- Format: FBX, because Ara's current engine guide identifies FBX as Unity's native import path. Avoid adding a GLB importer dependency to the first test.
+- Skeleton: game rig (65 bones, Mixamo naming); retain optional jaw and eye bones.
+- Facial data: include facial blend shapes and speech mouth shapes. Confirm the resulting FBX contains the required BlendShape channels after import.
+- Animation selection: include only one representative idle, walk, run, and talk/emote clip if those exact clips are available in the selected character/export version. Record the exact clip names and settings from the export manifest; do not assume names or clip coverage.
+- Exclude unrelated props, vehicles, combat clips, music, speech-model files, and other content from this first character import.
+- Export the full package/ZIP as well as the FBX so that `params.json`, `rig.json`, README, and the shipped licence are retained as provenance evidence.
+- Record the FBX byte size, texture dimensions/formats, triangle count, bone count, blendshape count, clip count, and all import warnings.
+
+The current project documentation describes 261 available animations and says the export panel can include selected clips only. Its CLI guide gives an illustrative character package size of about 28 MB with every clip versus about 7 MB with walk/run/idle, and about 5 MB without animations. These are project examples, not UCENO measurements; use them to justify selecting clips rather than bundling the entire animation catalogue.
+
+## Required evidence record
+
+For this fixture, attach a test report with:
+
+- Source repository commit/tag and date checked.
+- Export parameter file, rig description, exact licence bundle, and SHA-256 hashes.
+- Unity version, render pipeline, importer settings, Humanoid Avatar validation result, and console warnings.
+- A screenshot or short capture showing neutral face, each viseme, each expression, blink, eye look, and speech while walking.
+- Animation transition checks, foot-contact review, scale/orientation confirmation, and blendshape channel mapping.
+- Android device model/OS, build configuration, test scene, active avatar count, crowd avatar count, measured frame-time percentiles, CPU/GPU time, memory, texture residency, and thermal state.
+- Remote bundle size and tests for interrupted download, resume, hash verification, cache reuse, and offline launch.
+
+Do not convert the test fixture into a default avatar, crowd population source, or city asset until the complete evidence record passes the UCENO acceptance gates.
