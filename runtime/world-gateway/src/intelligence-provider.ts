@@ -115,8 +115,18 @@ export class IntelligenceProviderRegistry {
     const { provider } = registration;
     if (!isNonEmptyString(provider.id)) throw new TypeError("Provider id is required.");
     if (this.registrations.has(provider.id)) throw new Error(`Provider "${provider.id}" is already registered.`);
-    if (!Array.isArray(provider.capabilities) || provider.capabilities.length === 0) {
-      throw new TypeError("A provider must declare at least one capability.");
+    const supportedCapabilities: IntelligenceCapability[] = [
+      "text.generate", "text.stream", "speech.transcribe", "speech.synthesize", "embeddings.create", "tools.invoke",
+    ];
+    if (
+      !Array.isArray(provider.capabilities) ||
+      provider.capabilities.length === 0 ||
+      provider.capabilities.some(capability => !supportedCapabilities.includes(capability))
+    ) {
+      throw new TypeError("A provider must declare at least one supported capability.");
+    }
+    if (typeof provider.isAvailable !== "function" || typeof provider.generateText !== "function") {
+      throw new TypeError("A provider must implement availability and text-generation methods.");
     }
     if (
       !provider.dataPolicy ||
@@ -185,6 +195,7 @@ export class IntelligenceProviderRegistry {
         if (!response || !isNonEmptyString(response.text)) {
           throw new Error(`Provider "${provider.id}" returned an invalid response.`);
         }
+        if (request.signal?.aborted) throw request.signal.reason ?? new Error("Request aborted.");
         return { providerId: provider.id, response };
       } catch (error) {
         if (error instanceof ProviderTransientError) {
