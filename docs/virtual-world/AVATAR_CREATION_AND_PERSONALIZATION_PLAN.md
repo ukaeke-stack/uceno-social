@@ -123,13 +123,22 @@ The exporter is deliberately observational: it does not invent missing channels 
 
 **Validation status:** the Editor tool has been committed to the PR branch, but it has not been compiled or executed in Unity. No capability manifest has been generated yet. The FBX must not be accepted as production-ready based on this source change.
 
-## Appearance API hardening — source change in this update
+## Appearance API concurrency protection — source change in this update
 
-The PUT handler now requires the exact `{ appearance: ... }` envelope, rejects unknown top-level fields, and enforces a 4 KiB serialized-body limit before attempting the database write. This aligns client-error handling with the existing database JSONB size guard: oversized requests return HTTP 413 rather than surfacing as a database 503. Existing five-colour payloads remain unchanged, so this is backward-compatible for the current client shape.
+The appearance save contract now carries the version returned by GET as `expectedVersion`. The server performs a compare-and-swap update: a first insert is accepted only at version 0; an update succeeds only when the stored version still equals the client's expected version. A stale or competing save receives HTTP 409 and the current account version instead of silently overwriting another device's changes.
 
-**Still unresolved:** the API returns a monotonically increasing record version, but the PUT path does not yet accept an expected version or reject stale writes. Concurrent edits from multiple devices therefore remain last-write-wins. Add optimistic concurrency only after confirming and updating every current client call site; do not silently make a breaking request-contract change.
+The Unity sync client now:
+- Loads and retains the account appearance version.
+- Includes that version in each save request and advances it only after a successful save response.
+- Stops queued saves after a 409 conflict instead of retrying with stale state.
+- Exposes an explicit reload action; the customization HUD tells the user another session changed the appearance and offers to reload the account copy.
+- Uses distinct save labels for device-only and account-backed sessions.
 
-**Validation boundary:** the API payload parser is now isolated in `lib/avatar-appearance-payload.js` and covered by `scripts/tests/avatar-appearance-payload.test.mjs`, invoked through `npm run test:unit`. Seven focused tests passed in a local Node 22.16 execution. This verifies the parser's bounded-read and validation behavior, not the Next.js route's authentication/database integration. Latest GitHub CI is still running. No production database, migration, or deployment was touched.
+The payload parser now requires exactly two envelope fields: the existing five-colour `appearance` object and a non-negative safe-integer `expectedVersion`. The focused Node test suite has been extended to reject missing, negative, fractional, unsafe, and string versions, in addition to its existing size/JSON/colour validation cases.
+
+**Compatibility note:** the API request contract is now intentionally stricter. All in-repository appearance writes found in this workstream use the Unity sync client updated in the same PR. Any external or older client still sending only `{ appearance }` must be upgraded before this change is deployed.
+
+**Validation boundary:** parser tests are present under `scripts/tests/avatar-appearance-payload.test.mjs` and are invoked by `npm run test:unit`. The previously recorded seven parser tests passed locally before this concurrency extension; the extended suite has not yet been rerun in this session. The route's PostgreSQL compare-and-swap behavior still needs integration testing, and the Unity C# changes need Unity 6000.3 compilation/runtime validation. No production database, migration, or deployment was touched.
 
 ## Updated next engineering task
 
