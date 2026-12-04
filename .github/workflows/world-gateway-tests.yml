@@ -9,6 +9,7 @@ on:
     branches:
       - "feature/uceno-unity-foundation"
       - "feature/uceno-intelligence-engine"
+      - "feature/uceno-agent-authorization"
     paths:
       - "runtime/world-gateway/**"
       - ".github/workflows/world-gateway-tests.yml"
