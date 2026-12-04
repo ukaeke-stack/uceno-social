@@ -179,3 +179,13 @@
 - **CI status at ledger update:** the source contract passed on run 643 before the test harness was added; the new .NET harness workflow run is still in progress. Do not report the runtime harness as passed until the final run conclusion is successful.
 - The harness uses Unity API test doubles. It does not constitute Unity Editor compilation, actual scene/Animator execution, face-rig visual acceptance, audio-device integration or Android profiling.
 - **Plan 8 remains In progress.** Next gates: successful harness CI, proper Unity Editor compile, real humanoid rig import/visual checks, provider adapter plus synchronized audio/viseme pipeline after Plan 7 security enforcement, and Android latency/drift profiling.
+
+
+### Plan 8 test gate result — 2026-12-04
+
+- The deterministic .NET 8 harness passed **10/10 cases** on GitHub Actions run [47414872891](https://github.com/ukaeke-stack/uceno-social/actions/runs/47414872891), commit `231ed9101c4d41317f418782941c76d5b61183fe`.
+- Covered: lifecycle and duplicate sequence, session isolation and invalid transitions, malformed event envelopes, worker-thread ingress, queue overflow fail-closed, interruption generation invalidation, face-frame utterance/generation isolation, listening/speaking indicator reset, provider-error fail-closed, and idempotent teardown.
+- Test-driven fixes: made close idempotent; clear speaking/listening state on every facial reset. The harness compiles the production coordinator and scheduler against minimal Unity API doubles.
+- **Verified:** source-contract workflow and ten deterministic control-logic tests.
+- **Not verified:** Unity Editor compile, real Unity scene/Animator lifecycle, imported humanoid facial rig, live speech provider, audio playback/viseme drift, Android performance, or visual acceptance. Unity API doubles do not prove those runtime properties.
+- **Plan 8 remains In progress.** Continue with the Unity 6 Editor compilation gate when a licensed Editor runner is available, then test imported face-rig behaviour and the real synchronized audio/viseme pipeline after Plan 7 authorization/consent controls are enforced. No provider is selected and no production integration or deployment is authorized.
