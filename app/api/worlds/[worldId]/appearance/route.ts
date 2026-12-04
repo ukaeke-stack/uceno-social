@@ -1,27 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getDb } from "@/lib/db";
 import { readWorldClientSession } from "@/lib/world-client-session";
+import { parseAppearancePayload } from "@/lib/avatar-appearance-payload.js";
 
 export const runtime = "nodejs";
 type Context = { params: Promise<{ worldId: string }> };
-const KEYS = ["skin", "hair", "top", "trousers", "shoes"] as const;
-const MAX_APPEARANCE_BODY_BYTES = 4096;
-type Appearance = Record<(typeof KEYS)[number], string>;
-
-function validAppearance(value: unknown): value is Appearance {
-  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
-  const item = value as Record<string, unknown>;
-  return Object.keys(item).length === KEYS.length &&
-    KEYS.every((key) => typeof item[key] === "string" && /^#[0-9a-fA-F]{6}$/.test(item[key] as string));
-}
-
-function validAppearanceEnvelope(value: unknown): value is { appearance: Appearance } {
-  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
-  const envelope = value as Record<string, unknown>;
-  return Object.keys(envelope).length === 1 &&
-    Object.prototype.hasOwnProperty.call(envelope, "appearance") &&
-    validAppearance(envelope.appearance);
-}
 
 export async function GET(request: NextRequest, { params }: Context) {
   const { worldId } = await params;
@@ -44,54 +27,17 @@ export async function PUT(request: NextRequest, { params }: Context) {
   const { worldId } = await params;
   const session = await readWorldClientSession(request, worldId);
   if (!session) return NextResponse.json({ error: "Authentication required" }, { status: 401 });
-  // Reject a declared oversized body early, but enforce the limit against the
-  // actual streamed bytes as Content-Length is not authoritative.
-  const declaredLength = Number(request.headers.get("content-length"));
-  if (Number.isFinite(declaredLength) && declaredLength > MAX_APPEARANCE_BODY_BYTES)
-    return NextResponse.json({ error: "Appearance payload is too large" }, { status: 413 });
+  const declaredLengthHeader = request.headers.get("content-length");
+  const declaredLength = declaredLengthHeader === null ? null : Number(declaredLengthHeader);
+  const parsed = await parseAppearancePayload(request.body, declaredLength);
+  if (!parsed.ok)
+    return NextResponse.json({ error: parsed.error }, { status: parsed.status });
 
-  const reader = request.body?.getReader();
-  if (!reader)
-    return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
-
-  const chunks: Uint8Array[] = [];
-  let totalBytes = 0;
-  try {
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      totalBytes += value.byteLength;
-      if (totalBytes > MAX_APPEARANCE_BODY_BYTES) {
-        await reader.cancel();
-        return NextResponse.json({ error: "Appearance payload is too large" }, { status: 413 });
-      }
-      chunks.push(value);
-    }
-  } catch {
-    return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
-  }
-
-  const bytes = new Uint8Array(totalBytes);
-  let offset = 0;
-  for (const chunk of chunks) {
-    bytes.set(chunk, offset);
-    offset += chunk.byteLength;
-  }
-
-  let body: unknown;
-  try {
-    body = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
-  } catch {
-    return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
-  }
-
-  if (!validAppearanceEnvelope(body))
-    return NextResponse.json({ error: "Invalid appearance palette" }, { status: 400 });
 
   try {
     const sql = getDb();
     const rows = await sql`INSERT INTO user_avatar_appearances (user_id, appearance, version, updated_at)
-      VALUES (${session.id}::uuid, ${JSON.stringify(body.appearance)}::jsonb, 1, NOW())
+      VALUES (${session.id}::uuid, ${JSON.stringify(parsed.appearance)}::jsonb, 1, NOW())
       ON CONFLICT (user_id) DO UPDATE SET
         appearance = EXCLUDED.appearance,
         version = user_avatar_appearances.version + 1,
