@@ -95,7 +95,7 @@ These are source-level capabilities. They do not establish that the character mo
 
 ## Rig capability inspection — source audit update
 
-The foundation branch contains a real FBX file at `Assets/UCENO/Characters/Imported/UCENO_Default_Avatar.fbx` (GitHub reports 24,415,596 bytes), plus `uceno_default_avatar.params.json`. The parameter file specifies generator settings for age, muscle, weight, height, proportions, face shapes, speech shapes, eyes, hair, outfit and accessories.
+The foundation branch contains a real FBX file at `Assets/UCENO/Characters/Imported/UCENO_Default_Avatar.fbx` (GitHub reports 24,415,596 bytes), plus `uceno_default_avatar.params.json`. The parameter file specifies generator settings for age, muscle, weight, height, proportions, face shapes, speech shapes, eyes, hair, outfit and accessories. The `FreeAssetModelPostprocessor` also explicitly configures character imports as Unity Humanoid, creates the Avatar from the model, and enables blendshape import. This confirms the intended import configuration, not the actual imported FBX's resulting channel inventory or visual quality.
 
 **Important distinction:** these are generator/export parameters. They do not prove that the committed FBX contains corresponding runtime morph targets, facial blendshapes, or adjustable bones. The binary FBX has not been imported and inspected in Unity during this session.
 
