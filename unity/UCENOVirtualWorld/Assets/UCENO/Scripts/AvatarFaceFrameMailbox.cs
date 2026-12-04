@@ -32,20 +32,6 @@ namespace UCENO.VirtualWorld
         }
 
         /// <summary>
-        /// Compatibility submission for simple producers. Prefer the generation overload
-        /// whenever callbacks can outlive an utterance, cancellation, or reconnect.
-        /// </summary>
-        public void SubmitFrame(AvatarFaceFrame frame)
-        {
-            lock (gate)
-            {
-                pendingFrame = frame;
-                hasPendingFrame = true;
-                resetPending = false;
-            }
-        }
-
-        /// <summary>
         /// Submit only if the frame belongs to the currently active utterance.
         /// Returns false for stale callbacks that arrived after interruption/reset.
         /// Safe from worker threads.
