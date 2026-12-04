@@ -170,3 +170,14 @@
 - PR #72 (agent authorization policy) adds a pure deny-by-default evaluator binding agent ID, owner ID, world scope, capability, optional resource scope, issue/expiry/revocation timestamps, plus minimal audit-event construction. This is policy source only; it is not yet wired into gateway transport, token authentication, grant persistence, consent UI or revocation APIs.
 - PR #72 adds 11 unit tests covering exact grant matching, default deny, agent/owner isolation, world/resource boundaries, explicit world-wide scope, revocation, expiry, malformed grants and audit payload minimization. CI result must be recorded after it completes; no passing result is assumed here.
 - No live provider, external tool execution, agent memory, social messaging/calling, commerce transaction, production migration/deployment, Unity build or APK was performed.
+
+
+## 2026-12-04 Plan 7 — authorized agent runtime composition
+
+- Added `runtime/world-gateway/src/authorized-agent-runtime.ts` to compose the deny-by-default `conversation.respond` authorization policy with the provider-neutral intelligence registry. The provider is invoked only after the grant evaluator authorizes the exact agent, owner, capability and world scope.
+- Provider allow-lists, processing-region constraints, no-training/zero-retention requirements, output limits and cancellation are passed through to the existing provider registry.
+- Denied actions return a policy decision and a minimal audit event where the grant/request identity is valid. Malformed grants fail closed without attempting audit construction or provider execution.
+- Added seven fake-provider integration tests covering authorized invocation, capability/owner/world/expiry denial, capability separation and data-policy propagation. The tests are included in the complete gateway test command.
+- **Scope boundary:** this is an in-process composition point only. The gateway's HTTP/WebSocket dispatch is not yet wired to it; it does not authenticate users/agents, persist grants, provide consent/revocation APIs, or persist audit events. It must not be exposed as production enforcement until those controls are implemented and reviewed.
+- PR #72's three workflow runs on head `ed8f526d033e13dda2a454b0c57a6bfb5453d3fc` completed successfully: gateway tests, activity tests, web build, gateway build and Unity source validation all passed. This validates the prior provider/policy foundation, not this new increment.
+- New composition source and tests are committed on `feature/uceno-authorized-agent-runtime`; validation is pending its own PR CI. No live provider, credentials, production migration/deployment, Unity Editor build or APK build was performed.
