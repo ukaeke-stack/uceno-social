@@ -76,6 +76,17 @@ test("provider-neutral facial driver maps authored visemes and expressions witho
   assert.ok(facial.includes("HasVisemeChannels"));
   assert.ok(facial.includes("HasExpressionChannels"));
   assert.ok(facial.includes("HasListeningChannels"));
+  assert.ok(facial.includes("private void OnValidate()"));
+  assert.ok(facial.includes("blendSpeed = IsFinite(blendSpeed)"));
+  assert.ok(facial.includes("listeningAttentionWeight = IsFinite(listeningAttentionWeight)"));
+  assert.ok(facial.includes("bool isViseme = TryResolveViseme(shape, out AvatarViseme viseme);"));
+  assert.ok(facial.includes("bool isExpression = TryResolveExpression(shape, out AvatarFaceExpression expression);"));
+  assert.ok(facial.includes("bool isListening = ContainsAny(Normalize(shape), \"browattention\", \"listeningbrow\");"));
+  assert.ok(facial.includes("int owners = (isViseme ? 1 : 0) + (isExpression ? 1 : 0) + (isListening ? 1 : 0);"));
+  assert.ok(facial.includes("if (owners > 1)"));
+  assert.ok(facial.includes("will be ignored"));
+  assert.ok(facial.includes("else if (isExpression)"));
+  assert.ok(facial.includes("else if (isListening)"));
   assert.ok(facial.includes("hasFaceMesh = true;"));
   assert.ok(facial.includes("renderer.SetBlendShapeWeight"));
   assert.ok(facial.includes("Enum.IsDefined(typeof(AvatarViseme), viseme)"));
