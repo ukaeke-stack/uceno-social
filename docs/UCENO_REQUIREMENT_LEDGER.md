@@ -219,3 +219,23 @@
 - PR [#76](https://github.com/ukaeke-stack/uceno-social/pull/76) is draft/open/unmerged and stacks on PR #75. CI was triggered for the code head; completion must be verified before marking this increment CI-verified.
 - **Not production-wired:** migration has not been applied; the adapter is not connected to the live HTTP/WebSocket gateway; database runtime-role grants and authenticated grant loading remain outstanding. No production writes or deployments were performed.
 - Plan 7 remains **IN PROGRESS — NOT COMPLETE**.
+
+
+### 2026-12-04 Plan 7 — persistent owner-scoped agent permission grants (next stacked increment)
+
+- Added migration `db/migrations/041_agent_permission_grants.sql` for persistent agent grants with explicit owner, agent, world, capability, optional resource scope, expiry and revocation fields.
+- Added a parameterized PostgreSQL store with create, owner-scoped load and owner-scoped revocation operations. The adapter requires the caller to provide an authenticated server-derived owner ID; it is not an authentication mechanism and must not be exposed directly to clients.
+- Added tests for validation, parameterized persistence, owner isolation, idempotent active-only revocation and database failure propagation.
+- Added the grant-store test to the gateway activity test command.
+- This increment is stacked on PR #76 and remains unvalidated until CI completes. Migration 041 is not applied; no gateway dispatch integration, database role configuration, production writes or deployment are claimed.
+- Plan 7 remains **IN PROGRESS — NOT COMPLETE**.
+
+
+## 2026-12-04 intelligence engine checkpoint
+
+- PR [#76](https://github.com/ukaeke-stack/uceno-social/pull/76) adds durable authorization audit persistence; PR [#77](https://github.com/ukaeke-stack/uceno-social/pull/77) adds owner-scoped agent permission grants and the PostgreSQL adapter. Both remain open/draft and stacked; migration 040/041 are not confirmed applied.
+- PR #77 head `7c85c5d91e186ab5c81df9082620ed018a13675d` passed the observed GitHub Actions jobs: gateway tests, gateway build, Unity source validation, web app build and activity tests. This verifies that exact head only; subsequent commits require fresh CI.
+- Added `agent-request-authorization.ts`: each request reloads the grant using the owner ID supplied by verified server context, evaluates agent/capability/world/resource scope, and writes the decision to the durable audit sink before returning permission. A failed audit write rejects the request. No process cache is used, so persisted revocation is observed on the next authorization check.
+- Added tests for server-derived owner isolation, fresh grant reload/revocation, missing grants and audit failure. The helper is a reusable enforcement boundary, not yet wired into an HTTP/WebSocket AI route; current gateway JWT authentication is separate from AI agent request routing.
+- **Outstanding:** add durable user consent records and consent revocation; wire this helper into actual AI HTTP/WebSocket handlers; verify authenticated agent identity and provider execution end-to-end. Migration 041 remains unapplied; no production deployment, provider activation or APK build.
+- Plan 7 remains **in progress**. Do not mark the AI agent runtime complete until real request routing and consent enforcement are tested.
