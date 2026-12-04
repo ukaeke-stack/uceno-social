@@ -191,3 +191,15 @@ Implement the account-level avatar identity/default-selection contract only afte
 - The repository tree contains no committed `UCENO_Default_Avatar.fbx.meta` alongside the FBX. Unity will create import metadata on import; until that metadata and an explicit stable Addressables address/asset version are committed and verified, the FBX is not ready to serve as a durable production avatar catalogue entry. Do not key account identity to a transient generated GUID.
 - The Editor postprocessor configures Humanoid import, blendshape import, mesh optimization and medium mesh compression. It is source configuration only; no Unity import result, rig manifest, material/texture inventory, Android memory profile, or visual review exists yet.
 - **Updated asset gate:** provenance is documented, but import identity, actual rig capabilities, final visual quality, textures/materials, prefab/spawn setup, and Addressables stability remain unverified. The approved-asset gate is therefore still blocked; no default avatar identity record should be provisioned yet.
+
+
+## 2026-12-04 20:03 UTC — latest-head CI and asset-tree recheck
+
+- Re-read the exact PR head `b93657c373a4f6ceb15ff826130e27a481b370c8` and its recursive Git tree.
+- Correction to the earlier 19:52 status: four pull-request workflow runs are now associated with this exact latest head, and all completed successfully: UCENO World Entry Gateway Source Contract (run 150), UCENO World Gateway Tests, World Gateway Activity Tests, and UCENO World Gateway and Unity Client. These are repository/gateway/client checks; they do not compile the Unity project in the Editor, import the FBX, or test the avatar on Android.
+- The recursive tree confirms the default FBX exists, but there is still no committed adjacent `UCENO_Default_Avatar.fbx.meta`. It also contains no avatar prefab under the imported character directory and no imported avatar prefab or stable avatar Addressables entry evidenced by the inspected paths. The parameter JSON remains configuration intent, not an actual capability report.
+- Current PR head is `b93657c373a4f6ceb15ff826130e27a481b370c8`; PR #74 is open, draft, unmerged, and GitHub currently reports mergeable. The current branch comparison is 52 ahead / 0 behind the recorded base SHA. Mergeability does not satisfy the missing Unity asset/runtime gates.
+- The earlier 19:52 paragraph saying no workflow runs existed for the latest head is superseded by this recheck. The earlier 19:52 branch-divergence note is also superseded by the current 52-ahead / 0-behind comparison.
+- No migration, deployment, Unity Editor build/import, Addressables publication, or APK build was performed.
+
+**Next dependency:** obtain a Unity 6000.3 Editor/workstation session to import the existing FBX, commit Unity-generated metadata, export and review the actual rig capability manifest, then create and verify a spawnable prefab and stable Addressables entry. Only after that evidence should the account avatar identity/catalogue contract be implemented. Until then, do not add unsupported morph controls or bind user identity to a guessed asset key.
