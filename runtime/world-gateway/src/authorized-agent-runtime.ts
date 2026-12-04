@@ -13,6 +13,8 @@ import {
 } from "./intelligence-provider.js";
 
 export interface AuthorizedAgentTextRequest {
+  /** Must durably append the decision before any provider side effect is allowed. */
+  auditWriter: (event: AgentAuthorizationAuditEvent) => Promise<void>;
   grant: AgentAuthorizationGrant;
   action: AgentActionRequest;
   now: number;
@@ -74,12 +76,15 @@ export async function generateAuthorizedAgentText(
     const auditEvent = createAgentAuthorizationAuditEvent(
       request.grant, request.action, decision, request.now,
     );
+    await request.auditWriter(auditEvent);
     return { authorized: false, decision, auditEvent };
   }
 
   const auditEvent = createAgentAuthorizationAuditEvent(
     request.grant, request.action, decision, request.now,
   );
+  // Fail closed: no model/provider call if the audit sink cannot confirm persistence.
+  await request.auditWriter(auditEvent);
   const execution = await registry.generateText({
     messages: request.messages,
     maxOutputTokens: request.maxOutputTokens,
