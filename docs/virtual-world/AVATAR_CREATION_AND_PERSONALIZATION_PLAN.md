@@ -127,6 +127,8 @@ The exporter is deliberately observational: it does not invent missing channels 
 
 The appearance save contract now carries the version returned by GET as `expectedVersion`. The server performs a compare-and-swap update: a first insert is accepted only at version 0; an update succeeds only when the stored version still equals the client's expected version. A stale or competing save receives HTTP 409 and the current account version instead of silently overwriting another device's changes.
 
+The API returns the database BIGINT version as decimal text, avoiding JSON integer precision/coercion differences across JavaScript and Unity. The Unity client parses that value into a checked 64-bit integer.
+
 The Unity sync client now:
 - Loads and retains the account appearance version.
 - Includes that version in each save request and advances it only after a successful save response.
