@@ -203,3 +203,16 @@ Implement the account-level avatar identity/default-selection contract only afte
 - No migration, deployment, Unity Editor build/import, Addressables publication, or APK build was performed.
 
 **Next dependency:** obtain a Unity 6000.3 Editor/workstation session to import the existing FBX, commit Unity-generated metadata, export and review the actual rig capability manifest, then create and verify a spawnable prefab and stable Addressables entry. Only after that evidence should the account avatar identity/catalogue contract be implemented. Until then, do not add unsupported morph controls or bind user identity to a guessed asset key.
+
+
+## 2026-12-04 — full Unity asset-tree and branch ancestry recheck
+
+- Inspected the complete, non-truncated recursive Git tree at head `76d2c57da790860946a653e8569e57fea4a0855e` (682 entries).
+- The Unity project tree contains **zero committed `.prefab` files** and no Addressables settings/group/asset-entry files. The only Addressables-related repository path found is the publishing/device-QA documentation. This means there is currently no checked-in avatar prefab or concrete Addressables asset entry to verify; this is broader than the earlier missing-avatar-prefab finding.
+- The default FBX remains the only imported character model visible in the tree. Its adjacent `.meta` file remains absent. The avatar animation imported directory contains only its README; no imported animation clips were found in that directory.
+- Rechecked ancestry through GitHub's raw compare endpoint using the exact PR head and base SHAs: 53 commits ahead, 0 behind, with the base SHA itself as merge base. This supersedes the earlier connector comparison that reported nine commits behind; the raw compare result is authoritative for this check. No base-only commits remain to reconcile at this exact comparison.
+- At this check, two of four latest-head workflows had completed successfully (World Entry Gateway Source Contract and World Gateway Activity Tests); UCENO World Gateway Tests and UCENO World Gateway and Unity Client were still running. Recheck those runs before claiming a complete CI pass.
+- The PR remains open and draft. GitHub's mergeable value was temporarily null during this refresh; no merge was attempted.
+- No Unity import, prefab creation, Addressables configuration, migration, production deployment, or APK build was performed.
+
+**Plan 6 asset gate remains blocked.** The next actual Unity-side deliverables are: import the FBX and commit its generated metadata; review the observed rig manifest and mesh/material/texture inventory; create a spawnable prefab with a stable Addressables entry; then run Unity 6000.3 and Android device validation. Do not fabricate prefab, metadata, GUID, animation, or Addressables records in source control to make repository checks pass.
