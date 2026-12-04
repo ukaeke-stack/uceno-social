@@ -25,7 +25,7 @@ These are source-level capabilities. They do not establish that the character mo
 
 ## Gaps that prevent completion
 
-1. **Creation flow:** no verified end-to-end first-time avatar creation flow, preview/confirm/cancel lifecycle, or account-level default-avatar selection has been demonstrated.
+1. **Creation flow:** a reversible palette-edit session is now wired into the existing customization HUD with preview, undo, redo, reset, confirm, cancel/restore, and conflict-safe cancel/reload behavior. It is not yet a complete first-time avatar creation flow: there is no account-level avatar existence/default-selection contract, no avatar asset selection/spawn lifecycle, and no dedicated onboarding gate before world entry.
 2. **Geometry customization:** current appearance persistence is five colour values. It does not yet provide validated body proportions, face shape, eye/nose/mouth/jaw controls, age-neutral stylization controls, or other rig-backed morph parameters.
 3. **Hair and accessories:** wardrobe code supports slots, but no complete, visually approved, production wardrobe catalogue or real imported hair/accessory prefab set has been evidenced.
 4. **Character asset quality:** the default FBX and parameter file exist on the foundation branch, but the audit has not established photorealistic visual quality, rig compatibility, facial blendshape coverage, animation retargeting quality, licence acceptance, or Android performance.
@@ -87,7 +87,7 @@ These are source-level capabilities. They do not establish that the character mo
 | Wardrobe ownership/equipment | Source implemented | Real catalogue assets and end-to-end runtime test pending |
 | Remote avatar appearance snapshots | Source implemented | Two-session runtime verification pending |
 | Facial animation foundation | In PR #68 | Source/CI only; real rig and live face-frame validation pending |
-| First-time creator and preview/confirm flow | Not verified | Must be implemented and tested |
+| Reversible palette creator session (preview/undo/redo/reset/confirm/cancel) | Source implemented | Unity compile, interaction and device tests pending |\n| First-time avatar onboarding, asset selection and default-avatar lifecycle | Not implemented | Requires account contract, approved avatar assets and world-entry integration |
 | Face/body geometry morphs | Not implemented/verified | Requires actual rig capability inspection |
 | Approved hairstyles/accessories catalogue | Not verified | Requires licensed imported prefabs and visual approval |
 | Cross-world/multi-device identity | Not verified | Requires integrated runtime test |
@@ -143,6 +143,19 @@ The payload parser now requires exactly two envelope fields: the existing five-c
 **Compatibility note:** the API request contract is now intentionally stricter. All in-repository appearance writes found in this workstream use the Unity sync client updated in the same PR. Any external or older client still sending only `{ appearance }` must be upgraded before this change is deployed.
 
 **Validation boundary (updated 2026-12-04):** eight focused parser test cases are present under `scripts/tests/avatar-appearance-payload.test.mjs` and run through `npm run test:unit`. The corrected CI workflow builds generated `runtime/world-gateway/dist` modules before the full unit suite. Commit `74d9031bfdc10bd3b973e38c4425c039357b46bc` passed the focused API/utility tests, the web application build, Unity source validation, the world-entry source contract, gateway build, PostgreSQL fencing and real-process failover. The PostgreSQL integration suite reported 140 passed and 0 failed; the avatar appearance compare-and-swap test passed, covering concurrent first creation, competing edits, stale-write rejection and account isolation. These are repository/CI results, not proof of Unity runtime behavior. The Unity C# changes still require Unity 6000.3 compilation, imported-rig inspection, visual validation and Android device testing. No production database, migration, deployment or APK build was touched.
+
+## Reversible creator session — source implementation update
+
+Added `AvatarCreatorSession.cs` and wired it into `AvatarCustomizationHud`. The existing palette controls now operate as a reversible editing transaction:
+
+- Opening the customization panel captures the current palette as the session baseline.
+- Swatch changes update the live preview without immediately persisting each intermediate state.
+- Undo and redo navigate a bounded 50-entry history; reset returns to the supported default palette.
+- Confirm commits the selected palette through the existing local persistence and account-sync path.
+- Cancel, closing the panel, or pressing the close shortcut restores the original palette without saving the preview.
+- If the account API reports a concurrent-save conflict, further preview edits and confirmation are blocked; the user must cancel the preview and explicitly reload the account appearance.
+
+This is a real improvement to the existing palette creator, not a claim that the complete avatar creation system is finished. It does not create/spawn a character, choose an avatar asset, support rig-backed geometry morphs, or define an account-level default avatar. The current UI remains Unity IMGUI and has not been compiled or run in Unity 6000.3. The new C# code is source-only until Unity Editor and Android runtime validation are available.
 
 ## Updated next engineering task
 
