@@ -278,6 +278,9 @@ namespace UCENO.VirtualWorld
 
         private void ResetFace()
         {
+            SetSpeaking(false);
+            SetListening(false);
+
             if (faceScheduler != null)
             {
                 faceScheduler.SubmitReset();
