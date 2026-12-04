@@ -19,7 +19,7 @@ namespace UCENO.VirtualWorld
         public AvatarAppearancePayload appearance;
         public bool saved;
         public string error;
-        public long version;
+        public string version;
     }
     [Serializable] internal sealed class AvatarAppearanceSaveRequest
     {
@@ -76,7 +76,9 @@ namespace UCENO.VirtualWorld
                 if (request.result == UnityWebRequest.Result.Success)
                 {
                     AvatarAppearanceResponse response = JsonUtility.FromJson<AvatarAppearanceResponse>(request.downloadHandler.text);
-                    appearanceVersion = response != null ? Math.Max(0L, response.version) : 0L;
+                    appearanceVersion = 0L;
+                    if (response != null && long.TryParse(response.version, out long loadedVersion) && loadedVersion >= 0)
+                        appearanceVersion = loadedVersion;
                     if (response != null && response.appearance != null)
                     {
                         AvatarAppearanceProfile.Palette palette = profile.CurrentPalette;
@@ -126,7 +128,8 @@ namespace UCENO.VirtualWorld
                     {
                         AvatarAppearanceResponse response =
                             JsonUtility.FromJson<AvatarAppearanceResponse>(request.downloadHandler.text);
-                        if (response != null) appearanceVersion = Math.Max(appearanceVersion, response.version);
+                        if (response != null && long.TryParse(response.version, out long savedVersion) && savedVersion >= 0)
+                            appearanceVersion = Math.Max(appearanceVersion, savedVersion);
                     }
                     else if (request.responseCode == 409)
                     {
