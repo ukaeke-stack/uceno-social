@@ -160,3 +160,11 @@
 - **Status: In progress — source implementation added; validation pending.** The latest commit has no reported status checks yet at this checkpoint. No Unity compilation, C# lifecycle unit tests, real provider, microphone/audio pipeline, imported production humanoid, visual face-rig acceptance, Android device profiling, provider purchase/credentials, production migration or deployment is claimed.
 - **Dependency boundary:** Plan 7 agent identity, permissions, durable audit and explicit consent work (PRs #75–#78) remains open/draft. The coordinator is not an authorization mechanism. No real provider, private data, tool invocation or world/business action may be connected until Plan 7's server-side enforcement and security review are complete.
 - **Next required work:** add deterministic tests for legal/illegal state transitions, session and sequence replay, queue overflow, worker-thread ingress, utterance-generation invalidation, provider failure and idempotent teardown; run the humanoid source workflow on the latest head; then obtain Unity Editor compilation and real-rig visual/device evidence. Provider selection must remain deferred until regional availability (including Nigeria), data terms, latency, viseme access, language coverage and cost are independently compared.
+
+
+### Plan 8 verification update — 2026-12-04
+
+- Humanoid source-contract workflow run [47413614976](https://github.com/ukaeke-stack/uceno-social/actions/runs/47413614976), run 637, completed successfully on source commit `442de65cf1b578ffb7d2096a77e2243c24a9469d`. Its Python validation step passed with the new coordinator assertions included.
+- The workflow result verifies required source tokens and repository source-contract invariants only. It does **not** compile C# or execute the coordinator in Unity.
+- PR #68 remains open and draft. GitHub currently reports it non-mergeable against its stacked base; no merge was attempted. The PR's dependency on PR #38 and branch reconciliation remain separate gates.
+- **Plan 8 remains In progress**, not complete. Deterministic runtime tests, Unity 6 Editor compilation, a real imported face rig, actual speech/audio provider integration, Android latency/drift profiling and visual acceptance remain outstanding.
