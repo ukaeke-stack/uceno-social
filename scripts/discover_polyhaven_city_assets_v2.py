@@ -74,7 +74,7 @@ def searchable_text(asset: dict) -> str:
 
 
 def hits(text: str, terms: tuple[str, ...]) -> list[str]:
-    return [term for term in terms if re.search(r"(?<!\\w)" + re.escape(term) + r"(?!\\w)", text)]
+    return [term for term in terms if re.search(r"(?<!\w)" + re.escape(term) + r"(?!\w)", text)]
 
 
 def building_screen(asset: dict) -> str:
@@ -185,7 +185,7 @@ def main():
             "note": "Discovery does not satisfy the city prefab or imported-art release gate.",
         },
     }
-    OUT.write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\\n", encoding="utf-8")
+    OUT.write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     print(json.dumps({k: v for k, v in report.items() if k != "candidates"}, indent=2))
     print(f"Candidate report written to {OUT}")
 
