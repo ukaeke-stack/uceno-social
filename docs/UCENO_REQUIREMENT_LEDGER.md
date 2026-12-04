@@ -189,3 +189,12 @@
 - **Verified:** source-contract workflow and ten deterministic control-logic tests.
 - **Not verified:** Unity Editor compile, real Unity scene/Animator lifecycle, imported humanoid facial rig, live speech provider, audio playback/viseme drift, Android performance, or visual acceptance. Unity API doubles do not prove those runtime properties.
 - **Plan 8 remains In progress.** Continue with the Unity 6 Editor compilation gate when a licensed Editor runner is available, then test imported face-rig behaviour and the real synchronized audio/viseme pipeline after Plan 7 authorization/consent controls are enforced. No provider is selected and no production integration or deployment is authorized.
+
+
+### Plan 8 barge-in correction and expanded test result — 2026-12-04
+
+- Added direct `ListeningStarted`-while-speaking coverage. This path now resets the face scheduler, advances its generation, clears speaking state, returns the avatar to listening, and rejects late frames from the interrupted utterance.
+- Expanded the deterministic coordinator suite from 10 to **11 passing cases**.
+- GitHub Actions run [47415382405](https://github.com/ukaeke-stack/uceno-social/actions/runs/47415382405) completed successfully on commit `a5636cbcecd186b9a9772dfed43a8dfa86839e95`; the harness output confirms 11 deterministic tests passed.
+- These are production-source control-logic tests using Unity API test doubles. They do not prove Unity Editor compilation, Animator/face-rig correctness, live speech-provider integration, audio-to-viseme drift, or Android runtime performance.
+- **Plan 8 remains In progress.** Next source/runtime gate remains Unity 6 Editor compilation and a genuine imported humanoid face-rig validation. Provider integration remains gated by Plan 7 server-side identity, permission, audit and consent enforcement.
