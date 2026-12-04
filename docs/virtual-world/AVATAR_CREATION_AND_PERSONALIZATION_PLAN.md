@@ -133,7 +133,9 @@ The Unity sync client now:
 - Loads and retains the account appearance version.
 - Includes that version in each save request and advances it only after a successful save response.
 - Stops queued saves after a 409 conflict instead of retrying with stale state.
-- Exposes an explicit reload action; the customization HUD tells the user another session changed the appearance and offers to reload the account copy.
+- Retains local palette changes before account loading completes, then syncs those edits after the account version is known.
+- Retries transient network/server failures after a delay, while keeping the local palette persisted on-device.
+- Exposes save/load status and an explicit reload action; the customization HUD tells the user another session changed the appearance and offers to reload the account copy.
 - Uses distinct save labels for device-only and account-backed sessions.
 
 The payload parser now requires exactly two envelope fields: the existing five-colour `appearance` object and a non-negative safe-integer `expectedVersion`. The focused Node test suite has been extended to reject missing, negative, fractional, unsafe, and string versions, in addition to its existing size/JSON/colour validation cases. The world-gateway CI web-build job now invokes `npm run test:unit` so these tests are part of PR validation.
