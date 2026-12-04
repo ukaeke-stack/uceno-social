@@ -141,3 +141,34 @@ test("humanoid social gaze and blink tuning is bounded and rejects self-targets"
   assert.ok(social.includes("float animatedWeight = channel.renderer.GetBlendShapeWeight(channel.index)"));
   assert.ok(!social.includes("headBaseRotation"));
 });
+
+
+test("facial scheduler invalidates interrupted utterances before accepting new frames", () => {
+  const block = (source, signature) => {
+    const start = source.indexOf(signature);
+    assert.notEqual(start, -1, "missing method " + signature);
+    const open = source.indexOf("{", start);
+    let depth = 0;
+    for (let i = open; i < source.length; i++) {
+      if (source[i] === "{") depth++;
+      if (source[i] === "}" && --depth === 0) return source.slice(open + 1, i);
+    }
+    assert.fail("unclosed method " + signature);
+  };
+  const submit = block(faceScheduler, "public bool SubmitFrameAtDspTime(");
+  const reset = block(faceScheduler, "public void SubmitReset()");
+  const update = block(faceScheduler, "private void LateUpdate()");
+  assert.ok(submit.indexOf("generation != currentGeneration") >= 0);
+  assert.ok(submit.indexOf("generation != currentGeneration") < submit.indexOf("frames.Insert("),
+    "reject stale generations before queue insertion");
+  assert.ok(reset.indexOf("frames.Clear()") < reset.indexOf("currentGeneration ="),
+    "clear interrupted frames before advancing the utterance generation");
+  assert.ok(reset.indexOf("currentGeneration =") < reset.indexOf("resetPending = true"),
+    "publish the new generation before scheduling the main-thread reset");
+  assert.ok(update.indexOf("if (resetPending)") < update.indexOf("while (frames.Count > 0"),
+    "process reset before considering queued frames");
+  assert.ok(update.indexOf("if (applyReset) driver.ResetFrame()") < update.indexOf("else if (hasDueFrame)"),
+    "reset takes precedence over a due frame in the same update");
+  assert.ok(submit.includes("frames.Count >= MaxBufferedFrames"),
+    "retain the bounded queue under bursty provider callbacks");
+});
