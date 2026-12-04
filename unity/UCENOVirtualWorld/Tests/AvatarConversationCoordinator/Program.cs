@@ -120,6 +120,31 @@ static class Tests
         Pass(nameof(InterruptionInvalidatesOldFaceGeneration));
     }
 
+
+    private static void FaceFramesRequireActiveUtteranceAndGeneration()
+    {
+        var (_, c, scheduler) = Create();
+        c.OpenAcceptedSession("frame-session");
+        c.SubmitProviderEvent(Event("frame-session", 0, AvatarConversationEventType.SessionReady)); Tick(c);
+        c.SubmitProviderEvent(Event("frame-session", 1, AvatarConversationEventType.AssistantThinking)); Tick(c);
+        c.SubmitProviderEvent(Event("frame-session", 2, AvatarConversationEventType.AssistantSpeechStarted, "utt-current")); Tick(c);
+        int generation = scheduler.CurrentGeneration;
+        var valid = Event("frame-session", 3, AvatarConversationEventType.FaceFrame, "utt-current", generation);
+        valid.TargetDspTime = AudioSettings.dspTime + 0.25;
+        Assert(c.SubmitProviderEvent(valid), "valid face frame queued");
+        Tick(c);
+        Assert(scheduler.BufferedFrameCount == 1, "active utterance frame accepted by scheduler");
+        var wrongUtterance = Event("frame-session", 4, AvatarConversationEventType.FaceFrame, "utt-stale", generation);
+        wrongUtterance.TargetDspTime = AudioSettings.dspTime + 0.5;
+        c.SubmitProviderEvent(wrongUtterance); Tick(c);
+        Assert(scheduler.BufferedFrameCount == 1, "stale utterance frame rejected");
+        var wrongGeneration = Event("frame-session", 5, AvatarConversationEventType.FaceFrame, "utt-current", generation - 1);
+        wrongGeneration.TargetDspTime = AudioSettings.dspTime + 0.75;
+        c.SubmitProviderEvent(wrongGeneration); Tick(c);
+        Assert(scheduler.BufferedFrameCount == 1, "stale generation frame rejected");
+        Pass(nameof(FaceFramesRequireActiveUtteranceAndGeneration));
+    }
+
     private static void TeardownIsIdempotent()
     {
         var (_, c, scheduler) = Create();
@@ -129,7 +154,7 @@ static class Tests
         c.CloseSession();
         Assert(c.State == AvatarConversationState.Closed, "closed state remains stable");
         Assert(c.ActiveSessionId == null, "closed session identity cleared");
-        Assert(scheduler.CurrentGeneration != generationAfterFirstClose, "second close still advances reset generation safely");
+        Assert(scheduler.CurrentGeneration == generationAfterFirstClose, "second close performs no duplicate reset side effects");
         Assert(!c.SubmitProviderEvent(Event("close-session", 0, AvatarConversationEventType.SessionReady)), "closed session cannot be revived by stale event");
         Pass(nameof(TeardownIsIdempotent));
     }
