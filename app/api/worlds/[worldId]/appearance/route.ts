@@ -44,15 +44,47 @@ export async function PUT(request: NextRequest, { params }: Context) {
   const { worldId } = await params;
   const session = await readWorldClientSession(request, worldId);
   if (!session) return NextResponse.json({ error: "Authentication required" }, { status: 401 });
-  let body: unknown;
-  try { body = await request.json(); } catch {
+  // Reject a declared oversized body early, but enforce the limit against the
+  // actual streamed bytes as Content-Length is not authoritative.
+  const declaredLength = Number(request.headers.get("content-length"));
+  if (Number.isFinite(declaredLength) && declaredLength > MAX_APPEARANCE_BODY_BYTES)
+    return NextResponse.json({ error: "Appearance payload is too large" }, { status: 413 });
+
+  const reader = request.body?.getReader();
+  if (!reader)
+    return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
+
+  const chunks: Uint8Array[] = [];
+  let totalBytes = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      totalBytes += value.byteLength;
+      if (totalBytes > MAX_APPEARANCE_BODY_BYTES) {
+        await reader.cancel();
+        return NextResponse.json({ error: "Appearance payload is too large" }, { status: 413 });
+      }
+      chunks.push(value);
+    }
+  } catch {
     return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
   }
 
-  // Match the database's 4 KiB storage guard at the API boundary so malformed
-  // or oversized input is rejected as a client error rather than a DB 503.
-  if (new TextEncoder().encode(JSON.stringify(body)).byteLength > MAX_APPEARANCE_BODY_BYTES)
-    return NextResponse.json({ error: "Appearance payload is too large" }, { status: 413 });
+  const bytes = new Uint8Array(totalBytes);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+
+  let body: unknown;
+  try {
+    body = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
+  } catch {
+    return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
+  }
+
   if (!validAppearanceEnvelope(body))
     return NextResponse.json({ error: "Invalid appearance palette" }, { status: 400 });
 
