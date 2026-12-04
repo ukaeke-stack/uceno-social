@@ -21,7 +21,7 @@ export interface AuthenticatedAgentRequest {
 }
 export type AuthenticatedAgentDecision =
   | { allowed: true; decision: Extract<AgentAuthorizationDecision, { allowed: true }>; auditEvent: AgentAuthorizationAuditEvent }
-  | { allowed: false; decision: AgentAuthorizationDecision; auditEvent?: AgentAuthorizationAuditEvent };
+  | { allowed: false; decision: Extract<AgentAuthorizationDecision, { allowed: false }>; auditEvent?: AgentAuthorizationAuditEvent };
 
 /**
  * Mandatory grant + explicit-consent boundary. Both records are reloaded on
