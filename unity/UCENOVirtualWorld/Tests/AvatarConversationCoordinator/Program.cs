@@ -38,6 +38,7 @@ static class Tests
         WorkerThreadIngress();
         QueueOverflowFailsClosed();
         InterruptionInvalidatesOldFaceGeneration();
+        FaceFramesRequireActiveUtteranceAndGeneration();
         TeardownIsIdempotent();
         Console.WriteLine($"RESULT: {passed} deterministic coordinator tests passed.");
         return 0;
