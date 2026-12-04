@@ -16,6 +16,7 @@ WARDROBE_SYNC = ASSETS / "Scripts/AvatarWardrobeSyncClient.cs"
 EXPRESSIONS = ASSETS / "Scripts/AvatarSocialExpressionDriver.cs"
 FACIAL = ASSETS / "Scripts/AvatarFacialAnimationDriver.cs"
 FACE_SCHEDULER = ASSETS / "Scripts/AvatarTimestampedFaceFrameScheduler.cs"
+CONVERSATION = ASSETS / "Scripts/AvatarConversationSessionCoordinator.cs"
 ANIMATION_ROOT = ASSETS / "Animations/Imported"
 BASE_AVATAR = ASSETS / "Characters/Imported/UCENO_Default_Avatar.fbx"
 MANIFEST = ANIMATION_ROOT / "animation-source-manifest.json"
@@ -24,7 +25,7 @@ def require(condition: bool, message: str) -> None:
     if not condition:
         raise SystemExit("UCENO humanoid animation source contract failed: " + message)
 
-if not all(path.is_file() for path in (VALIDATOR, README, LOCOMOTION, CROWD_LOD, EXPRESSIONS, FACIAL, FACE_SCHEDULER, APPEARANCE, WARDROBE_HUD, WARDROBE_CONTROLLER, WARDROBE_CATALOG, WARDROBE_SYNC)):
+if not all(path.is_file() for path in (VALIDATOR, README, LOCOMOTION, CROWD_LOD, EXPRESSIONS, FACIAL, FACE_SCHEDULER, CONVERSATION, APPEARANCE, WARDROBE_HUD, WARDROBE_CONTROLLER, WARDROBE_CATALOG, WARDROBE_SYNC)):
     raise SystemExit("UCENO humanoid animation validator, runtime drivers or import instructions are missing.")
 
 source = VALIDATOR.read_text(encoding="utf-8")
@@ -34,6 +35,7 @@ crowd_lod = CROWD_LOD.read_text(encoding="utf-8")
 expressions = EXPRESSIONS.read_text(encoding="utf-8")
 facial = FACIAL.read_text(encoding="utf-8")
 face_scheduler = FACE_SCHEDULER.read_text(encoding="utf-8")
+conversation = CONVERSATION.read_text(encoding="utf-8")
 appearance = APPEARANCE.read_text(encoding="utf-8")
 wardrobe_hud = WARDROBE_HUD.read_text(encoding="utf-8")
 wardrobe_controller = WARDROBE_CONTROLLER.read_text(encoding="utf-8")
@@ -243,3 +245,26 @@ elif not manifest_exists:
     print("STATUS: INCOMPLETE — animation FBXs exist without a verified source/licence manifest.")
 else:
     print("STATUS: ASSETS FOUND — Unity import, retarget validation and in-motion Android review are still required.")
+
+
+for token in (
+    "AvatarConversationState", "AvatarConversationEventType",
+    "MaxPendingEvents = 128", "OpenAcceptedSession(",
+    "SubmitProviderEvent(", "lock (queueGate)",
+    "pendingEvents.Enqueue(conversationEvent)",
+    "if (pendingEvents.Count >= MaxPendingEvents)",
+    "lastAppliedSequence", "item.Sequence <= lastAppliedSequence",
+    "string.Equals(item.SessionId, activeSessionId, StringComparison.Ordinal)",
+    "AssistantSpeechStarted", "AssistantSpeechEnded",
+    "SubmitFrameAtDspTime(", "item.FaceGeneration",
+    "case AvatarConversationEventType.Interrupted:",
+    "case AvatarConversationEventType.ProviderError:",
+    "case AvatarConversationEventType.SessionEnded:",
+    "FailClosed()", "ResetFace()", "CloseSession()",
+    "Unity component access is deferred to Update",
+    "does not authenticate users",
+):
+    require(token in conversation, "conversation lifecycle coordinator is missing: " + token)
+require("Microphone.Start" not in conversation and "UnityWebRequest" not in conversation,
+        "provider/session coordinator must not own microphone capture or provider transport")
+print("- Provider-neutral conversation lifecycle source contract is present.")
