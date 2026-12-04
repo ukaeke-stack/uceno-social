@@ -140,7 +140,7 @@ The payload parser now requires exactly two envelope fields: the existing five-c
 
 **Compatibility note:** the API request contract is now intentionally stricter. All in-repository appearance writes found in this workstream use the Unity sync client updated in the same PR. Any external or older client still sending only `{ appearance }` must be upgraded before this change is deployed.
 
-**Validation boundary:** parser tests are present under `scripts/tests/avatar-appearance-payload.test.mjs` and are invoked by `npm run test:unit`. The previously recorded seven parser tests passed locally before this concurrency extension; the extended suite is awaiting the newly added CI step. The route's PostgreSQL compare-and-swap behavior still needs integration testing, and the Unity C# changes need Unity 6000.3 compilation/runtime validation. No production database, migration, or deployment was touched.
+**Validation boundary:** eight focused parser test cases are present under `scripts/tests/avatar-appearance-payload.test.mjs` and run through `npm run test:unit`. In the first CI attempt, all eight avatar parser cases passed, but a separate existing repository test failed because it imports generated `runtime/world-gateway/dist` modules before those modules had been built. The CI order has now been corrected to build those modules before running the full unit suite; the corrected run is pending. The route's PostgreSQL compare-and-swap behavior still needs integration testing, and the Unity C# changes need Unity 6000.3 compilation/runtime validation. No production database, migration, or deployment was touched.
 
 ## Updated next engineering task
 
