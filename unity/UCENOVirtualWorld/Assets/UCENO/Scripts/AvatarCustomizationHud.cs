@@ -94,7 +94,8 @@ namespace UCENO.VirtualWorld
             float width = Mathf.Min(Screen.width - 24f, 310f * scale);
             float rowHeight = 44f * scale;
             float conflictHeight = appearanceSync != null && appearanceSync.HasSaveConflict ? 72f * scale : 0f;
-            float height = 66f * scale + rowHeight * 5f + 54f * scale + conflictHeight;
+            float statusHeight = appearanceSync != null && !appearanceSync.HasSaveConflict ? 26f * scale : 0f;
+            float height = 66f * scale + rowHeight * 5f + 54f * scale + conflictHeight + statusHeight;
             Rect panel = new Rect(12f, Screen.height - height - 18f, width, height);
 
             Color old = GUI.color;
@@ -126,6 +127,11 @@ namespace UCENO.VirtualWorld
                     "RELOAD ACCOUNT LOOK", buttonStyle))
                     appearanceSync.ReloadFromAccount();
             }
+            else if (appearanceSync != null && !string.IsNullOrEmpty(appearanceSync.SaveStatus))
+            {
+                GUI.Label(new Rect(panel.x + 12f, y + 44f * scale, width - 24f, 24f * scale),
+                    appearanceSync.SaveStatus, buttonStyle);
+            }
         }
 
         private void DrawChoiceRow(Rect panel, ref float y, float rowHeight, float scale,
@@ -147,6 +153,7 @@ namespace UCENO.VirtualWorld
                     selected = options[i];
                     profile.Apply(palette);
                     SaveColor(key, selected);
+                    PlayerPrefs.Save();
                     if (appearanceSync != null) appearanceSync.Save(palette);
                 }
             }
