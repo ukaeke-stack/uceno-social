@@ -213,3 +213,33 @@ test("conversation provider adapter contract defines timing, lifecycle, privacy 
     "Android device profiling"
   ]) assert.ok(contract.includes(token), "missing provider adapter requirement: " + token);
 });
+
+
+test("facial mailbox rejects stale utterance frames after invalidation", () => {
+  const mailbox = read("../../../unity/UCENOVirtualWorld/Assets/UCENO/Scripts/AvatarFaceFrameMailbox.cs");
+  const block = (source, signature) => {
+    const start = source.indexOf(signature);
+    assert.notEqual(start, -1, "missing method " + signature);
+    const open = source.indexOf("{", start);
+    let depth = 0;
+    for (let i = open; i < source.length; i++) {
+      if (source[i] === "{") depth++;
+      if (source[i] === "}" && --depth === 0) return source.slice(open + 1, i);
+    }
+    assert.fail("unclosed method " + signature);
+  };
+  const submit = block(mailbox, "public bool SubmitFrame(AvatarFaceFrame frame, int frameGeneration)");
+  const invalidate = block(mailbox, "public int InvalidateUtterance()");
+  const reset = block(mailbox, "public void SubmitReset()");
+  const update = block(mailbox, "private void LateUpdate()");
+  assert.ok(mailbox.includes("public int CurrentGeneration"));
+  assert.ok(submit.indexOf("frameGeneration != generation") >= 0);
+  assert.ok(submit.indexOf("frameGeneration != generation") < submit.indexOf("pendingFrame = frame"));
+  assert.ok(submit.includes("resetPending"));
+  assert.ok(invalidate.indexOf("hasPendingFrame = false") < invalidate.indexOf("generation ="));
+  assert.ok(invalidate.indexOf("generation =") < invalidate.indexOf("resetPending = true"));
+  assert.ok(invalidate.includes("generation == int.MaxValue ? 1 : generation + 1"));
+  assert.ok(reset.includes("InvalidateUtterance()"));
+  assert.ok(update.indexOf("applyReset = resetPending") < update.indexOf("applyFrame = hasPendingFrame && !applyReset"));
+  assert.ok(update.indexOf("if (applyReset) driver.ResetFrame()") < update.indexOf("else if (applyFrame)"));
+});
