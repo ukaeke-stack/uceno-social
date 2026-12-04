@@ -161,3 +161,10 @@ The test work exposed and corrected two implementation details:
 - Facial reset now clears both speaking and listening indicators immediately before scheduling the facial neutral reset, preventing stale visible activity after speech end, interruption, provider failure, or teardown.
 
 GitHub Actions run [47414872891](https://github.com/ukaeke-stack/uceno-social/actions/runs/47414872891) completed successfully on commit `231ed9101c4d41317f418782941c76d5b61183fe`. The source contract passed and the deterministic harness reported **10 tests passed**. This is deterministic control-logic verification with Unity API test doubles, not Unity Editor compilation or a device/visual acceptance result.
+
+
+### Barge-in state transition verification — 2026-12-04
+
+A further test covered providers that emit `ListeningStarted` directly while the avatar is speaking, rather than a separate `Interrupted` event first. This path now invalidates the old facial generation, clears the speaking indicator, restores listening state, and rejects late frames from the cancelled utterance.
+
+The expanded deterministic harness passed **11 tests** in GitHub Actions run [47415382405](https://github.com/ukaeke-stack/uceno-social/actions/runs/47415382405), commit `a5636cbcecd186b9a9772dfed43a8dfa86839e95`. Unity Editor compilation and real audio/face-rig/device acceptance remain outstanding.
