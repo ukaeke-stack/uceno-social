@@ -42,7 +42,16 @@ export async function PUT(request: NextRequest, { params }: Context) {
         appearance = EXCLUDED.appearance,
         version = user_avatar_appearances.version + 1,
         updated_at = NOW()
+      WHERE user_avatar_appearances.version = ${parsed.expectedVersion}
       RETURNING version, updated_at AS "updatedAt"`;
+    if (rows.length === 0) {
+      const current = await sql`SELECT version FROM user_avatar_appearances
+        WHERE user_id = ${session.id}::uuid LIMIT 1`;
+      return NextResponse.json({
+        error: "Appearance changed on another session. Reload before saving again.",
+        version: current[0]?.version ?? 0,
+      }, { status: 409, headers: { "Cache-Control": "no-store, private" } });
+    }
     return NextResponse.json({ saved: true, ...rows[0] },
       { headers: { "Cache-Control": "no-store, private" } });
   } catch (error) {
