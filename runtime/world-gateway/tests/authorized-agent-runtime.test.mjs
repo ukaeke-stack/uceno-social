@@ -158,3 +158,63 @@ test("audit persistence failure prevents provider invocation", async () => {
   );
   assert.equal(counter.calls, 0);
 });
+
+import { generateAuthenticatedAgentText } from "../dist/authorized-agent-runtime.js";
+
+const sessionRequest = {
+  authenticatedOwnerUserId: "user-001", grantId: "grant-001", agentId: "assistant-001",
+  capability: "conversation.respond", worldId: "world-a", now: 2_000,
+  messages: [{ role: "user", content: "Hi" }], maxOutputTokens: 64,
+};
+const persistedGrantStore = { loadForOwner: async (id, owner) => {
+  assert.equal(id, "grant-001"); assert.equal(owner, "user-001"); return grant();
+} };
+const persistedConsentStore = { loadActiveForRequest: async value => {
+  assert.equal(value.authenticatedOwnerUserId, "user-001");
+  assert.equal(value.agentId, "assistant-001");
+  assert.equal(value.grantId, "grant-001");
+  assert.equal(value.worldId, "world-a");
+  assert.equal(value.capability, "conversation.respond");
+  return { consentId:"consent-1" };
+} };
+
+test("authenticated runtime enforces persisted grant and consent before provider invocation", async () => {
+  const counter={calls:0}, events=[];
+  const result=await generateAuthenticatedAgentText(registry(counter),persistedGrantStore,persistedConsentStore,
+    async event=>{events.push(event);assert.equal(counter.calls,0);},sessionRequest);
+  assert.equal(result.authorized,true);
+  assert.equal(events.length,1);
+  assert.equal(events[0].decisionCode,"authorized");
+  assert.equal(counter.calls,1);
+});
+
+test("authenticated runtime never invokes provider without consent", async () => {
+  const counter={calls:0}, events=[];
+  const noConsent={loadActiveForRequest:async()=>null};
+  const result=await generateAuthenticatedAgentText(registry(counter),persistedGrantStore,noConsent,
+    async event=>events.push(event),sessionRequest);
+  assert.equal(result.authorized,false);
+  if(result.authorized)return;
+  assert.equal(result.decision.code,"consent_required");
+  assert.equal(events[0].decisionCode,"consent_required");
+  assert.equal(counter.calls,0);
+});
+
+test("authenticated runtime fails closed on grant, consent or audit persistence failures", async () => {
+  const counter={calls:0};
+  await assert.rejects(generateAuthenticatedAgentText(registry(counter),
+    {loadForOwner:async()=>{throw new Error("grant_db_down");}},persistedConsentStore,async()=>{},sessionRequest),/grant_db_down/);
+  await assert.rejects(generateAuthenticatedAgentText(registry(counter),persistedGrantStore,
+    {loadActiveForRequest:async()=>{throw new Error("consent_db_down");}},async()=>{},sessionRequest),/consent_db_down/);
+  await assert.rejects(generateAuthenticatedAgentText(registry(counter),persistedGrantStore,persistedConsentStore,
+    async()=>{throw new Error("audit_db_down");},sessionRequest),/audit_db_down/);
+  assert.equal(counter.calls,0);
+});
+
+test("authenticated runtime uses only the trusted session owner, not client owner fields", async () => {
+  let ownerSeen;
+  const store={loadForOwner:async(_id,owner)=>{ownerSeen=owner;return grant();}};
+  await generateAuthenticatedAgentText(registry(),store,persistedConsentStore,async()=>{},
+    {...sessionRequest,ownerUserId:"attacker"});
+  assert.equal(ownerSeen,"user-001");
+});
