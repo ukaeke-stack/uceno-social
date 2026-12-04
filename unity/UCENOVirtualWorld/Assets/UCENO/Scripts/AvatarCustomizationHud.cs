@@ -41,6 +41,7 @@ namespace UCENO.VirtualWorld
 
         private AvatarAppearanceProfile profile;
         private AvatarAppearanceSyncClient appearanceSync;
+        private AvatarCreatorSession creatorSession;
         private AvatarAppearanceProfile.Palette palette;
         private bool visible;
         private GUIStyle titleStyle;
@@ -60,6 +61,8 @@ namespace UCENO.VirtualWorld
             LoadColor("trousers", ref palette.trousers);
             LoadColor("shoes", ref palette.shoes);
             profile.Apply(palette);
+            creatorSession = GetComponent<AvatarCreatorSession>();
+            if (creatorSession == null) creatorSession = gameObject.AddComponent<AvatarCreatorSession>();
             if (GetComponent<AvatarWardrobeHud>() == null)
                 gameObject.AddComponent<AvatarWardrobeHud>();
             WorldSessionClient session = FindObjectOfType<WorldSessionClient>();
@@ -79,7 +82,31 @@ namespace UCENO.VirtualWorld
 
         private void Update()
         {
-            if (Input.GetKeyDown(KeyCode.C)) visible = !visible;
+            if (Input.GetKeyDown(KeyCode.C)) SetVisible(!visible);
+        }
+
+        private void SetVisible(bool show)
+        {
+            if (show)
+            {
+                if (creatorSession != null && !creatorSession.IsActive)
+                    creatorSession.Begin(profile, this);
+                if (profile != null) palette = profile.CurrentPalette;
+                visible = true;
+                return;
+            }
+
+            if (creatorSession != null && creatorSession.IsActive) creatorSession.Cancel();
+            if (profile != null) palette = profile.CurrentPalette;
+            visible = false;
+        }
+
+        private void ConfirmCreator()
+        {
+            if (creatorSession != null && creatorSession.IsActive)
+                creatorSession.Confirm();
+            else SavePalette();
+            visible = false;
         }
 
         private void OnGUI()
@@ -89,13 +116,13 @@ namespace UCENO.VirtualWorld
             float scale = Mathf.Clamp(Screen.width / 520f, 1f, 1.7f);
             Rect toggleRect = new Rect(Screen.width - 132f * scale, 88f * scale, 120f * scale, 42f * scale);
             if (GUI.Button(toggleRect, visible ? "CLOSE LOOK" : "CUSTOMIZE", buttonStyle))
-                visible = !visible;
+                SetVisible(!visible);
             if (!visible) return;
             float width = Mathf.Min(Screen.width - 24f, 310f * scale);
             float rowHeight = 44f * scale;
             float conflictHeight = appearanceSync != null && appearanceSync.HasSaveConflict ? 72f * scale : 0f;
             float statusHeight = appearanceSync != null && !appearanceSync.HasSaveConflict ? 26f * scale : 0f;
-            float height = 66f * scale + rowHeight * 5f + 54f * scale + conflictHeight + statusHeight;
+            float height = 66f * scale + rowHeight * 5f + 112f * scale + conflictHeight + statusHeight;
             Rect panel = new Rect(12f, Screen.height - height - 18f, width, height);
 
             Color old = GUI.color;
@@ -112,12 +139,24 @@ namespace UCENO.VirtualWorld
             DrawChoiceRow(panel, ref y, rowHeight, scale, "TROUSERS", TrousersOptions, ref palette.trousers, "trousers");
             DrawChoiceRow(panel, ref y, rowHeight, scale, "SHOES", ShoeOptions, ref palette.shoes, "shoes");
 
-            string saveLabel = appearanceSync == null
-                ? "SAVE LOOK ON THIS DEVICE"
-                : "SAVE LOOK TO UCENO ACCOUNT";
-            if (GUI.Button(new Rect(panel.x + 12f, y + 3f, width - 24f, 38f * scale),
-                saveLabel, buttonStyle))
-                SavePalette();
+            float actionWidth = (width - 36f) / 2f;
+            if (GUI.Button(new Rect(panel.x + 12f, y + 2f, actionWidth, 36f * scale),
+                "UNDO", buttonStyle) && creatorSession != null && creatorSession.Undo())
+                palette = creatorSession.Current;
+            if (GUI.Button(new Rect(panel.x + 24f + actionWidth, y + 2f, actionWidth, 36f * scale),
+                "REDO", buttonStyle) && creatorSession != null && creatorSession.Redo())
+                palette = creatorSession.Current;
+
+            float actionY = y + 42f * scale;
+            if (GUI.Button(new Rect(panel.x + 12f, actionY, actionWidth, 36f * scale),
+                "RESET", buttonStyle) && creatorSession != null && creatorSession.Reset())
+                palette = creatorSession.Current;
+            if (GUI.Button(new Rect(panel.x + 24f + actionWidth, actionY, actionWidth, 36f * scale),
+                "CONFIRM LOOK", buttonStyle))
+                ConfirmCreator();
+            if (GUI.Button(new Rect(panel.x + 12f, actionY + 40f * scale, width - 24f, 32f * scale),
+                "CANCEL AND RESTORE", buttonStyle))
+                SetVisible(false);
 
             if (appearanceSync != null && appearanceSync.HasSaveConflict)
             {
@@ -151,10 +190,9 @@ namespace UCENO.VirtualWorld
                 if (clicked)
                 {
                     selected = options[i];
-                    profile.Apply(palette);
-                    SaveColor(key, selected);
-                    PlayerPrefs.Save();
-                    if (appearanceSync != null) appearanceSync.Save(palette);
+                    if (creatorSession != null && creatorSession.IsActive)
+                        creatorSession.Preview(palette);
+                    else if (profile != null) profile.Apply(palette);
                 }
             }
             y += rowHeight;
