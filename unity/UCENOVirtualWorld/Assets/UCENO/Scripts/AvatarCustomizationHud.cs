@@ -183,6 +183,11 @@ namespace UCENO.VirtualWorld
         {
             float labelWidth = 92f * scale;
             GUI.Label(new Rect(panel.x + 12f, y, labelWidth, rowHeight), label, buttonStyle);
+            if (appearanceSync != null && appearanceSync.HasSaveConflict)
+            {
+                y += rowHeight;
+                return;
+            }
             float swatchWidth = (panel.width - labelWidth - 34f) / options.Length;
             for (int i = 0; i < options.Length; i++)
             {
