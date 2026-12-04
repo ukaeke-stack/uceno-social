@@ -62,6 +62,32 @@ class CityAssetDiscoveryTests(unittest.TestCase):
         }
         self.assertNotIn("street_furniture", classify_roles(asset))
 
+    def test_catalogue_tags_do_not_promote_school_desk_to_civic_building(self):
+        asset = {
+            "name": "School Desk 01",
+            "category": "Furniture/Tables/Desks",
+            "tags": ["school", "classroom"],
+        }
+        self.assertNotIn("civic_cultural", classify_roles(asset))
+
+    def test_picnic_table_is_not_street_furniture_or_recreation_site(self):
+        asset = {
+            "name": "Wooden Picnic Table",
+            "category": "Furniture/Tables/Outdoor Tables",
+            "tags": ["bench", "park"],
+        }
+        roles = classify_roles(asset)
+        self.assertNotIn("street_furniture", roles)
+        self.assertNotIn("recreation", roles)
+
+    def test_modular_facade_is_not_a_residential_building(self):
+        asset = {
+            "name": "Modular Urban Apartments Facade",
+            "category": "Architecture/Facades & Modules/Building Facades",
+            "tags": ["house", "residential"],
+        }
+        self.assertNotIn("residential", classify_roles(asset))
+
     def test_office_furniture_is_not_classified_as_commercial_building(self):
         asset = {
             "name": "Metal Office Desk",
