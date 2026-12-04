@@ -89,6 +89,7 @@ namespace UCENO.VirtualWorld.Editor
                 if (IsLoopingClip(clip.name) && !clip.isLooping)
                     errors.Add(BaseAvatarPath + ": embedded locomotion clip " + clip.name +
                         " is not imported as a looping clip.");
+                FindFacialChannelConflicts(clip, BaseAvatarPath, errors);
             }
 
             foreach (string guid in modelGuids)
@@ -129,6 +130,7 @@ namespace UCENO.VirtualWorld.Editor
                         errors.Add(path + ": " + clipName + " has no animation curves.");
                     if (IsLoopingClip(clipName) && !clip.isLooping)
                         errors.Add(path + ": " + clipName + " is not imported as a looping clip.");
+                    FindFacialChannelConflicts(clip, path, errors);
                 }
             }
 
@@ -143,6 +145,22 @@ namespace UCENO.VirtualWorld.Editor
                 baseAvatarClips.Length + " embedded base-avatar clips plus " +
                 modelGuids.Length + " licensed retargeted FBX files, " + clips.Count +
                 " actual clips with Humanoid motion and curves.");
+        }
+
+        private static void FindFacialChannelConflicts(AnimationClip clip, string assetPath, List<string> errors)
+        {
+            foreach (EditorCurveBinding binding in AnimationUtility.GetCurveBindings(clip))
+            {
+                if (binding.type != typeof(SkinnedMeshRenderer) ||
+                    string.IsNullOrEmpty(binding.propertyName) ||
+                    !binding.propertyName.StartsWith("blendShape.", StringComparison.Ordinal))
+                    continue;
+
+                string shapeName = binding.propertyName.Substring("blendShape.".Length);
+                if (AvatarFacialAnimationDriver.IsDriverOwnedBlendShapeName(shapeName))
+                    errors.Add(assetPath + ": clip " + clip.name + " animates facial-driver-owned blendshape '" +
+                        shapeName + "'. Remove the overlapping curve; runtime facial channels have exclusive ownership.");
+            }
         }
 
         private static bool IsLoopingClip(string clipName)
