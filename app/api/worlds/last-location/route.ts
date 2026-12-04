@@ -56,18 +56,23 @@ export async function GET() {
     const world = await accessibleWorld(location.worldId, session.id);
     if (!world || world.cityId !== location.cityId)
       return NextResponse.json({ location: null, canContinue: false, fallback: "gateway" });
-    if (location.locationKind === "home" && location.targetId) {
+    if (!["world","home","event","social"].includes(location.locationKind) ||
+        ((location.locationKind === "home" || location.locationKind === "event") && !location.targetId)) {
+      return NextResponse.json({ location: null, canContinue: false, fallback: "gateway" });
+    }
+    if (location.locationKind === "home") {
       const home = await sql`SELECT id FROM virtual_homes h
         LEFT JOIN virtual_home_members hm ON hm.home_id = h.id AND hm.user_id = ${session.id}::uuid
-        WHERE h.id = ${location.targetId}::uuid
+        WHERE h.id = ${location.targetId}::uuid AND h.world_id = ${location.worldId}::uuid
           AND (h.owner_user_id = ${session.id}::uuid OR hm.user_id IS NOT NULL) LIMIT 1`;
       if (!home.length) return NextResponse.json({ location: null, canContinue: false, fallback: "gateway" });
     }
-    if (location.locationKind === "event" && location.targetId) {
+    if (location.locationKind === "event") {
       const event = await sql`SELECT id FROM virtual_world_events e
         JOIN virtual_world_event_attendees a ON a.event_id = e.id
-        WHERE e.id = ${location.targetId}::uuid AND a.user_id = ${session.id}::uuid
-          AND a.attendance_status = 'going' AND e.status = 'scheduled' AND e.ends_at > NOW() LIMIT 1`;
+        WHERE e.id = ${location.targetId}::uuid AND e.world_id = ${location.worldId}::uuid
+          AND a.user_id = ${session.id}::uuid AND a.attendance_status = 'going'
+          AND e.status = 'scheduled' AND e.ends_at > NOW() LIMIT 1`;
       if (!event.length) return NextResponse.json({ location: null, canContinue: false, fallback: "gateway" });
     }
     return NextResponse.json({ location, canContinue: true }, {
@@ -89,6 +94,8 @@ export async function PUT(request: NextRequest) {
       (body.districtId !== undefined && (typeof body.districtId !== "string" || !/^[a-z0-9-]{2,48}$/.test(body.districtId))) ||
       !["world","home","event","social"].includes(String(body.locationKind ?? "world")) ||
       (body.targetId !== undefined && body.targetId !== null && (typeof body.targetId !== "string" || !UUID.test(body.targetId))) ||
+      ((body.locationKind === "home" || body.locationKind === "event") &&
+        (typeof body.targetId !== "string" || !UUID.test(body.targetId))) ||
       (body.activityProgress !== undefined && !bounded(body.activityProgress, 4000))) {
     return NextResponse.json({ error: "Invalid saved location fields" }, { status: 400 });
   }
