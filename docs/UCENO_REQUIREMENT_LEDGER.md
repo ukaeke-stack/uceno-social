@@ -161,3 +161,12 @@
 - Validation status: source and test files committed; GitHub Actions has been wired to run the build and test suite. No workflow result has yet been observed. Do not count these tests as passed until the run completes. No deployment, database migration, Unity build, APK build, provider purchase or production write was performed.
 
 - Follow-up hardening added runtime validation of provider capabilities and adapter methods, plus an in-flight cancellation check. The test suite now contains 12 cases. Latest source branch head at this ledger update: `b2958c3b26236c765f4ef743ad0169a04b442d10`. Gateway workflow run [#1895](https://github.com/ukaeke-stack/uceno-social/actions/runs/47284114898) completed successfully on code commit `b2958c3b26236c765f4ef743ad0169a04b442d10`; the TypeScript gateway build and complete gateway test command passed: 155 tests passed, zero failed (including the 12 new provider-registry tests). This is source/CI verification, not live-provider, deployment or device verification.
+
+
+## 2026-12-04 AI foundation checkpoint
+
+- PR [#70](https://github.com/ukaeke-stack/uceno-social/pull/70) establishes the recurring future-technology review programme and template; it remains draft/unmerged.
+- PR [#71](https://github.com/ukaeke-stack/uceno-social/pull/71) adds a provider-neutral intelligence interface/router and fake-adapter tests. Its tested code commit `b2958c3b26236c765f4ef743ad0169a04b442d10` passed the gateway workflow with 155 tests, 0 failures; no live provider is connected. PR remains draft/unmerged.
+- PR #72 (agent authorization policy) adds a pure deny-by-default evaluator binding agent ID, owner ID, world scope, capability, optional resource scope, issue/expiry/revocation timestamps, plus minimal audit-event construction. This is policy source only; it is not yet wired into gateway transport, token authentication, grant persistence, consent UI or revocation APIs.
+- PR #72 adds 11 unit tests covering exact grant matching, default deny, agent/owner isolation, world/resource boundaries, explicit world-wide scope, revocation, expiry, malformed grants and audit payload minimization. CI result must be recorded after it completes; no passing result is assumed here.
+- No live provider, external tool execution, agent memory, social messaging/calling, commerce transaction, production migration/deployment, Unity build or APK was performed.
