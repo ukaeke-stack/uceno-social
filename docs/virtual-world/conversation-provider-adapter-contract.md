@@ -14,6 +14,12 @@ The provider adapter translates provider conversation events into UCENO-owned se
 
 Provider credentials must remain server-side or in an approved secure runtime secret store. Never embed API keys in the APK, Unity assets, logs, or this contract.
 
+### Facial blendshape ownership
+
+The facial driver writes absolute blendshape weights for its mapped viseme, expression, and listening channels. Those channels must therefore be dedicated to the facial driver: imported Animator clips and other runtime components must not animate or write the same blendshapes. Body animation may continue normally, and independent blink channels remain owned by the social-expression layer.
+
+The driver rejects a mesh channel that resolves to more than one of its own categories (viseme, expression, or listening) and logs a warning. This protects against internal channel collisions; it does not detect Animator clip curves or third-party scripts. The asset-import acceptance test must inspect all relevant clips and runtime writers for overlapping blendshape ownership. If a character requires Animator-authored animation on the same facial channels, the integration must use a separately validated additive/overlay architecture rather than allowing both systems to write the same weights.
+
 ## Required normalized events
 
 Every provider event must be normalized before reaching the avatar runtime. The normalized envelope carries:
