@@ -19,6 +19,7 @@ namespace UCENO.VirtualWorld
         private readonly List<AvatarAppearanceProfile.Palette> history =
             new List<AvatarAppearanceProfile.Palette>(32);
         private int historyIndex = -1;
+        private const int MaxHistoryEntries = 50;
 
         public bool IsActive { get; private set; }
         public bool CanUndo => IsActive && historyIndex > 0;
@@ -54,6 +55,11 @@ namespace UCENO.VirtualWorld
             if (historyIndex < history.Count - 1)
                 history.RemoveRange(historyIndex + 1, history.Count - historyIndex - 1);
             history.Add(palette);
+            if (history.Count > MaxHistoryEntries)
+            {
+                history.RemoveAt(0);
+                historyIndex = Mathf.Max(0, historyIndex - 1);
+            }
             historyIndex = history.Count - 1;
             ApplyPreview(palette);
             return true;
