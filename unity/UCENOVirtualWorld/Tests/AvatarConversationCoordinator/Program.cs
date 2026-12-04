@@ -218,7 +218,9 @@ static class Tests
         Assert(c.State == AvatarConversationState.Closed, "closed state remains stable");
         Assert(c.ActiveSessionId == null, "closed session identity cleared");
         Assert(scheduler.CurrentGeneration == generationAfterFirstClose, "second close performs no duplicate reset side effects");
-        Assert(c.SubmitProviderEvent(Event("close-session", 0, AvatarConversationEventType.SessionReady)), "late callback can reach ingress but is discarded at application");\n        Tick(c);\n        Assert(c.State == AvatarConversationState.Closed, "late callback cannot revive a closed session");
+        Assert(c.SubmitProviderEvent(Event("close-session", 0, AvatarConversationEventType.SessionReady)), "late callback can reach ingress but is discarded at application");
+        Tick(c);
+        Assert(c.State == AvatarConversationState.Closed, "late callback cannot revive a closed session");
         Pass(nameof(TeardownIsIdempotent));
     }
 }
