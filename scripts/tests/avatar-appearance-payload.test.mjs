@@ -10,6 +10,7 @@ const valid = {
     trousers: "#778899",
     shoes: "#DDEEFF",
   },
+  expectedVersion: 3,
 };
 
 function streamFrom(value, chunkSize = 1024) {
@@ -27,13 +28,21 @@ function streamFrom(value, chunkSize = 1024) {
 
 test("accepts the existing exact five-colour appearance envelope", async () => {
   const result = await parseAppearancePayload(streamFrom(JSON.stringify(valid)));
-  assert.deepEqual(result, { ok: true, appearance: valid.appearance });
+  assert.deepEqual(result, { ok: true, appearance: valid.appearance, expectedVersion: 3 });
 });
 
 test("rejects unknown envelope fields", async () => {
   const result = await parseAppearancePayload(streamFrom(JSON.stringify({ ...valid, debug: true })));
   assert.equal(result.ok, false);
   assert.equal(result.status, 400);
+});
+
+test("rejects missing, negative, fractional, and unsafe expected versions", async () => {
+  for (const expectedVersion of [undefined, -1, 1.5, Number.MAX_SAFE_INTEGER + 1, "3"]) {
+    const result = await parseAppearancePayload(streamFrom(JSON.stringify({ ...valid, expectedVersion })));
+    assert.equal(result.ok, false);
+    assert.equal(result.status, 400);
+  }
 });
 
 test("rejects missing, extra, and malformed palette values", async () => {
