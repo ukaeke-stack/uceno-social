@@ -604,9 +604,10 @@ test("PostgreSQL session and activity fencing integration", { skip: !databaseUrl
       assert.equal(current.length, 1);
       assert.equal(current[0].version, "2",
         "BIGINT versions must be returned as decimal text for the Unity client");
+      const normalized = value => Object.fromEntries(Object.entries(value).sort(([a], [b]) => a.localeCompare(b)));
       assert.ok(
-        JSON.stringify(current[0].appearance) === JSON.stringify(paletteB) ||
-        JSON.stringify(current[0].appearance) === JSON.stringify(paletteC),
+        JSON.stringify(normalized(current[0].appearance)) === JSON.stringify(normalized(paletteB)) ||
+        JSON.stringify(normalized(current[0].appearance)) === JSON.stringify(normalized(paletteC)),
         "the persisted appearance must be one of the successful concurrent edits"
       );
 
