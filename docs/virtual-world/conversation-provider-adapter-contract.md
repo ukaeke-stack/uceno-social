@@ -104,7 +104,7 @@ The test harness must cover:
 11. No audio or facial activity after session end.
 12. Measured first-audio latency, interruption latency, audio/viseme drift, and recovery time on the target Android device.
 
-Use a fake deterministic provider only for automated contract tests. It is not a live integration and cannot satisfy the production AI gate.
+A fake deterministic provider only for automated contract tests is permitted. It is not a live integration and cannot satisfy the production AI gate.
 
 ## Provider selection gate
 
