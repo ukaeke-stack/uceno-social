@@ -130,3 +130,23 @@ The adapter is considered integrated only after a real provider completes an end
 - Does not capture microphone audio, synthesize/play audio, call a provider, retain transcripts, authorize agents, or execute world/business actions.
 
 This is source implementation only. It has not yet passed Unity compilation, deterministic C# lifecycle tests, real provider integration, face-rig validation or Android device profiling. The next source gate is to add automated tests for every state transition, sequence/session rejection, queue overflow, worker-thread submission, interruption generation invalidation, and idempotent teardown before wiring any real provider.
+
+
+## Deterministic coordinator test harness
+
+A standalone .NET 8 test harness now compiles the production coordinator and facial scheduler source files against minimal Unity API test doubles. It exercises production state/event logic without requiring a Unity Editor license or pretending to validate rendering, audio devices, scene integration, or Android performance.
+
+The current cases cover:
+- legal session lifecycle and duplicate sequence rejection;
+- foreign-session isolation and illegal state transitions;
+- worker-thread event ingress with main-thread state application;
+- bounded queue overflow and fail-closed behaviour;
+- interruption invalidating a prior facial generation;
+- rejection of face frames from an obsolete utterance or generation;
+- idempotent session teardown.
+
+Run locally from the repository root:
+
+`dotnet run --project unity/UCENOVirtualWorld/Tests/AvatarConversationCoordinator/AvatarConversationCoordinator.Tests.csproj --configuration Release`
+
+The harness is deliberately not a replacement for Unity Test Framework tests or a Unity Editor compile. It verifies the coordinator's deterministic control logic against the actual checked-in production C# files, while Unity API behaviour is represented by minimal test doubles. Runtime scene, facial blendshape, audio scheduling and platform acceptance remain separate gates.
