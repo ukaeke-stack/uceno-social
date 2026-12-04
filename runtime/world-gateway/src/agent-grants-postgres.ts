@@ -76,7 +76,7 @@ export function createPostgresAgentPermissionGrantStore(
   return {
     async create(input) {
       validate(input);
-      const rows = await sql<GrantRow>`
+      const rows = await sql<GrantRow[]>`
         INSERT INTO virtual_world_agent_permission_grants (
           grant_id, agent_id, owner_user_id, world_ids, capabilities, resource_ids,
           issued_at, expires_at
@@ -97,7 +97,7 @@ export function createPostgresAgentPermissionGrantStore(
     },
     async loadForOwner(grantId, authenticatedOwnerUserId) {
       if (!nonEmpty(grantId) || !nonEmpty(authenticatedOwnerUserId)) return null;
-      const rows = await sql<GrantRow>`
+      const rows = await sql<GrantRow[]>`
         SELECT grant_id AS "grantId", agent_id AS "agentId",
           owner_user_id AS "ownerUserId", world_ids AS "worldIds",
           capabilities AS "capabilities", resource_ids AS "resourceIds",
