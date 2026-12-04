@@ -216,3 +216,11 @@ Implement the account-level avatar identity/default-selection contract only afte
 - No Unity import, prefab creation, Addressables configuration, migration, production deployment, or APK build was performed.
 
 **Plan 6 asset gate remains blocked.** The next actual Unity-side deliverables are: import the FBX and commit its generated metadata; review the observed rig manifest and mesh/material/texture inventory; create a spawnable prefab with a stable Addressables entry; then run Unity 6000.3 and Android device validation. Do not fabricate prefab, metadata, GUID, animation, or Addressables records in source control to make repository checks pass.
+
+
+## 2026-12-04 — rig manifest accuracy correction
+
+- Code review found that `availableHumanBodyBones` was populated from every `HumanBodyBones` enum value, including bones not mapped by the imported avatar. That could mislead downstream creator UI or acceptance checks into treating unsupported bones as available.
+- Corrected the exporter to populate that field only from the avatar's observed mapped-bone list. The separate `humanoidBones` field remains the same observed list.
+- This is a source-level correctness fix only. It has not been compiled or executed in Unity; the generated manifest still does not exist until the FBX is imported and the Editor menu is run.
+- No runtime, device, prefab or Addressables gate is closed by this change.
