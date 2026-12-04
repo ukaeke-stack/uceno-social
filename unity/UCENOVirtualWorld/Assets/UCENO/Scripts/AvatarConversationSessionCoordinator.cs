@@ -182,6 +182,7 @@ namespace UCENO.VirtualWorld
                 case AvatarConversationEventType.ListeningStarted:
                     if (!CanTransitionFromActive()) return false;
                     activeUtteranceId = null;
+                    ResetFace();
                     SetState(AvatarConversationState.Listening);
                     SetListening(true);
                     return true;
