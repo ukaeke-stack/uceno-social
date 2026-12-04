@@ -3,10 +3,9 @@ using UnityEngine;
 namespace UCENO.VirtualWorld
 {
     /// <summary>
-    /// Thread-safe handoff from asynchronous speech/conversation providers to Unity.
-    /// Providers call SubmitFrame/SubmitReset from any thread; blendshape work is
-    /// applied on Unity's main thread before AvatarFacialAnimationDriver.LateUpdate.
-    /// The mailbox intentionally keeps only the newest frame per rendered frame.
+    /// Thread-safe latest-frame handoff for providers that do not need phoneme-accurate
+    /// DSP scheduling. Generation-aware submissions prevent callbacks from an interrupted
+    /// utterance from overwriting a newer utterance or a pending reset.
     /// </summary>
     [DisallowMultipleComponent]
     [DefaultExecutionOrder(100)]
@@ -16,7 +15,14 @@ namespace UCENO.VirtualWorld
         private AvatarFaceFrame pendingFrame;
         private bool hasPendingFrame;
         private bool resetPending;
+        private int generation = 1;
         private AvatarFacialAnimationDriver driver;
+
+        /// <summary>Current utterance generation. Capture before starting provider work.</summary>
+        public int CurrentGeneration
+        {
+            get { lock (gate) return generation; }
+        }
 
         private void Awake()
         {
@@ -26,9 +32,8 @@ namespace UCENO.VirtualWorld
         }
 
         /// <summary>
-        /// Submit the latest face state from a provider callback. Safe from worker threads.
-        /// Intermediate frames may be coalesced; use timestamped audio/viseme scheduling
-        /// when exact phoneme timing is required.
+        /// Compatibility submission for simple producers. Prefer the generation overload
+        /// whenever callbacks can outlive an utterance, cancellation, or reconnect.
         /// </summary>
         public void SubmitFrame(AvatarFaceFrame frame)
         {
@@ -40,14 +45,44 @@ namespace UCENO.VirtualWorld
             }
         }
 
-        /// <summary>Schedule a main-thread reset after interruption or disconnect.</summary>
-        public void SubmitReset()
+        /// <summary>
+        /// Submit only if the frame belongs to the currently active utterance.
+        /// Returns false for stale callbacks that arrived after interruption/reset.
+        /// Safe from worker threads.
+        /// </summary>
+        public bool SubmitFrame(AvatarFaceFrame frame, int frameGeneration)
+        {
+            lock (gate)
+            {
+                if (frameGeneration != generation || resetPending)
+                    return false;
+
+                pendingFrame = frame;
+                hasPendingFrame = true;
+                return true;
+            }
+        }
+
+        /// <summary>
+        /// Invalidate all callbacks from the previous utterance and queue a main-thread
+        /// facial reset. Capture the returned generation for the next utterance.
+        /// </summary>
+        public int InvalidateUtterance()
         {
             lock (gate)
             {
                 hasPendingFrame = false;
+                pendingFrame = default;
+                generation = generation == int.MaxValue ? 1 : generation + 1;
                 resetPending = true;
+                return generation;
             }
+        }
+
+        /// <summary>Schedule reset and invalidate outstanding provider callbacks.</summary>
+        public void SubmitReset()
+        {
+            InvalidateUtterance();
         }
 
         private void LateUpdate()
@@ -59,8 +94,8 @@ namespace UCENO.VirtualWorld
             bool applyReset;
             lock (gate)
             {
-                applyFrame = hasPendingFrame;
                 applyReset = resetPending;
+                applyFrame = hasPendingFrame && !applyReset;
                 if (applyFrame) frame = pendingFrame;
                 hasPendingFrame = false;
                 resetPending = false;
