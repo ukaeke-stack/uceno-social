@@ -36,6 +36,13 @@ static class Tests
             .Invoke(coordinator, null);
     }
 
+    private static void TickScheduler(AvatarTimestampedFaceFrameScheduler scheduler)
+    {
+        typeof(AvatarTimestampedFaceFrameScheduler)
+            .GetMethod("LateUpdate", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .Invoke(scheduler, null);
+    }
+
     private static AvatarConversationEvent Event(string session, long sequence, AvatarConversationEventType type, string utterance = null, int generation = 0)
         => new() { SessionId = session, Sequence = sequence, Type = type, UtteranceId = utterance, FaceGeneration = generation };
 
@@ -54,6 +61,10 @@ static class Tests
         ListeningStartedCancelsActiveUtterance();
         ProviderErrorFailsClosed();
         TeardownIsIdempotent();
+        SchedulerRejectsInvalidAndExpiredTimestamps();
+        SchedulerAppliesFramesInDspOrder();
+        SchedulerResetDiscardsQueuedFrames();
+        SchedulerCapacityIsBounded();
         Console.WriteLine($"RESULT: {passed} deterministic coordinator tests passed.");
         return 0;
     }
@@ -227,6 +238,67 @@ static class Tests
         c.CloseSession();
         Assert(scheduler.CurrentGeneration == generation, "closing an already faulted session is idempotent");
         Pass(nameof(ProviderErrorFailsClosed));
+    }
+
+    private static void SchedulerRejectsInvalidAndExpiredTimestamps()
+    {
+        var (_, scheduler, _) = CreateWithFaceDriver();
+        int generation = scheduler.CurrentGeneration;
+        Assert(!scheduler.SubmitFrameAtDspTime(default, double.NaN, generation), "NaN timestamp rejected");
+        Assert(!scheduler.SubmitFrameAtDspTime(default, double.PositiveInfinity, generation), "infinite timestamp rejected");
+        AudioSettings.dspTime = 10;
+        TickScheduler(scheduler);
+        Assert(!scheduler.SubmitFrameAtDspTime(default, 10, generation), "already-observed timestamp rejected");
+        Assert(!scheduler.SubmitFrameAtDspTime(default, 9, generation), "expired timestamp rejected");
+        Pass(nameof(SchedulerRejectsInvalidAndExpiredTimestamps));
+    }
+
+    private static void SchedulerAppliesFramesInDspOrder()
+    {
+        var (_, scheduler, driver) = CreateWithFaceDriver();
+        AudioSettings.dspTime = 20;
+        int generation = scheduler.CurrentGeneration;
+        var later = new AvatarFaceFrame { Viseme = AvatarViseme.O, VisemeWeight = 0.9f };
+        var earlier = new AvatarFaceFrame { Viseme = AvatarViseme.A, VisemeWeight = 0.4f };
+        Assert(scheduler.SubmitFrameAtDspTime(later, 22, generation), "later frame queued first");
+        Assert(scheduler.SubmitFrameAtDspTime(earlier, 21, generation), "earlier frame inserted in timestamp order");
+        AudioSettings.dspTime = 21;
+        TickScheduler(scheduler);
+        Assert(driver.LastFrame.Viseme == AvatarViseme.A, "only due earlier frame is applied at its DSP time");
+        Assert(scheduler.BufferedFrameCount == 1, "future frame remains buffered");
+        AudioSettings.dspTime = 22;
+        TickScheduler(scheduler);
+        Assert(driver.LastFrame.Viseme == AvatarViseme.O, "later frame applies at its own DSP time");
+        Assert(scheduler.BufferedFrameCount == 0, "due frame queue drains");
+        Pass(nameof(SchedulerAppliesFramesInDspOrder));
+    }
+
+    private static void SchedulerResetDiscardsQueuedFrames()
+    {
+        var (_, scheduler, driver) = CreateWithFaceDriver();
+        AudioSettings.dspTime = 30;
+        int generation = scheduler.CurrentGeneration;
+        var frame = new AvatarFaceFrame { Viseme = AvatarViseme.O, VisemeWeight = 1f };
+        Assert(scheduler.SubmitFrameAtDspTime(frame, 31, generation), "frame queued before reset");
+        scheduler.SubmitReset();
+        Assert(scheduler.BufferedFrameCount == 0, "reset immediately clears buffered frames");
+        Assert(!scheduler.SubmitFrameAtDspTime(frame, 32, generation), "old generation rejected after reset");
+        TickScheduler(scheduler);
+        Assert(driver.ResetCount > 0, "reset is applied on scheduler update");
+        Pass(nameof(SchedulerResetDiscardsQueuedFrames));
+    }
+
+    private static void SchedulerCapacityIsBounded()
+    {
+        var (_, scheduler, _) = CreateWithFaceDriver();
+        AudioSettings.dspTime = 40;
+        int generation = scheduler.CurrentGeneration;
+        for (int i = 1; i <= 256; i++)
+            Assert(scheduler.SubmitFrameAtDspTime(default, 40 + i, generation), "scheduler accepts frames up to capacity");
+        Assert(scheduler.BufferedFrameCount == 256, "buffer never exceeds configured capacity");
+        Assert(!scheduler.SubmitFrameAtDspTime(default, 400, generation), "frame beyond capacity and ordering horizon rejected");
+        Assert(scheduler.BufferedFrameCount == 256, "overflow cannot grow memory without bound");
+        Pass(nameof(SchedulerCapacityIsBounded));
     }
 
     private static void TeardownIsIdempotent()
