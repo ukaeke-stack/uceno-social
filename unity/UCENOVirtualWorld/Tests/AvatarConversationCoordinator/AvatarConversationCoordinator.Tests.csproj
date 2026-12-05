@@ -9,5 +9,6 @@
   <ItemGroup>
     <Compile Include="../../Assets/UCENO/Scripts/AvatarConversationSessionCoordinator.cs" Link="Production/AvatarConversationSessionCoordinator.cs" />
     <Compile Include="../../Assets/UCENO/Scripts/AvatarTimestampedFaceFrameScheduler.cs" Link="Production/AvatarTimestampedFaceFrameScheduler.cs" />
+    <Compile Include="../../Assets/UCENO/Scripts/AvatarSpeechDspTimeline.cs" Link="Production/AvatarSpeechDspTimeline.cs" />
   </ItemGroup>
 </Project>
