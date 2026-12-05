@@ -6,12 +6,14 @@ on:
       - 'scripts/validate_uceno_building_intake.py'
       - 'scripts/tests/test_validate_uceno_building_intake.py'
       - '.github/workflows/uceno-building-intake.yml'
+      - 'assets/virtual-world/intake/**'
   push:
     branches: ['feature/**']
     paths:
       - 'scripts/validate_uceno_building_intake.py'
       - 'scripts/tests/test_validate_uceno_building_intake.py'
       - '.github/workflows/uceno-building-intake.yml'
+      - 'assets/virtual-world/intake/**'
   workflow_dispatch:
 permissions:
   contents: read
@@ -28,3 +30,5 @@ jobs:
         run: python -m compileall -q scripts/validate_uceno_building_intake.py scripts/tests/test_validate_uceno_building_intake.py
       - name: Test provider-neutral building intake rules
         run: python -m unittest scripts.tests.test_validate_uceno_building_intake -v
+      - name: Validate registered Tevy whole-building candidates
+        run: python scripts/validate_uceno_building_intake.py --source-root . assets/virtual-world/intake/tevy-whole-building-candidates.json
