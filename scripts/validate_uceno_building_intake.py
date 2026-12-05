@@ -24,7 +24,9 @@ BUILDING_TERMS = (
 REJECT_TERMS = (
     "modular", "facade", "façade", "panel", "module", "kit", "component",
     "section", "wall", "door", "window", "roof", "stair", "fence", "canopy",
-    "shopfront", "shop front", "fire escape", "staging tower", "chair", "desk",\n    "table", "bench", "furniture", "shelf", "cabinet", "lamp", "bollard",\n    "paving", "tile", "curb", "road barrier",
+    "shopfront", "shop front", "fire escape", "staging tower", "chair", "desk",
+    "table", "bench", "furniture", "shelf", "cabinet", "lamp", "bollard",
+    "paving", "tile", "curb", "road barrier",
 )
 DOWNLOADED_STATES = {"downloaded_verified", "technical_review_passed"}
 
