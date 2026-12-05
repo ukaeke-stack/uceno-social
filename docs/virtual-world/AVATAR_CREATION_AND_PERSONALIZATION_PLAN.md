@@ -243,3 +243,12 @@ Implement the account-level avatar identity/default-selection contract only afte
 - Local Node validation of the parser logic passed 6/6 cases. This was a focused parser harness, not a full repository test run. GitHub Actions was triggered for the resulting PR head; at the time of this note, three jobs were still running and two source-contract jobs had passed.
 - Latest source commit at note creation: `2435187de59f4832118d89d9310ee6c9b38be9e0`. PR #74 remains open, draft and unmerged. No merge, migration, deployment, Unity build/import, Addressables publication or APK build was performed.
 - This closes an API request-size/shape validation gap only. It does not close the missing genuine wardrobe prefab catalogue, Unity runtime, cross-world identity or Android device acceptance gates.
+
+
+## 2026-12-05 — database-level wardrobe slot integrity
+
+- The wardrobe PUT API already checks that an owned, enabled catalogue item belongs to the requested slot. The database schema, however, only constrained the equipped row's slot to the allowed slot names and its item to the user's inventory. A different future writer could therefore persist an owned item under the wrong slot while bypassing the API.
+- Added migration `040_avatar_wardrobe_slot_integrity.sql`: a unique catalogue key on `(item_id, slot)` and a composite foreign key from equipped `(item_id, slot)` to that catalogue pair.
+- The new foreign key is `NOT VALID` so pre-existing data does not unexpectedly block the migration. PostgreSQL still enforces the constraint for new inserts and updates. Existing rows must be audited and the constraint validated before claiming historical data integrity.
+- This migration is committed as source only. It has **not** been applied to any database. Before applying it, inspect existing equipped rows for slot/catalogue mismatches; repair only with an explicit data-correction decision, then validate the constraint.
+- This strengthens the database invariant but does not complete Plan 6 or unblock the genuine Unity asset/runtime gates.
