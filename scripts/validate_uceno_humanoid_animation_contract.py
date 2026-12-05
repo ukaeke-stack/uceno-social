@@ -288,6 +288,7 @@ for token in (
     "SchedulerAppliesFramesInDspOrder",
     "SchedulerResetDiscardsQueuedFrames",
     "SchedulerCapacityIsBounded",
+    "SchedulerCapacityPreservesEarlierFrames",
 ):
     require(token in conversation_tests, "deterministic conversation test case is missing: " + token)
 print("- Deterministic conversation lifecycle test cases are present.")
