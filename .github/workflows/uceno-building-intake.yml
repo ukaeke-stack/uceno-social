@@ -32,3 +32,5 @@ jobs:
         run: python -m unittest scripts.tests.test_validate_uceno_building_intake -v
       - name: Validate registered Tevy whole-building candidates
         run: python scripts/validate_uceno_building_intake.py --source-root . assets/virtual-world/intake/tevy-whole-building-candidates.json
+      - name: Validate registered Rail Island whole-building candidates
+        run: python scripts/validate_uceno_building_intake.py --source-root . assets/virtual-world/intake/rail-island-whole-building-candidates.json
