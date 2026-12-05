@@ -1,0 +1,30 @@
+name: UCENO whole-building asset intake
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'scripts/validate_uceno_building_intake.py'
+      - 'scripts/tests/test_validate_uceno_building_intake.py'
+      - '.github/workflows/uceno-building-intake.yml'
+  push:
+    branches: ['feature/**']
+    paths:
+      - 'scripts/validate_uceno_building_intake.py'
+      - 'scripts/tests/test_validate_uceno_building_intake.py'
+      - '.github/workflows/uceno-building-intake.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  intake-validation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Compile intake validator and tests
+        run: python -m compileall -q scripts/validate_uceno_building_intake.py scripts/tests/test_validate_uceno_building_intake.py
+      - name: Test provider-neutral building intake rules
+        run: python -m unittest scripts.tests.test_validate_uceno_building_intake -v
