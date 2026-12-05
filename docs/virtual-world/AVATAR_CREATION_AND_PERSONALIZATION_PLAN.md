@@ -261,3 +261,20 @@ Implement the account-level avatar identity/default-selection contract only afte
 - The audit does not modify production data. Migration 040 remains unapplied; do not apply it until the target database has been checked and any mismatch repair is explicitly reviewed.
 - If the detail query returns zero rows after migration 040 is applied, validate the historical constraint with the documented `ALTER TABLE ... VALIDATE CONSTRAINT` statement.
 - This adds a safer operational path for the wardrobe database invariant. It does not close avatar identity/default selection, approved asset catalogue, Unity import/runtime, or cross-device acceptance.
+
+
+## 2026-12-05 — account-level avatar identity contract
+
+Implemented the first server-side identity-selection slice on the Plan 6 branch:
+
+- Added migration `041_account_avatar_identity.sql` with an approved-character catalogue and one default character identity per UCENO user.
+- The catalogue is deliberately empty and characters are disabled by default. A character becomes selectable only after the release process inserts and enables a reviewed, licensed, imported asset with a real Addressables key and rig profile. No placeholder catalogue rows were seeded.
+- Added authenticated `GET/PUT /api/worlds/[worldId]/avatar-identity`. The world route is an authentication boundary; the selected identity is stored by UCENO account, not by world.
+- GET returns the account's current enabled character and up to 100 enabled character choices. PUT only accepts an enabled catalogue character.
+- Saves use optimistic version checks; concurrent stale writes return HTTP 409. Invalid or disabled character IDs return HTTP 422. Payloads are strict, UTF-8 validated, and limited to 1 KiB.
+- Added parser tests for valid first selection, subsequent versioned selection, unknown fields, invalid IDs, unsafe versions, oversized streams, malformed JSON, and invalid UTF-8.
+
+Operational boundaries:
+- Migration 041 has been committed but has NOT been applied to production.
+- No character is selectable until the approved catalogue is populated after genuine asset import and review.
+- This slice establishes persistence and API contract only. Unity client integration, first-time onboarding UI, avatar spawning, cross-world/two-device acceptance, rig validation, and Android runtime tests remain open.
