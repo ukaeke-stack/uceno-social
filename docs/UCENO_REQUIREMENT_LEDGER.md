@@ -293,3 +293,14 @@
 - These results verify the exact PR #78 head above only. PR #78 remains open/draft/unmerged, as do stacked PRs #75–#77. GitHub's mergeable flag is not merge approval and does not resolve dependency order.
 - No migrations 040–042 were applied; no production deployment, provider activation, APK build, or live AI endpoint verification occurred.
 - **Plan 7 remains IN PROGRESS — NOT COMPLETE.** The next critical dependency is identifying and verifying the actual social/mobile authenticated-session mechanism before adding an AI HTTP/WebSocket route. The existing gateway token is scoped to Unity clients and world membership; it is not yet accepted as general social-app authentication.
+
+
+### 2026-12-05 Plan 7 — Social session bridge verification boundary
+
+- Inspected the actual UCENO Social authentication implementation: `lib/session.ts` signs an HttpOnly `uceno_session` cookie using HS256 and `SESSION_SECRET`; `readSession()` verifies the signature, checks the subject against the users table, and rejects disabled or currently suspended accounts.
+- Confirmed that the Social cookie is not a gateway bearer token. The world gateway separately uses `WORLD_TOKEN_SECRET` and issuer/audience claims for Unity world-client tokens. These credentials and token classes must not be conflated.
+- Added `verifySocialSessionAssertion` as a gateway-side verifier for a dedicated, short-lived server-to-server assertion: HS256 only, issuer `uceno-social`, audience `uceno-agent-runtime`, exact `agent-runtime` scope, UUID subject and JTI, maximum 60-second lifetime, and strict expiry/age checks. Invalid assertions fail closed without exposing verification details.
+- Added automated tests for valid assertions, wrong signing keys, wrong scope, malformed identities, overlong lifetime, expired/future-issued tokens, and malformed/oversized inputs. Included the test in the gateway activity test command so the normal gateway CI build compiles it and executes it.
+- **Not yet integrated:** no Social API route mints this assertion after `readSession()`; no gateway HTTP route consumes it; no replay store/one-time JTI enforcement exists; no provider is reachable through this bridge. The verifier alone does not authenticate live AI requests.
+- **Configuration dependency:** a gateway-side verifier must receive the same high-entropy `SESSION_SECRET` as Social, provisioned as a server-side secret in the gateway deployment. Do not add it to source control, client builds, or Unity configuration. Production secret provisioning is not performed by this change.
+- Plan 7 remains **IN PROGRESS — NOT COMPLETE**. Next: implement a Social-side assertion issuer that calls `readSession()` first, then a gateway route with replay protection, request limits, and verified grant/consent/audit/provider composition. Do not activate providers or deploy migrations from this branch.
