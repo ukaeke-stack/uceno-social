@@ -304,3 +304,12 @@
 - **Not yet integrated:** no Social API route mints this assertion after `readSession()`; no gateway HTTP route consumes it; no replay store/one-time JTI enforcement exists; no provider is reachable through this bridge. The verifier alone does not authenticate live AI requests.
 - **Configuration dependency:** a gateway-side verifier must receive the same high-entropy `SESSION_SECRET` as Social, provisioned as a server-side secret in the gateway deployment. Do not add it to source control, client builds, or Unity configuration. Production secret provisioning is not performed by this change.
 - Plan 7 remains **IN PROGRESS — NOT COMPLETE**. Next: implement a Social-side assertion issuer that calls `readSession()` first, then a gateway route with replay protection, request limits, and verified grant/consent/audit/provider composition. Do not activate providers or deploy migrations from this branch.
+
+
+### 2026-12-05 Plan 7 — server-only Social assertion issuer foundation
+
+- Added `lib/agent-session-assertion.ts` on the stacked issuer branch. It calls the existing `readSession()` function itself before minting, so the HttpOnly Social cookie is verified and the current user account status is checked before an assertion can exist.
+- The assertion uses the gateway verifier's exact issuer (`uceno-social`), audience (`uceno-agent-runtime`), HS256 algorithm and `agent-runtime` scope. It carries the authenticated UUID subject, a fresh UUID JTI, and a 45-second expiry (shorter than the verifier's 60-second maximum).
+- The module is marked server-only, reads only the existing `SESSION_SECRET`, and rejects missing/short secrets. It does not expose the Social cookie, accept a client-supplied user ID, or use the Unity world-token secret.
+- **Integration remains intentionally incomplete:** no route or browser response exposes this assertion; no Social-to-gateway server proxy calls it yet; the gateway does not yet consume assertions or persist one-time JTIs. Do not wire a client-visible bearer endpoint. Next work must connect this issuer only through a server-to-server request path and add replay protection before any AI route can invoke providers.
+- This is a source increment pending exact-head CI. No production secret was provisioned, migration applied, deployment made, provider enabled or APK built. Plan 7 remains **IN PROGRESS — NOT COMPLETE**.
