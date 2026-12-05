@@ -313,3 +313,12 @@
 - The module is marked server-only, reads only the existing `SESSION_SECRET`, and rejects missing/short secrets. It does not expose the Social cookie, accept a client-supplied user ID, or use the Unity world-token secret.
 - **Integration remains intentionally incomplete:** no route or browser response exposes this assertion; no Social-to-gateway server proxy calls it yet; the gateway does not yet consume assertions or persist one-time JTIs. Do not wire a client-visible bearer endpoint. Next work must connect this issuer only through a server-to-server request path and add replay protection before any AI route can invoke providers.
 - This is a source increment pending exact-head CI. No production secret was provisioned, migration applied, deployment made, provider enabled or APK built. Plan 7 remains **IN PROGRESS — NOT COMPLETE**.
+
+
+### 2026-12-05 Plan 7 — one-time assertion replay persistence
+
+- Added migration 043 for a UUID-keyed consumed-assertion table with owner, expiry and consumption timestamp. Duplicate assertion IDs are rejected by the primary key; PUBLIC mutation privileges are revoked. Expired-row cleanup is reserved for a separate maintenance role.
+- Added an atomic PostgreSQL adapter using `INSERT ... ON CONFLICT DO NOTHING RETURNING`. A first consumption returns true; a duplicate returns false; invalid UUIDs/expired assertions fail closed; database errors propagate and must prevent request processing.
+- Added tests for atomic insertion, duplicate replay rejection, invalid/expired inputs and database failure. Included the test in the gateway activity test command.
+- **Not yet wired:** the gateway HTTP handler does not yet call this store. The verifier and replay adapter must be composed so verification happens first and JTI consumption happens before any grant/consent/audit/provider work. Migration 043 is not applied and database-role permissions are not configured.
+- Exact-head CI is pending. No production database changes, deployment, provider activation or APK build. Plan 7 remains **IN PROGRESS — NOT COMPLETE**.
