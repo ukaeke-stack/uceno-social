@@ -198,3 +198,13 @@
 - GitHub Actions run [47415382405](https://github.com/ukaeke-stack/uceno-social/actions/runs/47415382405) completed successfully on commit `a5636cbcecd186b9a9772dfed43a8dfa86839e95`; the harness output confirms 11 deterministic tests passed.
 - These are production-source control-logic tests using Unity API test doubles. They do not prove Unity Editor compilation, Animator/face-rig correctness, live speech-provider integration, audio-to-viseme drift, or Android runtime performance.
 - **Plan 8 remains In progress.** Next source/runtime gate remains Unity 6 Editor compilation and a genuine imported humanoid face-rig validation. Provider integration remains gated by Plan 7 server-side identity, permission, audit and consent enforcement.
+
+
+
+### Plan 8 continuation — DSP scheduler regression verification — 2026-12-05
+
+- Expanded the deterministic .NET harness from 15 to **16 passing cases** with `SchedulerCapacityPreservesEarlierFrames`.
+- The new case fills the 256-frame queue, submits an earlier playback timestamp, verifies that the scheduler evicts the farthest-future frame rather than the nearer frames, and confirms that the earlier frame is applied at its target DSP time.
+- GitHub Actions run [47488296632](https://github.com/ukaeke-stack/uceno-social/actions/runs/47488296632), run 672, completed successfully on commit `184f120644c5c9bf401ace810ed5b467c648e794`. The source-contract check passed and the harness reported 16/16 tests passed.
+- The source validator still correctly reports **zero imported animation FBXs** and no provenance manifest. No imported animation library or visual acceptance is claimed.
+- **Plan 8 remains In progress.** The next hard gate is not another mock-only test: it is Unity 6 compilation and actual imported humanoid/audio playback validation. No real audio provider, audio clip scheduler integration, Android profiling, or face-rig visual acceptance exists yet. Provider integration remains gated by Plan 7 identity, permission, audit and consent enforcement.
