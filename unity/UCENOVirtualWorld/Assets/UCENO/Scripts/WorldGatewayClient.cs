@@ -903,7 +903,10 @@ namespace UCENO.VirtualWorld
             {
                 if (packet.districtId == pendingDistrictId && packet.nonce == pendingDistrictNonce)
                 {
-                    if (!string.IsNullOrEmpty(pendingDistrictResidentLabel))
+                    // A retry may be acknowledging content that is already the active
+                    // district. Cancellation must not release the active district's lease.
+                    if (!string.IsNullOrEmpty(pendingDistrictResidentLabel) &&
+                        pendingDistrictResidentLabel != activeDistrictLabel)
                         contentDelivery?.ReleaseContent(pendingDistrictResidentLabel);
                     pendingDistrictResidentLabel = "";
                     pendingDistrictId = "";
