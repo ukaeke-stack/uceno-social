@@ -8,7 +8,8 @@ CREATE TABLE IF NOT EXISTS avatar_character_catalog (
     CHECK (length(display_name) BETWEEN 1 AND 80),
   asset_key TEXT NOT NULL
     CHECK (asset_key ~ '^[A-Za-z0-9_/-]{1,160}$')
-    CHECK (asset_key !~ '(^|/)\.\.?( /|$)'),
+    CHECK (asset_key !~ '(^|/)\.\.?(/|$)')
+    CHECK (asset_key !~ '//|^/|/$'),
   asset_version INTEGER NOT NULL DEFAULT 1
     CHECK (asset_version > 0),
   rig_profile TEXT NOT NULL
