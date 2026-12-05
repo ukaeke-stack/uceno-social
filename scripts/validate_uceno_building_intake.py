@@ -16,7 +16,7 @@ from typing import Any
 from urllib.parse import urlparse
 
 BUILDING_TERMS = (
-    "building", "house", "villa", "apartment", "tower", "office", "hotel",
+    "building", "house", "villa", "cottage", "apartment", "tower", "office", "hotel",
     "campus", "terminal", "factory", "warehouse", "school", "hospital",
     "library", "museum", "market", "mosque", "church", "arena", "station",
     "resort", "lodge", "theatre", "theater", "civic centre", "civic center",
