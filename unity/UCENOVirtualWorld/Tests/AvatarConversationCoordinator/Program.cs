@@ -66,6 +66,8 @@ static class Tests
         SchedulerResetDiscardsQueuedFrames();
         SchedulerCapacityIsBounded();
         SchedulerCapacityPreservesEarlierFrames();
+        SpeechTimelineMapsOffsetsToScheduledAudioClock();
+        SpeechTimelineRejectsMalformedChunksAtomically();
         Console.WriteLine($"RESULT: {passed} deterministic coordinator tests passed.");
         return 0;
     }
@@ -319,6 +321,45 @@ static class Tests
         TickScheduler(scheduler);
         Assert(scheduler.BufferedFrameCount == 255, "priority frame remains first and is applied at its target time");
         Pass(nameof(SchedulerCapacityPreservesEarlierFrames));
+    }
+
+    private static void SpeechTimelineMapsOffsetsToScheduledAudioClock()
+    {
+        var (_, scheduler, driver) = CreateWithFaceDriver();
+        AudioSettings.dspTime = 50;
+        int generation = scheduler.CurrentGeneration;
+        var frames = new[]
+        {
+            new AvatarFaceFrame { Viseme = AvatarViseme.A, VisemeWeight = 0.3f },
+            new AvatarFaceFrame { Viseme = AvatarViseme.O, VisemeWeight = 0.8f }
+        };
+        var offsets = new[] { 0.1d, 0.25d };
+        Assert(AvatarSpeechDspTimeline.SubmitChunk(scheduler, frames, offsets, 50d, generation) == 2,
+            "both frames map onto the scheduled audio DSP start");
+        AudioSettings.dspTime = 50.1d;
+        TickScheduler(scheduler);
+        Assert(driver.LastFrame.Viseme == AvatarViseme.A, "first viseme aligns to audio-relative offset");
+        AudioSettings.dspTime = 50.25d;
+        TickScheduler(scheduler);
+        Assert(driver.LastFrame.Viseme == AvatarViseme.O, "second viseme aligns to its audio-relative offset");
+        Pass(nameof(SpeechTimelineMapsOffsetsToScheduledAudioClock));
+    }
+
+    private static void SpeechTimelineRejectsMalformedChunksAtomically()
+    {
+        var (_, scheduler, _) = CreateWithFaceDriver();
+        AudioSettings.dspTime = 60;
+        int generation = scheduler.CurrentGeneration;
+        var frames = new[] { default(AvatarFaceFrame), default(AvatarFaceFrame) };
+        Assert(AvatarSpeechDspTimeline.SubmitChunk(scheduler, frames, new[] { 0.2d, 0.1d }, 60d, generation) == 0,
+            "non-monotonic offsets reject the entire chunk");
+        Assert(scheduler.BufferedFrameCount == 0, "invalid chunk cannot partially enqueue frames");
+        Assert(AvatarSpeechDspTimeline.SubmitChunk(scheduler, frames, new[] { 0d, double.NaN }, 60d, generation) == 0,
+            "non-finite offset rejects the entire chunk");
+        Assert(scheduler.BufferedFrameCount == 0, "malformed timestamp leaves scheduler untouched");
+        Assert(AvatarSpeechDspTimeline.SubmitChunk(scheduler, frames, new[] { 0.1d, 0.2d }, 60d, generation + 1) == 0,
+            "stale generation cannot enqueue chunk frames");
+        Pass(nameof(SpeechTimelineRejectsMalformedChunksAtomically));
     }
 
     private static void TeardownIsIdempotent()
