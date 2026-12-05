@@ -284,6 +284,10 @@ for token in (
     "ListeningStartedCancelsActiveUtterance",
     "ProviderErrorFailsClosed",
     "TeardownIsIdempotent",
+    "SchedulerRejectsInvalidAndExpiredTimestamps",
+    "SchedulerAppliesFramesInDspOrder",
+    "SchedulerResetDiscardsQueuedFrames",
+    "SchedulerCapacityIsBounded",
 ):
     require(token in conversation_tests, "deterministic conversation test case is missing: " + token)
 print("- Deterministic conversation lifecycle test cases are present.")
