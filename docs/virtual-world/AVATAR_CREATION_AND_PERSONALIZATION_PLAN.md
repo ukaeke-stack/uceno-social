@@ -1,0 +1,292 @@
+# UCENO Avatar Creation and Personalization — Plan 6
+
+**Status:** In progress — partial source implementation; not complete or runtime-verified  
+**Workstream boundary:** Avatar creation, appearance customization, wardrobe, account identity continuity, and avatar presentation. Do not expand into unrelated AI-provider, city, marketplace, or social features.
+
+## Completion definition
+
+A signed-in UCENO user can create or select a humanoid avatar, customize its supported appearance, save it to the UCENO account, and see the same avatar consistently in every supported world and on another device. The avatar must use approved, properly licensed character assets and a compatible rig. Appearance changes must not corrupt another avatar, bypass wardrobe ownership, or silently substitute missing assets.
+
+## Existing implementation found during the Plan 6 audit
+
+The Unity foundation branch already contains:
+
+- `AvatarAppearanceProfile`: per-avatar material-property-block tinting for skin, hair, top, trousers, and shoes. It avoids instantiating materials and only changes semantically named material slots.
+- `AvatarCustomizationHud`: five palette categories, local PlayerPrefs persistence, and a basic in-world customization panel.
+- `AvatarAppearanceSyncClient`: authenticated account load/save through the world appearance API.
+- `db/migrations/026_user_avatar_appearance.sql`: one JSONB appearance record per user, with version and size constraint.
+- `app/api/worlds/[worldId]/appearance/route.ts`: authenticated GET/PUT routes with strict five-channel hex-colour validation. The Plan 6 branch now also rejects unexpected envelope fields and rejects serialized request bodies over 4 KiB at the API boundary.
+- `AvatarWardrobeCatalog`, `AvatarWardrobeController`, `AvatarWardrobeHud`, and `AvatarWardrobeSyncClient`: catalogue-backed wardrobe slots, owned inventory, equipped selections, Addressables key/version checks, and server synchronization.
+- `db/migrations/027_avatar_wardrobe.sql` and `app/api/worlds/[worldId]/wardrobe/route.ts`: account inventory/equipment persistence and server-side ownership/slot validation.
+- `WorldGatewayClient` and gateway snapshot work carry the account appearance to remote avatars.
+- PR #68 adds facial-expression/viseme animation drivers and a timestamped face-frame scheduler. That work is an adjacent dependency for avatar presentation, not proof of a complete avatar creator.
+
+These are source-level capabilities. They do not establish that the character model has the required blendshapes, that wardrobe prefabs are available, or that the Unity scene/device renders the result correctly.
+
+## Gaps that prevent completion
+
+1. **Creation flow:** a reversible palette-edit session is now wired into the existing customization HUD with preview, undo, redo, reset, confirm, cancel/restore, and conflict-safe cancel/reload behavior. It is not yet a complete first-time avatar creation flow: there is no account-level avatar existence/default-selection contract, no avatar asset selection/spawn lifecycle, and no dedicated onboarding gate before world entry.
+2. **Geometry customization:** current appearance persistence is five colour values. It does not yet provide validated body proportions, face shape, eye/nose/mouth/jaw controls, age-neutral stylization controls, or other rig-backed morph parameters.
+3. **Hair and accessories:** wardrobe code supports slots, but no complete, visually approved, production wardrobe catalogue or real imported hair/accessory prefab set has been evidenced.
+4. **Character asset quality:** the default FBX and parameter file exist on the foundation branch, but the audit has not established photorealistic visual quality, rig compatibility, facial blendshape coverage, animation retargeting quality, licence acceptance, or Android performance.
+5. **Cross-world identity:** source paths exist for account persistence and gateway snapshots, but full cross-world and multi-device integration has not been proven with two authenticated sessions.
+6. **UI quality/accessibility:** the current palette HUD uses Unity IMGUI and is a basic control surface, not a finished avatar-creation experience. It needs a proper responsive, accessible creator flow with a live preview and clear save/error states.
+7. **Validation:** the source checks do not replace Unity Editor compilation, imported-rig inspection, visual review, runtime interaction tests, or physical Android profiling.
+
+## Implementation sequence
+
+### A. Stabilize the existing account contract
+- Define a versioned appearance document with explicit schema version, validated colour fields, optional rig-backed morph parameters, and equipped item identifiers.
+- Keep server validation allow-listed and bounded; reject unknown keys, NaN/infinite/out-of-range morph values, unsupported schema versions, and oversized payloads.
+- Preserve backward compatibility with existing five-colour records.
+- Ensure a failed save never reports success or silently loses the pending local selection.
+- Test ownership and slot constraints against the real PostgreSQL schema.
+
+### B. Build the actual creator workflow
+- First-time users enter a dedicated creator before world entry if no avatar exists.
+- Provide live preview, category navigation, reset, randomize, undo/redo, cancel, and explicit save/confirm.
+- Separate appearance editing from wardrobe inventory/equipment.
+- Support accessible touch targets, keyboard/gamepad navigation where available, safe-area layout, and clear loading/offline/error states.
+- Do not ship controls for morphs unless the approved avatar rig actually exposes and validates the corresponding blendshapes/bones.
+
+### C. Complete visual customization
+- Add rig-backed face and body morphs only after inspecting the actual imported character rig.
+- Add hairstyle and accessory choices through licensed, versioned Addressables prefabs.
+- Keep skin/hair/clothing materials physically plausible; colour tinting must not be presented as texture/material replacement.
+- Validate clipping, skinning, deformation, hair attachment, animation compatibility, and LOD behavior.
+
+### D. Verify identity continuity
+- Load the same account avatar in two worlds and on a second device/session.
+- Verify movement snapshots and remote-avatar rendering use the same saved appearance.
+- Verify logout/account switching cannot leak the previous account's appearance.
+- Verify unavailable or stale wardrobe content fails closed without substituting a different item.
+
+### E. Release evidence
+- Unit and API validation for schema, authorization, bounds, versioning, and wardrobe ownership.
+- PostgreSQL integration tests for persistence, concurrent saves, and account isolation.
+- Unity Editor compilation and rig/import validation.
+- Visual acceptance on the target humanoid asset.
+- Android device tests for touch UX, memory, frame time, downloads/cache, reconnect, and cross-session identity.
+- No Plan 6 completion claim until all applicable evidence is attached and critical/high defects are resolved.
+
+## Dependencies and constraints
+
+- Requires an approved humanoid asset with a documented licence, humanoid rig, facial blendshapes, and usable animation retargeting.
+- Unity Editor/workstation access and licensing are still unverified; without them, import, rig inspection, visual QA, and device build verification cannot be completed.
+- Addressables content must be versioned and downloaded through the existing delivery system. Do not add large character assets to the startup APK or reduce their visual quality to make the APK smaller.
+- Do not create placeholder meshes, fake wardrobe catalogue rows, empty manifests, or source-only tests that claim runtime completion.
+- No production migration, deployment, APK build, or purchase of assets is authorized by this work item.
+
+## Current acceptance ledger
+
+| Capability | Status | Evidence boundary |
+|---|---|---|
+| Five-channel appearance tinting | Source implemented | Unity runtime/visual verification pending |
+| Local appearance persistence | Source implemented | Device persistence test pending |
+| Account appearance API/schema | Source implemented | Production migration state and PostgreSQL integration recheck pending |
+| Wardrobe ownership/equipment | Source implemented | Real catalogue assets and end-to-end runtime test pending |
+| Remote avatar appearance snapshots | Source implemented | Two-session runtime verification pending |
+| Facial animation foundation | In PR #68 | Source/CI only; real rig and live face-frame validation pending |
+| Reversible palette creator session (preview/undo/redo/reset/confirm/cancel) | Source implemented | Unity compile, interaction and device tests pending |\n| First-time avatar onboarding, asset selection and default-avatar lifecycle | Not implemented | Requires account contract, approved avatar assets and world-entry integration |
+| Face/body geometry morphs | Not implemented/verified | Requires actual rig capability inspection |
+| Approved hairstyles/accessories catalogue | Not verified | Requires licensed imported prefabs and visual approval |
+| Cross-world/multi-device identity | Not verified | Requires integrated runtime test |
+| Plan 6 overall | **IN PROGRESS** | Not eligible for completion |
+
+## Rig capability inspection — source audit update
+
+The foundation branch contains a real FBX file at `Assets/UCENO/Characters/Imported/UCENO_Default_Avatar.fbx` (GitHub reports 24,415,596 bytes), plus `uceno_default_avatar.params.json`. The parameter file specifies generator settings for age, muscle, weight, height, proportions, face shapes, speech shapes, eyes, hair, outfit and accessories. The `FreeAssetModelPostprocessor` also explicitly configures character imports as Unity Humanoid, creates the Avatar from the model, and enables blendshape import. This confirms the intended import configuration, not the actual imported FBX's resulting channel inventory or visual quality.
+
+**Important distinction:** these are generator/export parameters. They do not prove that the committed FBX contains corresponding runtime morph targets, facial blendshapes, or adjustable bones. The binary FBX has not been imported and inspected in Unity during this session.
+
+The existing `AvatarRigCompatibilityValidator` verifies a valid Humanoid skeleton and reports a limited set of facial channels, but it does not export a complete machine-readable inventory of every blendshape, renderer, mapped bone, triangle count, and animation clip.
+
+### Engineering change added in this update
+
+Added `AvatarRigCapabilityManifestExporter.cs` under the Unity Editor tools. It adds the menu action:
+
+`UCENO > Avatar > Export Rig Capability Manifest`
+
+When run inside the Unity Editor after importing the project, it reads the actual FBX import and writes:
+
+`Assets/UCENO/Characters/Generated/uceno_default_avatar.rig-capabilities.json`
+
+The report records:
+- Humanoid Avatar validity and mapped HumanBodyBones.
+- Skinned renderer and mesh names.
+- Vertex and triangle counts.
+- Every observed blendshape name per renderer.
+- Observed animation clip names.
+- Detected blink, eye-look, expression, jaw/mouth and speech-viseme channel candidates.
+
+The exporter is deliberately observational: it does not invent missing channels or infer runtime morph support from the generator parameter JSON. The name-based classifications are candidates that still require manual mapping and visual verification.
+
+**Validation status:** the Editor tool has been committed to the PR branch, but it has not been compiled or executed in Unity. No capability manifest has been generated yet. The FBX must not be accepted as production-ready based on this source change.
+
+## Appearance API concurrency protection — source change in this update
+
+The appearance save contract now carries the version returned by GET as `expectedVersion`. The server performs a compare-and-swap write: a first insert at version 0 uses a unique-key-safe `INSERT ... ON CONFLICT DO NOTHING`; later saves use an `UPDATE ... WHERE version = expectedVersion`. This keeps concurrent first-time creation safe as well as concurrent edits. A stale or competing save receives HTTP 409 and the current account version instead of silently overwriting another device's changes.
+
+The API returns the database BIGINT version as decimal text, avoiding JSON integer precision/coercion differences across JavaScript and Unity. The Unity client parses that value into a checked 64-bit integer.
+
+The Unity sync client now:
+- Loads and retains the account appearance version.
+- Includes that version in each save request and advances it only after a successful save response.
+- Stops queued saves after a 409 conflict instead of retrying with stale state.
+- Retains local palette changes before account loading completes, then syncs those edits after the account version is known.
+- Retries transient network/server failures after a delay, while keeping the local palette persisted on-device.
+- Exposes save/load status and an explicit reload action; the customization HUD tells the user another session changed the appearance and offers to reload the account copy.
+- Uses distinct save labels for device-only and account-backed sessions.
+
+The payload parser now requires exactly two envelope fields: the existing five-colour `appearance` object and a non-negative safe-integer `expectedVersion`. The focused Node test suite has been extended to reject missing, negative, fractional, unsafe, and string versions, in addition to its existing size/JSON/colour validation cases. The world-gateway CI web-build job now invokes `npm run test:unit` so these tests are part of PR validation.
+
+**Compatibility note:** the API request contract is now intentionally stricter. All in-repository appearance writes found in this workstream use the Unity sync client updated in the same PR. Any external or older client still sending only `{ appearance }` must be upgraded before this change is deployed.
+
+**Validation boundary (updated 2026-12-04):** eight focused parser test cases are present under `scripts/tests/avatar-appearance-payload.test.mjs` and run through `npm run test:unit`. The corrected CI workflow builds generated `runtime/world-gateway/dist` modules before the full unit suite. Commit `74d9031bfdc10bd3b973e38c4425c039357b46bc` passed the focused API/utility tests, the web application build, Unity source validation, the world-entry source contract, gateway build, PostgreSQL fencing and real-process failover. The PostgreSQL integration suite reported 140 passed and 0 failed; the avatar appearance compare-and-swap test passed, covering concurrent first creation, competing edits, stale-write rejection and account isolation. These are repository/CI results, not proof of Unity runtime behavior. The Unity C# changes still require Unity 6000.3 compilation, imported-rig inspection, visual validation and Android device testing. No production database, migration, deployment or APK build was touched.
+
+## Reversible creator session — source implementation update
+
+Added `AvatarCreatorSession.cs` and wired it into `AvatarCustomizationHud`. The existing palette controls now operate as a reversible editing transaction:
+
+- Opening the customization panel captures the current palette as the session baseline.
+- Swatch changes update the live preview without immediately persisting each intermediate state.
+- Undo and redo navigate a bounded 50-entry history; reset returns to the supported default palette.
+- Confirm commits the selected palette through the existing local persistence and account-sync path.
+- Cancel, closing the panel, or pressing the close shortcut restores the original palette without saving the preview.
+- If the account API reports a concurrent-save conflict, further preview edits and confirmation are blocked; the user must cancel the preview and explicitly reload the account appearance.
+
+This is a real improvement to the existing palette creator, not a claim that the complete avatar creation system is finished. It does not create/spawn a character, choose an avatar asset, support rig-backed geometry morphs, or define an account-level default avatar. The current UI remains Unity IMGUI and has not been compiled or run in Unity 6000.3. The new C# code is source-only until Unity Editor and Android runtime validation are available.
+
+## Updated next engineering task
+
+Run the exporter in Unity 6000.3 when Editor/workstation access is available, inspect the generated report, then build a rig-specific allow-listed morph/viseme mapping. Only after that should we implement body/face morph sliders and wire them into the account appearance API. Until then, keep unsupported morph controls out of the UI.
+
+
+## 2026-12-04 19:52 UTC — creator-session CI recheck
+
+- Latest PR #74 head at inspection: `6d14ac99a78f1fc15bc75fdf3b6a374f2261521f`.
+- The preceding spatial source-contract failure was traced to a stale assertion requiring the removed literal label `SAVE LOOK ON THIS DEVICE`. The current HUD uses the creator-session flow and exposes `CONFIRM LOOK`, `CANCEL AND RESTORE`, undo/redo/reset, and account conflict/reload behavior. Updated the contract to check those current workflow markers plus the creator-session begin/commit wiring. This avoids changing runtime UI merely to satisfy an obsolete text assertion.
+- Fresh CI on the corrected head completed successfully for UCENO World Gateway Tests (run 1951), World Entry Gateway Source Contract (run 145), World Gateway Activity Tests (run 2046), and UCENO World Gateway and Unity Client (run 2846). These results verify repository tests/source contracts and gateway/client build jobs only; they do not compile Unity C# in the Editor or prove visual/runtime/device behavior.
+- PR #74 remains open, draft and unmerged. GitHub reports mergeable, but the branch comparison remains diverged: 49 commits ahead and 7 behind `feature/uceno-unity-foundation`. Do not treat the mergeable flag as proof that the seven base-only commits have been reconciled. Inspect the actual changed files/semantics from those base-only commits and merge/rebase the current base before any merge decision; then rerun all required checks on the resulting head.
+- The avatar creation lifecycle is still not implemented: no account-level avatar existence/default-selection contract, no asset selection/spawn flow, and no dedicated first-time creator gate before world entry. Rig-backed morphs, approved hair/accessory assets, two-session cross-world identity testing, Unity Editor compilation, and Android device testing remain outstanding.
+- No migration, production deployment, Unity build, Addressables publication, or APK build was performed.
+
+### Next engineering action
+
+Implement the account-level avatar identity/default-selection contract only after reconciling the branch's seven base-only commits and reviewing the current world-entry/session APIs and migration sequence. Keep this additive and backward-compatible with existing five-channel appearance rows; do not infer avatar existence from an appearance row alone, because appearance is not an avatar asset/identity record.
+
+## 2026-12-04 — dependency reconciliation and identity-contract gate
+
+- Rechecked the branch comparison against `feature/uceno-unity-foundation`. The Plan 6 branch is 50 commits ahead and 7 behind. The seven base-only commits were inspected individually: all seven are city acquisition/geometry audit and requirement-ledger documentation commits. They do not change avatar APIs, avatar migrations, world-session authentication, or Unity avatar code. They still need to be incorporated before merge; this branch remains unmerged and no merge was attempted.
+- Re-read the actual account appearance migration, wardrobe migration, appearance API, and world-client session helper. Appearance is a per-user appearance document, not an avatar identity record. The wardrobe catalogue is intentionally empty/disabled until genuine licensed prefabs are imported and reviewed. The session helper authenticates a user within a requested world context; it does not establish that an avatar asset has been selected or provisioned.
+- The migration directory currently ends at `039_virtual_world_entry_context.sql`. There is no account-avatar identity/default-selection table or avatar asset catalogue in the inspected schema. Adding an identity API that accepts arbitrary asset keys now would allow clients to persist references to assets that are neither catalogued nor approved. Adding a fixed default asset key would also be unsupported: the FBX has not been imported, inspected, licensed/approved, or proven to spawn correctly.
+- **Engineering decision:** do not create an account-avatar record or world-entry gate that points to an unverified asset. The safe next prerequisite is an approved, imported humanoid asset with a stable Addressables key/version and verified Humanoid rig. Once that evidence exists, implement the identity/default-selection table and authenticated API additively, with the asset key constrained by a server-managed enabled catalogue; then wire first-time creator onboarding into world entry.
+- No migration, production deployment, Unity import/build, Addressables publication, APK build, or PR merge was performed. Plan 6 remains **IN PROGRESS**. The source-only palette/wardrobe implementation does not satisfy first-time avatar creation or identity continuity.
+
+## 2026-12-04 — humanoid source provenance and import-stability audit
+
+- Located and read `Assets/UCENO/Documentation/Ara3DGen/ASSETS_LICENSE.txt`. It states that the base mesh, morph targets, skeleton, skins, eyes, brows, lashes, hair, clothes and proxy meshes derive from MakeHuman and were released under CC0 1.0 in September 2020 by Data Collection AB, Joel Palmius and Jonas Hauquier. It also states Ara 3D Gen exports may be used commercially and non-commercially without attribution. This is useful provenance evidence for the source asset, but is not a substitute for checking the exact exported FBX contents and any separately sourced components.
+- The same license notice describes CMU Graphics Lab motion-capture animations as free for commercial use but not for direct resale, and specifies an acknowledgement. That condition must be carried into product credits/documentation if UCENO distributes those CMU-derived clips; do not treat the character CC0 notice as removing the animation attribution condition.
+- The checked-in default FBX is 24,415,596 bytes. Its parameter JSON requests medium detail, a game rig, face bones, face shapes, speech shapes and animations. These are generator settings, not measured polygon/texture quality or proof of the exported FBX's blendshape/bone inventory.
+- The repository tree contains no committed `UCENO_Default_Avatar.fbx.meta` alongside the FBX. Unity will create import metadata on import; until that metadata and an explicit stable Addressables address/asset version are committed and verified, the FBX is not ready to serve as a durable production avatar catalogue entry. Do not key account identity to a transient generated GUID.
+- The Editor postprocessor configures Humanoid import, blendshape import, mesh optimization and medium mesh compression. It is source configuration only; no Unity import result, rig manifest, material/texture inventory, Android memory profile, or visual review exists yet.
+- **Updated asset gate:** provenance is documented, but import identity, actual rig capabilities, final visual quality, textures/materials, prefab/spawn setup, and Addressables stability remain unverified. The approved-asset gate is therefore still blocked; no default avatar identity record should be provisioned yet.
+
+
+## 2026-12-04 20:03 UTC — latest-head CI and asset-tree recheck
+
+- Re-read the exact PR head `b93657c373a4f6ceb15ff826130e27a481b370c8` and its recursive Git tree.
+- Correction to the earlier 19:52 status: four pull-request workflow runs are now associated with this exact latest head, and all completed successfully: UCENO World Entry Gateway Source Contract (run 150), UCENO World Gateway Tests, World Gateway Activity Tests, and UCENO World Gateway and Unity Client. These are repository/gateway/client checks; they do not compile the Unity project in the Editor, import the FBX, or test the avatar on Android.
+- The recursive tree confirms the default FBX exists, but there is still no committed adjacent `UCENO_Default_Avatar.fbx.meta`. It also contains no avatar prefab under the imported character directory and no imported avatar prefab or stable avatar Addressables entry evidenced by the inspected paths. The parameter JSON remains configuration intent, not an actual capability report.
+- Current PR head is `b93657c373a4f6ceb15ff826130e27a481b370c8`; PR #74 is open, draft, unmerged, and GitHub currently reports mergeable. The current branch comparison is 52 ahead / 0 behind the recorded base SHA. Mergeability does not satisfy the missing Unity asset/runtime gates.
+- The earlier 19:52 paragraph saying no workflow runs existed for the latest head is superseded by this recheck. The earlier 19:52 branch-divergence note is also superseded by the current 52-ahead / 0-behind comparison.
+- No migration, deployment, Unity Editor build/import, Addressables publication, or APK build was performed.
+
+**Next dependency:** obtain a Unity 6000.3 Editor/workstation session to import the existing FBX, commit Unity-generated metadata, export and review the actual rig capability manifest, then create and verify a spawnable prefab and stable Addressables entry. Only after that evidence should the account avatar identity/catalogue contract be implemented. Until then, do not add unsupported morph controls or bind user identity to a guessed asset key.
+
+
+## 2026-12-04 — full Unity asset-tree and branch ancestry recheck
+
+- Inspected the complete, non-truncated recursive Git tree at head `76d2c57da790860946a653e8569e57fea4a0855e` (682 entries).
+- The Unity project tree contains **zero committed `.prefab` files** and no Addressables settings/group/asset-entry files. The only Addressables-related repository path found is the publishing/device-QA documentation. This means there is currently no checked-in avatar prefab or concrete Addressables asset entry to verify; this is broader than the earlier missing-avatar-prefab finding.
+- The default FBX remains the only imported character model visible in the tree. Its adjacent `.meta` file remains absent. The avatar animation imported directory contains only its README; no imported animation clips were found in that directory.
+- Rechecked ancestry through GitHub's raw compare endpoint using the exact PR head and base SHAs: 53 commits ahead, 0 behind, with the base SHA itself as merge base. This supersedes the earlier connector comparison that reported nine commits behind; the raw compare result is authoritative for this check. No base-only commits remain to reconcile at this exact comparison.
+- At this check, two of four latest-head workflows had completed successfully (World Entry Gateway Source Contract and World Gateway Activity Tests); UCENO World Gateway Tests and UCENO World Gateway and Unity Client were still running. Recheck those runs before claiming a complete CI pass.
+- The PR remains open and draft. GitHub's mergeable value was temporarily null during this refresh; no merge was attempted.
+- No Unity import, prefab creation, Addressables configuration, migration, production deployment, or APK build was performed.
+
+**Plan 6 asset gate remains blocked.** The next actual Unity-side deliverables are: import the FBX and commit its generated metadata; review the observed rig manifest and mesh/material/texture inventory; create a spawnable prefab with a stable Addressables entry; then run Unity 6000.3 and Android device validation. Do not fabricate prefab, metadata, GUID, animation, or Addressables records in source control to make repository checks pass.
+
+
+## 2026-12-04 — rig manifest accuracy correction
+
+- Code review found that `availableHumanBodyBones` was populated from every `HumanBodyBones` enum value, including bones not mapped by the imported avatar. That could mislead downstream creator UI or acceptance checks into treating unsupported bones as available.
+- Corrected the exporter to populate that field only from the avatar's observed mapped-bone list. The separate `humanoidBones` field remains the same observed list.
+- This is a source-level correctness fix only. It has not been compiled or executed in Unity; the generated manifest still does not exist until the FBX is imported and the Editor menu is run.
+- No runtime, device, prefab or Addressables gate is closed by this change.
+
+
+## 2026-12-04 — account wardrobe restore now enforces server asset identity
+
+- Source review found an inconsistency between interactive equip and account restore. Interactive equip checked the server-returned `prefabKey` and `assetVersion` against the local Addressables catalogue, but initial account restore called the controller's legacy `ApplyEquipped` path, which could use a local Resources fallback and did not compare the server asset identity.
+- Changed account restore to clear the previous local outfit, resolve each equipped item against the authenticated account's owned inventory, require a non-empty server prefab key and positive asset version, then call the same version/key-checked Addressables path used by interactive equip.
+- If the account response lacks matching owned-item metadata, the client now refuses to render that selection rather than guessing a local asset.
+- This closes a source-level trust/consistency gap. It does not establish that any real wardrobe prefab exists, that Addressables are configured/published, or that the C# compiles/runs in Unity. Those gates remain blocked.
+
+
+## 2026-12-04 21:30 UTC — wardrobe API payload hardening
+
+- Found that the authenticated wardrobe PUT route called `request.json()` directly, unlike the appearance route, which reads at most 4 KiB. The wardrobe route therefore had no application-level bound on the request stream and accepted extra top-level envelope fields.
+- Added `lib/avatar-wardrobe-payload.js` and its TypeScript declaration. The parser rejects a declared body over 4 KiB before reading, enforces the same limit while streaming when Content-Length is absent or inaccurate, decodes UTF-8 strictly, rejects malformed JSON, requires exactly one top-level `equipped` field, and validates the six supported slots and item-id format. Explicit `null` remains supported for unequipping.
+- Updated the authenticated wardrobe PUT route to use the bounded parser before any database work. The existing server-side inventory ownership, enabled-catalogue and slot checks remain authoritative; payload validation does not grant ownership.
+- Added six focused Node tests covering valid selections/unequip, unknown fields and slots, invalid identifiers, empty/oversized slot maps, declared and streamed size limits, malformed JSON and invalid UTF-8.
+- Local Node validation of the parser logic passed 6/6 cases. This was a focused parser harness, not a full repository test run. GitHub Actions was triggered for the resulting PR head; at the time of this note, three jobs were still running and two source-contract jobs had passed.
+- Latest source commit at note creation: `2435187de59f4832118d89d9310ee6c9b38be9e0`. PR #74 remains open, draft and unmerged. No merge, migration, deployment, Unity build/import, Addressables publication or APK build was performed.
+- This closes an API request-size/shape validation gap only. It does not close the missing genuine wardrobe prefab catalogue, Unity runtime, cross-world identity or Android device acceptance gates.
+
+
+## 2026-12-05 — database-level wardrobe slot integrity
+
+- The wardrobe PUT API already checks that an owned, enabled catalogue item belongs to the requested slot. The database schema, however, only constrained the equipped row's slot to the allowed slot names and its item to the user's inventory. A different future writer could therefore persist an owned item under the wrong slot while bypassing the API.
+- Added migration `040_avatar_wardrobe_slot_integrity.sql`: a unique catalogue key on `(item_id, slot)` and a composite foreign key from equipped `(item_id, slot)` to that catalogue pair.
+- The new foreign key is `NOT VALID` so pre-existing data does not unexpectedly block the migration. PostgreSQL still enforces the constraint for new inserts and updates. Existing rows must be audited and the constraint validated before claiming historical data integrity.
+- This migration is committed as source only. It has **not** been applied to any database. Before applying it, inspect existing equipped rows for slot/catalogue mismatches; repair only with an explicit data-correction decision, then validate the constraint.
+- This strengthens the database invariant but does not complete Plan 6 or unblock the genuine Unity asset/runtime gates.
+
+
+## 2026-12-05 — wardrobe slot-integrity preflight
+
+- Added read-only SQL preflight at `db/audits/040_avatar_wardrobe_slot_integrity_preflight.sql`.
+- The audit reports total equipped rows, missing catalogue references and slot mismatches, then lists any offending rows for manual review.
+- The audit does not modify production data. Migration 040 remains unapplied; do not apply it until the target database has been checked and any mismatch repair is explicitly reviewed.
+- If the detail query returns zero rows after migration 040 is applied, validate the historical constraint with the documented `ALTER TABLE ... VALIDATE CONSTRAINT` statement.
+- This adds a safer operational path for the wardrobe database invariant. It does not close avatar identity/default selection, approved asset catalogue, Unity import/runtime, or cross-device acceptance.
+
+
+## 2026-12-05 — account-level avatar identity contract
+
+Implemented the first server-side identity-selection slice on the Plan 6 branch:
+
+- Added migration `041_account_avatar_identity.sql` with an approved-character catalogue and one default character identity per UCENO user.
+- The catalogue is deliberately empty and characters are disabled by default. A character becomes selectable only after the release process inserts and enables a reviewed, licensed, imported asset with a real Addressables key and rig profile. No placeholder catalogue rows were seeded.
+- Added authenticated `GET/PUT /api/worlds/[worldId]/avatar-identity`. The world route is an authentication boundary; the selected identity is stored by UCENO account, not by world.
+- GET returns the account's current enabled character and up to 100 enabled character choices. PUT only accepts an enabled catalogue character.
+- Saves use optimistic version checks; concurrent stale writes return HTTP 409. Invalid or disabled character IDs return HTTP 422. Payloads are strict, UTF-8 validated, and limited to 1 KiB.
+- Added parser tests for valid first selection, subsequent versioned selection, unknown fields, invalid IDs, unsafe versions, oversized streams, malformed JSON, and invalid UTF-8.
+
+Operational boundaries:
+- Migration 041 has been committed but has NOT been applied to production.
+- No character is selectable until the approved catalogue is populated after genuine asset import and review.
+- This slice establishes persistence and API contract only. Unity client integration, first-time onboarding UI, avatar spawning, cross-world/two-device acceptance, rig validation, and Android runtime tests remain open.
+
+
+### Follow-up hardening — disabled character visibility
+
+The account identity GET now preserves the stored character ID even if that catalogue entry is later disabled. It marks the character unavailable instead of returning a misleading empty identity. This avoids silently erasing the account's selected-avatar reference during asset withdrawal; the client can present an explicit unavailable-asset recovery path.
+
+### Validation record
+
+- The new identity payload parser was exercised in an isolated Node.js test run: 6 tests passed, 0 failed.
+- This was a focused parser test, not a full repository test suite or GitHub Actions run.
+- GitHub Actions did not return runs for the latest commits at the time of inspection.
+- The API route and SQL migration have not been exercised against a live database. Migration 041 remains unapplied.

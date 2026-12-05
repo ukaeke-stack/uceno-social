@@ -50,8 +50,9 @@ requireMarkers("unity/UCENOVirtualWorld/Assets/UCENO/Scripts/WorldEventsClient.c
   "RequestEventExit()", "locationLabel", "activityType", "gateway.TriggerDance()", '"DANCE"'
 ]);
 requireMarkers("unity/UCENOVirtualWorld/Assets/UCENO/Scripts/AvatarCustomizationHud.cs", [
-  "AVATAR APPEARANCE", "SAVE LOOK ON THIS DEVICE", "CUSTOMIZE", "PlayerPrefs",
-  "DrawChoiceRow", "SkinOptions", "ClothingOptions"
+  "AVATAR APPEARANCE", "CUSTOMIZE", "PlayerPrefs", "DrawChoiceRow",
+  "SkinOptions", "ClothingOptions", "ConfirmCreator", "UNDO", "REDO", "RESET",
+  "CONFIRM LOOK", "CANCEL AND RESTORE", "CommitPalette", "creatorSession.Begin"
 ]);
 requireMarkers("unity/UCENOVirtualWorld/Assets/UCENO/Scripts/AvatarSocialExpressionDriver.cs", [
   "SetLookTarget", "UpdateHeadLook", "CacheBlinkChannels", "UpdateBlink",
