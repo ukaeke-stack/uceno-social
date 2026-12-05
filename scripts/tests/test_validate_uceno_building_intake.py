@@ -38,6 +38,10 @@ class BuildingIntakeTests(unittest.TestCase):
         item = candidate(title="Modern modular facade building")
         self.assertTrue(any("components" in error for error in validate_candidate(item, Path.cwd())))
 
+    def test_rejects_office_furniture_mislabelled_as_building(self):
+        item = candidate(title="Modern office desk building")
+        self.assertTrue(any("components" in error for error in validate_candidate(item, Path.cwd())))
+
     def test_rejects_building_part_category(self):
         item = candidate(category="architecture/buildings/components")
         self.assertTrue(any("category" in error for error in validate_candidate(item, Path.cwd())))
