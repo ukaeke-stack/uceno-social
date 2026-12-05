@@ -24,12 +24,13 @@ export async function GET(request: NextRequest, { params }: Context) {
           catalogue.display_name AS "displayName",
           catalogue.asset_key AS "assetKey",
           catalogue.asset_version AS "assetVersion",
-          catalogue.rig_profile AS "rigProfile"
+          catalogue.rig_profile AS "rigProfile",
+          (catalogue.character_id IS NOT NULL) AS "characterAvailable"
         FROM user_avatar_identity AS identity
-        JOIN avatar_character_catalog AS catalogue
+        LEFT JOIN avatar_character_catalog AS catalogue
           ON catalogue.character_id = identity.character_id
-        WHERE identity.user_id = ${session.id}::uuid
           AND catalogue.enabled = TRUE
+        WHERE identity.user_id = ${session.id}::uuid
         LIMIT 1`,
       sql`SELECT character_id AS "characterId", display_name AS "displayName",
           asset_key AS "assetKey", asset_version AS "assetVersion",
