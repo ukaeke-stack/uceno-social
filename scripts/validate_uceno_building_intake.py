@@ -16,7 +16,7 @@ from typing import Any
 from urllib.parse import urlparse
 
 BUILDING_TERMS = (
-    "building", "house", "villa", "apartment", "tower", "office", "hotel",
+    "building", "house", "villa", "cottage", "apartment", "tower", "office", "hotel",
     "campus", "terminal", "factory", "warehouse", "school", "hospital",
     "library", "museum", "market", "mosque", "church", "arena", "station",
     "resort", "lodge", "theatre", "theater", "civic centre", "civic center",
@@ -52,7 +52,7 @@ def validate_candidate(item: dict[str, Any], root: Path) -> list[str]:
             errors.append(f"{field}: {message}")
 
     require(bool(str(item.get("id", "")).strip()), "id", "stable candidate id is required")
-    require(str(item.get("provider", "")).strip().lower() in {"tevy", "3dassets.dev", "poly haven", "other"},
+    require(str(item.get("provider", "")).strip().lower() in {"tevy", "3dassets.dev", "poly haven", "rail island", "other"},
             "provider", "provider must be identified")
     require(_https(item.get("source_url")), "source_url", "a direct HTTPS source page is required")
     require(str(item.get("license", "")).strip().upper() == "CC0-1.0",

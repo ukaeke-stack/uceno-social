@@ -26,6 +26,14 @@ class BuildingIntakeTests(unittest.TestCase):
     def test_valid_whole_building_candidate_passes(self):
         self.assertEqual(validate_candidate(candidate(), Path.cwd()), [])
 
+    def test_accepts_cottage_as_building_type(self):
+        item = candidate(title="Village Cottage")
+        self.assertEqual(validate_candidate(item, Path.cwd()), [])
+
+    def test_accepts_rail_island_provider(self):
+        item = candidate(provider="rail island", source_url="https://factory.railisland.com/model/proc-building-hospital/", license_url="https://factory.railisland.com/category/building/")
+        self.assertEqual(validate_candidate(item, Path.cwd()), [])
+
     def test_rejects_missing_license_evidence(self):
         item = candidate(license_url="")
         self.assertTrue(any("license_url" in error for error in validate_candidate(item, Path.cwd())))
