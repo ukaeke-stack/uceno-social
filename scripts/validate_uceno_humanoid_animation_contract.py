@@ -16,8 +16,10 @@ WARDROBE_SYNC = ASSETS / "Scripts/AvatarWardrobeSyncClient.cs"
 EXPRESSIONS = ASSETS / "Scripts/AvatarSocialExpressionDriver.cs"
 FACIAL = ASSETS / "Scripts/AvatarFacialAnimationDriver.cs"
 FACE_SCHEDULER = ASSETS / "Scripts/AvatarTimestampedFaceFrameScheduler.cs"
+SPEECH_TIMELINE = ASSETS / "Scripts/AvatarSpeechDspTimeline.cs"
 CONVERSATION = ASSETS / "Scripts/AvatarConversationSessionCoordinator.cs"
 CONVERSATION_TESTS = ROOT / "unity/UCENOVirtualWorld/Tests/AvatarConversationCoordinator/Program.cs"
+CONVERSATION_PROJECT = ROOT / "unity/UCENOVirtualWorld/Tests/AvatarConversationCoordinator/AvatarConversationCoordinator.Tests.csproj"
 ANIMATION_ROOT = ASSETS / "Animations/Imported"
 BASE_AVATAR = ASSETS / "Characters/Imported/UCENO_Default_Avatar.fbx"
 MANIFEST = ANIMATION_ROOT / "animation-source-manifest.json"
@@ -26,7 +28,7 @@ def require(condition: bool, message: str) -> None:
     if not condition:
         raise SystemExit("UCENO humanoid animation source contract failed: " + message)
 
-if not all(path.is_file() for path in (VALIDATOR, README, LOCOMOTION, CROWD_LOD, EXPRESSIONS, FACIAL, FACE_SCHEDULER, CONVERSATION, CONVERSATION_TESTS, APPEARANCE, WARDROBE_HUD, WARDROBE_CONTROLLER, WARDROBE_CATALOG, WARDROBE_SYNC)):
+if not all(path.is_file() for path in (VALIDATOR, README, LOCOMOTION, CROWD_LOD, EXPRESSIONS, FACIAL, FACE_SCHEDULER, SPEECH_TIMELINE, CONVERSATION, CONVERSATION_TESTS, CONVERSATION_PROJECT, APPEARANCE, WARDROBE_HUD, WARDROBE_CONTROLLER, WARDROBE_CATALOG, WARDROBE_SYNC)):
     raise SystemExit("UCENO humanoid animation validator, runtime drivers or import instructions are missing.")
 
 source = VALIDATOR.read_text(encoding="utf-8")
@@ -36,6 +38,8 @@ crowd_lod = CROWD_LOD.read_text(encoding="utf-8")
 expressions = EXPRESSIONS.read_text(encoding="utf-8")
 facial = FACIAL.read_text(encoding="utf-8")
 face_scheduler = FACE_SCHEDULER.read_text(encoding="utf-8")
+speech_timeline = SPEECH_TIMELINE.read_text(encoding="utf-8")
+conversation_project = CONVERSATION_PROJECT.read_text(encoding="utf-8")
 conversation = CONVERSATION.read_text(encoding="utf-8")
 conversation_tests = CONVERSATION_TESTS.read_text(encoding="utf-8")
 appearance = APPEARANCE.read_text(encoding="utf-8")
@@ -179,6 +183,19 @@ for token in (
 
 
 for token in (
+    "SubmitChunk(",
+    "scheduledAudioStartDspTime",
+    "MaxFramesPerChunk = 256",
+    "double.IsNaN(offset)",
+    "offset <= previousOffset",
+    "scheduler.SubmitFrameAtDspTime(",
+    "AudioSource.PlayScheduled",
+):
+    require(token in speech_timeline, "audio-to-viseme DSP timeline adapter is missing: " + token)
+require("AvatarSpeechDspTimeline.cs" in conversation_project,
+        "deterministic harness must compile the production speech DSP timeline adapter")
+
+for token in (
     "MaterialPropertyBlock",
     "private readonly MaterialPropertyBlock propertyBlock",
     "private readonly List<Renderer> rendererBuffer",
@@ -289,6 +306,8 @@ for token in (
     "SchedulerResetDiscardsQueuedFrames",
     "SchedulerCapacityIsBounded",
     "SchedulerCapacityPreservesEarlierFrames",
+    "SpeechTimelineMapsOffsetsToScheduledAudioClock",
+    "SpeechTimelineRejectsMalformedChunksAtomically",
 ):
     require(token in conversation_tests, "deterministic conversation test case is missing: " + token)
 print("- Deterministic conversation lifecycle test cases are present.")
