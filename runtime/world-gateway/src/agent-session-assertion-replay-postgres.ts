@@ -13,7 +13,7 @@ export function createPostgresAgentSessionAssertionReplayStore(
     async consume(assertionId, ownerUserId, expiresAt, now) {
       if (!UUID.test(assertionId) || !UUID.test(ownerUserId) ||
           !Number.isFinite(expiresAt) || !Number.isFinite(now) || expiresAt <= now) return false;
-      const rows = await sql<{ assertionId: string }>`
+      const rows = await sql<{ assertionId: string }[]>`
         INSERT INTO virtual_world_agent_session_assertion_replays
           (assertion_id, owner_user_id, expires_at, consumed_at)
         VALUES (${assertionId}::uuid, ${ownerUserId}::uuid,
