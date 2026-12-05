@@ -278,3 +278,15 @@ Operational boundaries:
 - Migration 041 has been committed but has NOT been applied to production.
 - No character is selectable until the approved catalogue is populated after genuine asset import and review.
 - This slice establishes persistence and API contract only. Unity client integration, first-time onboarding UI, avatar spawning, cross-world/two-device acceptance, rig validation, and Android runtime tests remain open.
+
+
+### Follow-up hardening — disabled character visibility
+
+The account identity GET now preserves the stored character ID even if that catalogue entry is later disabled. It marks the character unavailable instead of returning a misleading empty identity. This avoids silently erasing the account's selected-avatar reference during asset withdrawal; the client can present an explicit unavailable-asset recovery path.
+
+### Validation record
+
+- The new identity payload parser was exercised in an isolated Node.js test run: 6 tests passed, 0 failed.
+- This was a focused parser test, not a full repository test suite or GitHub Actions run.
+- GitHub Actions did not return runs for the latest commits at the time of inspection.
+- The API route and SQL migration have not been exercised against a live database. Migration 041 remains unapplied.
