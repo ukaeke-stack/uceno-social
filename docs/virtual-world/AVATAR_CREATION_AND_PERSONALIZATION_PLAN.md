@@ -252,3 +252,12 @@ Implement the account-level avatar identity/default-selection contract only afte
 - The new foreign key is `NOT VALID` so pre-existing data does not unexpectedly block the migration. PostgreSQL still enforces the constraint for new inserts and updates. Existing rows must be audited and the constraint validated before claiming historical data integrity.
 - This migration is committed as source only. It has **not** been applied to any database. Before applying it, inspect existing equipped rows for slot/catalogue mismatches; repair only with an explicit data-correction decision, then validate the constraint.
 - This strengthens the database invariant but does not complete Plan 6 or unblock the genuine Unity asset/runtime gates.
+
+
+## 2026-12-05 — wardrobe slot-integrity preflight
+
+- Added read-only SQL preflight at `db/audits/040_avatar_wardrobe_slot_integrity_preflight.sql`.
+- The audit reports total equipped rows, missing catalogue references and slot mismatches, then lists any offending rows for manual review.
+- The audit does not modify production data. Migration 040 remains unapplied; do not apply it until the target database has been checked and any mismatch repair is explicitly reviewed.
+- If the detail query returns zero rows after migration 040 is applied, validate the historical constraint with the documented `ALTER TABLE ... VALIDATE CONSTRAINT` statement.
+- This adds a safer operational path for the wardrobe database invariant. It does not close avatar identity/default selection, approved asset catalogue, Unity import/runtime, or cross-device acceptance.
