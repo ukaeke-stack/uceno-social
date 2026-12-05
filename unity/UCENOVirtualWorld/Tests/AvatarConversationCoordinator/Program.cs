@@ -65,6 +65,7 @@ static class Tests
         SchedulerAppliesFramesInDspOrder();
         SchedulerResetDiscardsQueuedFrames();
         SchedulerCapacityIsBounded();
+        SchedulerCapacityPreservesEarlierFrames();
         Console.WriteLine($"RESULT: {passed} deterministic coordinator tests passed.");
         return 0;
     }
@@ -299,6 +300,25 @@ static class Tests
         Assert(!scheduler.SubmitFrameAtDspTime(default, 400, generation), "frame beyond capacity and ordering horizon rejected");
         Assert(scheduler.BufferedFrameCount == 256, "overflow cannot grow memory without bound");
         Pass(nameof(SchedulerCapacityIsBounded));
+    }
+
+    private static void SchedulerCapacityPreservesEarlierFrames()
+    {
+        var (_, scheduler, _) = CreateWithFaceDriver();
+        AudioSettings.dspTime = 100;
+        int generation = scheduler.CurrentGeneration;
+        for (int i = 1; i <= 256; i++)
+            Assert(scheduler.SubmitFrameAtDspTime(default, 100 + i, generation), "initial frame accepted");
+        var priorityFrame = new AvatarFaceFrame { Viseme = AvatarViseme.A, VisemeWeight = 0.8f };
+        Assert(scheduler.SubmitFrameAtDspTime(priorityFrame, 100.5, generation),
+            "earlier frame displaces the farthest future frame at capacity");
+        Assert(scheduler.BufferedFrameCount == 256, "priority insertion keeps capacity bounded");
+        Assert(!scheduler.SubmitFrameAtDspTime(default, 357, generation),
+            "farthest future frame was evicted and later frame remains rejected");
+        AudioSettings.dspTime = 100.5;
+        TickScheduler(scheduler);
+        Assert(scheduler.BufferedFrameCount == 255, "priority frame remains first and is applied at its target time");
+        Pass(nameof(SchedulerCapacityPreservesEarlierFrames));
     }
 
     private static void TeardownIsIdempotent()
