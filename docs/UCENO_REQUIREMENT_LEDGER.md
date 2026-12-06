@@ -350,3 +350,12 @@
 - This helper performs no provider call and is not wired to the HTTP server. It does not yet provide rate limiting, HTTP request parsing, endpoint-level authorization, or a live AI response. It is a testable security composition layer only.
 - The audit schema mismatch for `consent_required` is addressed by migration 044, which remains unapplied.
 - No production migration, secret, deployment, provider activation or APK build was performed. Plan 7 remains **IN PROGRESS — NOT COMPLETE**.
+
+
+### 2026-12-06 Plan 7 — audit missing owner-scoped grant denials
+
+- Closed a source-reviewed audit gap in `authorizeAuthenticatedAgentRequest`: a missing owner-scoped grant previously returned `invalid_grant` without writing a durable denial event.
+- The denial now records the attempted grant identifier and action metadata together with the authenticated session owner identity. It does not create or imply a grant record; the existing append-only audit table has no grant foreign key and accepts the bounded identifier as an audit attribute.
+- Audit-writer failure propagates, preserving fail-closed behavior. Added regression tests for persisted `invalid_grant` events and audit-storage failure.
+- Source and tests updated on PR #88 head `070f57247ee2d9e1506734525d71a595dbff3720`. Exact-head CI evidence has not yet appeared in the workflow-run lookup; implementation is not marked CI-verified.
+- No migration was applied, no production database/secret/deployment was changed, and no HTTP endpoint or provider was enabled. Plan 7 remains **IN PROGRESS — NOT COMPLETE**.
