@@ -28,7 +28,6 @@ import { authorizeSocialAgentAction } from "./social-agent-authorization.js";
 import type { AgentCapability } from "./agent-authorization.js";
 import { createFixedWindowRateLimiter } from "./agent-request-guard.js";
 import { createAgentAuthorizationHttpHandler } from "./agent-authorization-http.js";
-import { createAgentAuthorizationHttpHandler } from "./agent-authorization-http.js";
 
 const PORT = Number(process.env.PORT || 8080);
 const INSTANCE_ID = process.env.WORLD_INSTANCE_ID || "";
@@ -300,18 +299,6 @@ const agentReplayStore = createPostgresAgentSessionAssertionReplayStore(sql);
 const agentGrantStore = createPostgresAgentPermissionGrantStore(sql);
 const agentConsentStore = createPostgresAgentConsentStore(sql);
 const agentAuditWriter = createPostgresAgentAuditWriter(sql);
-const agentAuthorizationHttpHandler = createAgentAuthorizationHttpHandler({
-  enabled: AGENT_AUTHORIZATION_ENABLED,
-  sessionSecret: SESSION_SECRET,
-  rateLimiter: agentAuthorizationRateLimiter,
-  authorize: input => authorizeSocialAgentAction({
-    ...input,
-    replayStore: agentReplayStore,
-    grantStore: agentGrantStore,
-    consentStore: agentConsentStore,
-    auditWriter: agentAuditWriter,
-  }),
-});
 const agentAuthorizationHttpHandler = createAgentAuthorizationHttpHandler({
   enabled: AGENT_AUTHORIZATION_ENABLED,
   sessionSecret: SESSION_SECRET,
