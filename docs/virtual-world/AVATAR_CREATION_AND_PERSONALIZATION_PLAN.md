@@ -315,3 +315,17 @@ The account identity GET now preserves the stored character ID even if that cata
 - PR #74 remains open, draft and unmerged. Migrations 040 and 041 remain unapplied. No production database mutation, deployment, Unity Editor import/compile, Addressables publication or APK build occurred.
 
 **Plan 6 remains IN PROGRESS.** The account identity API now has a Unity-side transport client, but actual avatar instantiation, first-time creator onboarding, rig/prefab acceptance, Addressables delivery, cross-world/device verification and Android runtime acceptance remain open.
+
+
+## 2026-12-06 — first-time account identity onboarding wiring
+
+- Wired `AvatarCustomizationHud` to initialize `AvatarIdentitySyncClient` from the authenticated `WorldSessionClient` and load the account-scoped identity when the avatar customization component starts.
+- The creator panel now distinguishes loading, no selected character, unavailable saved character, and a loaded account character. This prevents a missing catalogue from being presented as a successful default avatar.
+- Added `avatar-identity-onboarding-contract.test.mjs` to cover initialization, load invocation, empty-catalogue onboarding state, unavailable-character recovery state, and refusal to use local prefab fallbacks.
+- Expanded `test:avatar-client-contract` to run both the identity transport and onboarding contract tests.
+- Source changes committed through `9ddacb85d18bc567be3569e3dea2bd6e6ac6c009`. This is not yet CI-validated; the latest head has not returned workflow runs at the time of this update.
+- The UI intentionally does not offer a character picker or spawn action while the approved catalogue is empty and no verified Addressables prefab exists. Do not seed placeholder characters or invent asset references.
+- PR #74 remains draft and unmerged. The latest GitHub mergeability result is false; investigate the base-branch divergence/check state before any merge decision.
+- No production migration, deployment, Unity Editor compilation/import, prefab creation, Addressables publication, or APK build was performed.
+
+**Next:** verify the latest focused tests and CI on the new head; then reconcile the PR base branch and continue the real asset/import/spawn gate when a Unity Editor workstation and approved character assets are available.
