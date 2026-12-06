@@ -134,3 +134,34 @@ This update records source and CI evidence observed on the current related pull-
 5. Continue the separate nine-city art gate; security CI does not change the missing imported-prefab/visual-approval release blockers.
 
 **Release status remains blocked.** No PR in this evidence refresh is merged; no production migration, secret change, deployment, AI provider activation, marketplace payment/escrow activation or APK build was performed.
+
+
+## Evidence refresh — 2026-12-06 (second pass)
+
+The following findings supersede the earlier statements where the same PR or check is discussed. This is source/CI evidence only.
+
+### Authentication findings confirmed from current main source
+
+- **AUTH-001 — Session revocation gap (High):** `lib/session.ts` issues a seven-day HS256 JWT. `readSession()` verifies the token and checks the account's moderation state, but there is no per-session identifier/registry or token revocation check. `clearSession()` clears only the browser cookie. A copied token can therefore remain usable until expiry unless another account-wide control intervenes.
+- **AUTH-002 — Login throttling gap (Medium):** `app/api/auth/login/route.ts` validates credentials and performs the bcrypt comparison, but no durable application-level per-account/IP/device throttle is present in that handler. Provider-level protection has not been verified.
+- **AUTH-003 — Runtime schema mutation (Medium):** `app/api/auth/register/route.ts` performs `ALTER TABLE users ADD COLUMN IF NOT EXISTS account_type` inside the public registration handler. Migration 010 also adds this field. Confirm deployed schema/history before removing the runtime DDL; the intended steady state is migration-managed schema only.
+- **Scope limitation:** this review did not access production credentials, database contents, hosting configuration or provider dashboards. It does not establish exploitability beyond the source-level behavior described.
+
+### Dependency and scanner status
+
+| Change | Exact-head evidence | Current interpretation |
+|---|---|---|
+| PR #89, `1018dba0808f80237bbf110b7131534cc3d30349` | UCENO CI run `47624018437` completed successfully, including npm build and public-route/auth-boundary smoke checks. Security scanning run `47624018400` completed successfully. | High-severity audit threshold passes on this head. PR remains draft/open/unmerged. |
+| PR #89 dependency findings | Latest documented audit still reports eight moderate UUID advisories in the Firebase Admin / Google Cloud dependency chain. The workflow threshold is `high`; a green run is not a zero-vulnerability result. | Do not force-upgrade Firebase Admin without compatibility tests. A committed reproducible lockfile is still outstanding. |
+| PR #87, `a1298e316955384fd76716677ce73122177301f6` | CodeQL passed; dependency audit failed. The captured failure used Node 20 and reported two high advisories (PostCSS and Zod) plus nine moderate findings. | PR #89's Node 22 and dependency changes address the high findings on its own branch. PR #87 itself remains draft and should not be described as operationally green. |
+| PR #85 plan document | Existing plan CI passed on its earlier exact head. | Documentation-only validation; this plan remains in progress. |
+
+### Revised implementation order
+
+1. Finish deterministic dependency installation: generate and commit the appropriate lockfile for the root npm package, then prove clean install, build, smoke tests and audit against that lockfile. Avoid temporary lock generation as the long-term CI contract.
+2. Design session revocation before writing the migration: define session ID format, token/session binding, expiry, logout semantics, revoke-one/revoke-all behavior, account deletion/disable handling, index/retention policy and rollout compatibility for existing seven-day tokens.
+3. Implement login throttling using a shared durable store, with account-key and network-key controls, privacy-safe identifiers, bounded storage, retry responses and tests for distributed instances. Do not rely on in-memory counters.
+4. Remove registration-time DDL only after schema compatibility is verified and migration 010 is confirmed in the deployment history.
+5. Retest AI assertion PRs #83/#86/#88 as a dependency stack; they remain draft and must not be treated as enforcing any live AI HTTP endpoint until the real request boundary is integrated and tested.
+
+**No change to release status:** PRs #85, #87 and #89 remain open/draft; no production migration, secret change, deployment, provider activation or APK build was performed.
