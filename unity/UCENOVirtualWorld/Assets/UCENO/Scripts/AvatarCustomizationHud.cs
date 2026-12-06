@@ -41,6 +41,7 @@ namespace UCENO.VirtualWorld
 
         private AvatarAppearanceProfile profile;
         private AvatarAppearanceSyncClient appearanceSync;
+        private AvatarIdentitySyncClient identitySync;
         private AvatarCreatorSession creatorSession;
         private AvatarAppearanceProfile.Palette palette;
         private bool visible;
@@ -71,6 +72,10 @@ namespace UCENO.VirtualWorld
                 appearanceSync = GetComponent<AvatarAppearanceSyncClient>();
                 if (appearanceSync == null) appearanceSync = gameObject.AddComponent<AvatarAppearanceSyncClient>();
                 appearanceSync.Initialize(session, profile);
+                identitySync = GetComponent<AvatarIdentitySyncClient>();
+                if (identitySync == null) identitySync = gameObject.AddComponent<AvatarIdentitySyncClient>();
+                identitySync.Initialize(session);
+                identitySync.Load();
             }
         }
 
@@ -123,7 +128,8 @@ namespace UCENO.VirtualWorld
             float rowHeight = 44f * scale;
             float conflictHeight = appearanceSync != null && appearanceSync.HasSaveConflict ? 72f * scale : 0f;
             float statusHeight = appearanceSync != null && !appearanceSync.HasSaveConflict ? 26f * scale : 0f;
-            float height = 66f * scale + rowHeight * 5f + 112f * scale + conflictHeight + statusHeight;
+            float identityHeight = identitySync != null ? 38f * scale : 0f;
+            float height = 66f * scale + rowHeight * 5f + 112f * scale + conflictHeight + statusHeight + identityHeight;
             Rect panel = new Rect(12f, Screen.height - height - 18f, width, height);
 
             Color old = GUI.color;
@@ -134,6 +140,18 @@ namespace UCENO.VirtualWorld
                 "AVATAR APPEARANCE", titleStyle);
 
             float y = panel.y + 42f * scale;
+            if (identitySync != null)
+            {
+                string identityLabel = identitySync.IsLoading
+                    ? "ACCOUNT AVATAR: Loading..."
+                    : identitySync.HasUnavailableSelection
+                        ? "ACCOUNT AVATAR: Saved character unavailable; replacement required."
+                        : string.IsNullOrEmpty(identitySync.SelectedCharacterId)
+                            ? "ACCOUNT AVATAR: No character selected. Approved assets pending."
+                            : "ACCOUNT AVATAR: " + identitySync.SelectedCharacterId;
+                GUI.Label(new Rect(panel.x + 12f, y, width - 24f, 30f * scale), identityLabel, buttonStyle);
+                y += identityHeight;
+            }
             DrawChoiceRow(panel, ref y, rowHeight, scale, "SKIN", SkinOptions, ref palette.skin, "skin");
             DrawChoiceRow(panel, ref y, rowHeight, scale, "HAIR", HairOptions, ref palette.hair, "hair");
             DrawChoiceRow(panel, ref y, rowHeight, scale, "TOP", ClothingOptions, ref palette.top, "top");
