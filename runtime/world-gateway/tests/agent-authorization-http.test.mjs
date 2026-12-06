@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createServer } from "node:http";
+import { createServer, request as httpRequest } from "node:http";
 import { createAgentAuthorizationHttpHandler } from "../dist/agent-authorization-http.js";
 
 const validBody = {
@@ -86,6 +86,38 @@ test("rejects wrong content type, malformed JSON, unknown fields and oversized b
 
     response = await post(url, JSON.stringify({ ...validBody, padding: "x".repeat(17_000) }));
     assert.equal(response.status, 400);
+  });
+});
+
+test("terminates request bodies that exceed the total receive deadline", async () => {
+  let authorizeCalls = 0;
+  await withHttpHandler(baseOptions({
+    bodyTimeoutMs: 100,
+    authorize: async () => {
+      authorizeCalls += 1;
+      throw new Error("authorization_must_not_run");
+    },
+  }), async url => {
+    const result = await new Promise((resolve, reject) => {
+      const request = httpRequest(url, {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          "content-length": "100",
+        },
+      }, response => {
+        let body = "";
+        response.setEncoding("utf8");
+        response.on("data", chunk => { body += chunk; });
+        response.on("end", () => resolve({ status: response.statusCode, body }));
+      });
+      request.on("error", error => reject(error));
+      request.write('{"assertion":');
+    });
+
+    assert.equal(result.status, 408);
+    assert.deepEqual(JSON.parse(result.body), { error: "request_body_timeout" });
+    assert.equal(authorizeCalls, 0);
   });
 });
 
