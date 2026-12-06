@@ -992,7 +992,7 @@ const server = createServer(async (req, res) => {
         throw new Error("invalid_request");
       const rawContentLength = req.headers["content-length"];
       if (rawContentLength !== undefined &&
-          (!/^\\d+$/.test(rawContentLength) || !Number.isSafeInteger(Number(rawContentLength)) ||
+          (!/^\d+$/.test(rawContentLength) || !Number.isSafeInteger(Number(rawContentLength)) ||
            Number(rawContentLength) > 16384)) throw new Error("invalid_request");
       const chunks: Buffer[] = [];
       let bodySize = 0;
