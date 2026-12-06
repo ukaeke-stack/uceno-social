@@ -89,3 +89,48 @@ Inspected the retained archive from PR #38 acquisition run #47494132944 at `/mnt
 - Start: 2026-12-06 04:25:21 UTC / 05:25:21 Africa/Lagos. Completion: not captured by the execution environment; elapsed runtime is therefore not reported.
 - One existing checkpoint file updated with this evidence addendum; no product code, tests, migrations or configuration changed. No PR was merged, no deployment or production database write occurred, no secrets were changed, no APK was built, and no Unity Editor/device or Addressables runtime test was claimed.
 - Next highest-priority milestone: close the city acquisition gap by turning the existing downloaded candidates into reviewed, technically accepted, Unity-imported assets with source manifests; do not count candidate metadata or GLB structural checks as imported art.
+
+
+---
+
+## Run #12 follow-up — 2026-12-06
+
+### Fresh priority and PR/CI inspection
+- Trigger: user-requested manual continuation. Current local clock at start: 2026-12-06 06:49 Africa/Lagos (05:49 UTC). Exact completion time and elapsed runtime were not captured.
+- Latest repository commit search result: `e15015656f320a13a863a77f33a3b42435767cd3` ("Remove accidentally added unreviewed test from default branch"). This is a search result, not independently asserted as the current main tip.
+- Open PRs rechecked; relevant current heads and exact-head workflows:
+  - PR #38 city foundation, head `2b15bf1cde02c652fd09f0b8ed1d7522b0aa2f56`: 12 workflows completed; 10 passed and 2 failed. The failed workflows are Nine-City Imported Art Release Gate and city architecture source discovery/acquisition. Source checks, gateway tests, activity tests and Unity client checks passed.
+  - PR #89 dependency remediation, head `800478ddbf676ddb73512a1a655495e11da9f409`: CodeQL and production dependency audit passed; UCENO CI build and smoke checks passed. Android shell job skipped. The changes upgrade Zod to 4.6.7, apply a Next.js-scoped PostCSS 8.5.23 override, and use Node 22 for the audit. This is the first observed green remediation candidate for the previous high-severity PostCSS/Zod audit findings. PR remains draft and unmerged.
+  - PR #87 security scanner, head `a1298e316955384fd76716677ce73122177301f6`: UCENO CI passed; security scanning still failed. The green PR #89 result is on a separate remediation branch and must not be represented as a merged/main-branch fix.
+  - PR #88 Social assertion consumption, head `717e54a789a36aad01fd848cd4eef7fcb211c337`: all three gateway/Activity CI workflows passed. It adds assertion verification + one-time JTI consumption + owner-scoped grant + consent + audit composition, but is not wired into the HTTP server and enables no AI endpoint.
+  - PR #86 issuer/replay adapter, head `7be015987f83c920dc732e4e15a48590a82bb038`: all three gateway/Activity CI workflows remain green.
+  - PR #74 avatar acceptance plan, head `4382631ced71cd0f024331d542496434073d3939`: current observed source-contract and gateway workflows passed; no claim of avatar runtime or Unity acceptance.
+- No active workflows were reported for the inspected heads. No PR was merged.
+
+### Security code review finding from PR #88
+- Reviewed `runtime/world-gateway/src/agent-request-authorization.ts` and `runtime/world-gateway/src/agent-authorization.ts` on PR #88's exact head branch.
+- Confirmed gap: when `grantStore.loadForOwner(...)` returns no grant, `authorizeAuthenticatedAgentRequest` immediately returns `invalid_grant` without invoking the durable audit writer. Other evaluated grant denials and consent denials are audited. This creates an audit-coverage hole for attempted actions using absent/unknown grant IDs.
+- The existing audit-event constructor requires a grant-shaped identity, so fixing this safely requires checking the audit table's grant foreign-key/schema semantics and deciding how to represent an attempted but nonexistent grant. Do not fabricate a grant row or weaken referential integrity. Follow-up: define an explicit denied-attempt audit schema/nullable grant reference or a separate event type, then add tests proving the invalid-grant denial is persisted and remains fail-closed when audit storage fails.
+- This finding is source-reviewed but not yet changed or independently tested. PR #88 is not an HTTP enforcement boundary; no live request path currently invokes this composition.
+
+### Dependency remediation status
+- PR #89's exact-head dependency audit and CodeQL workflows both passed, and its UCENO CI build plus public-route/auth-boundary smoke checks passed.
+- The repository has no committed package lockfile; the security workflow generates a temporary lock. Therefore dependency resolution is not yet deterministic/reproducible from a committed lockfile. Keep this as a release-quality follow-up before treating the dependency graph as pinned.
+- PR #89 remains draft/unmerged. Do not claim the findings are fixed on main or deployed.
+
+### Requirement ledger updates
+| Requirement | State | Evidence / next action |
+|---|---|---|
+| High-severity PostCSS/Zod dependency remediation candidate | Candidate CI-verified on PR #89 | Green CodeQL, npm high-severity audit gate, build and smoke checks; still draft/unmerged and lacks committed lockfile |
+| AI Social assertion authentication composition | Source/CI implemented on PR #88 | Unit/integration suite green; not wired into HTTP server; no endpoint/provider enabled |
+| AI authorization denial audit completeness | New source finding | Missing-grant early return skips audit; design schema-compatible attempted-denial event and test |
+| Nine-city acquisition/imported art | Still blocked | PR #38 acquisition and imported-art workflows failed; real manifests/prefabs still absent |
+| Avatar/Unity visual acceptance | Not verified | Source contracts only; Unity Editor/import/device evidence absent |
+
+### Run accounting and safety
+- Run ID: #12. Trigger: manual user continuation.
+- Start: 2026-12-06 05:49 UTC / 06:49 Africa/Lagos.
+- Completion: not captured; elapsed runtime not reported.
+- No code, test, migration or configuration files changed. One existing coordinator evidence checkpoint was updated.
+- No production database or provider was accessed or modified; no secrets changed; no deployment, merge, APK build, Unity Editor test or Addressables publication occurred.
+- Next engineering milestone: remediate the missing-grant audit gap in the existing PR #88 stack with a schema-compatible event design and tests; retain PR #89 as an unmerged dependency-remediation candidate until deterministic lockfile and review requirements are satisfied. City acquisition remains the product-critical asset blocker and must continue independently.
