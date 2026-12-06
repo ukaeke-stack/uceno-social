@@ -27,6 +27,7 @@ import { createPostgresAgentSessionAssertionReplayStore } from "./agent-session-
 import { authorizeSocialAgentAction } from "./social-agent-authorization.js";
 import type { AgentCapability } from "./agent-authorization.js";
 import { createFixedWindowRateLimiter } from "./agent-request-guard.js";
+import { createAgentAuthorizationHttpHandler } from "./agent-authorization-http.js";
 
 const PORT = Number(process.env.PORT || 8080);
 const INSTANCE_ID = process.env.WORLD_INSTANCE_ID || "";
@@ -974,83 +975,7 @@ const server = createServer(async (req, res) => {
     return;
   }
   if (req.url === "/internal/agents/authorize" && req.method === "POST") {
-    // This route is deliberately inert until the replay/consent/audit migrations
-    // and database grants are deployed and an operator explicitly enables it.
-    if (!AGENT_AUTHORIZATION_ENABLED || SESSION_SECRET.length < 32) {
-      res.writeHead(503, headers);
-      res.end(JSON.stringify({ error: "agent_authorization_not_configured" }));
-      return;
-    }
-    // Use the TCP peer address, not caller-controlled forwarding headers.
-    if (!agentAuthorizationRateLimiter.allow(req.socket.remoteAddress || "unknown")) {
-      res.writeHead(429, headers);
-      res.end(JSON.stringify({ error: "agent_authorization_rate_limited" }));
-      return;
-    }
-    try {
-      if ((req.headers["content-type"] || "").split(";")[0].trim().toLowerCase() !== "application/json")
-        throw new Error("invalid_request");
-      const rawContentLength = req.headers["content-length"];
-      if (rawContentLength !== undefined &&
-          (!/^\d+$/.test(rawContentLength) || !Number.isSafeInteger(Number(rawContentLength)) ||
-           Number(rawContentLength) > 16384)) throw new Error("invalid_request");
-      const chunks: Buffer[] = [];
-      let bodySize = 0;
-      for await (const chunk of req) {
-        const bytes = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
-        bodySize += bytes.length;
-        if (bodySize > 16384) throw new Error("invalid_request");
-        chunks.push(bytes);
-      }
-      let body: Record<string, unknown>;
-      try {
-        const parsed: unknown = JSON.parse(Buffer.concat(chunks).toString("utf8"));
-        if (!parsed || typeof parsed !== "object" || Array.isArray(parsed))
-          throw new Error("invalid_request");
-        body = parsed as Record<string, unknown>;
-      } catch {
-        throw new Error("invalid_request");
-      }
-      const allowedKeys = new Set(["assertion", "grantId", "agentId", "capability", "worldId", "resourceId"]);
-      if (!body || typeof body !== "object" || Array.isArray(body) ||
-          Object.keys(body).some(key => !allowedKeys.has(key)) ||
-          typeof body.assertion !== "string" || body.assertion.length > 8192 ||
-          typeof body.grantId !== "string" || typeof body.agentId !== "string" ||
-          typeof body.worldId !== "string" || typeof body.capability !== "string" ||
-          (body.resourceId !== undefined && typeof body.resourceId !== "string")) {
-        throw new Error("invalid_request");
-      }
-      const result = await authorizeSocialAgentAction({
-        assertion: body.assertion,
-        sessionSecret: SESSION_SECRET,
-        replayStore: agentReplayStore,
-        grantStore: agentGrantStore,
-        consentStore: agentConsentStore,
-        auditWriter: agentAuditWriter,
-        grantId: body.grantId,
-        agentId: body.agentId,
-        capability: body.capability as AgentCapability,
-        worldId: body.worldId,
-        ...(body.resourceId === undefined ? {} : { resourceId: body.resourceId as string }),
-      });
-      if (!result.authenticated) {
-        res.writeHead(401, headers);
-        res.end(JSON.stringify({ error: "unauthorized" }));
-        return;
-      }
-      const decision = result.authorization.decision;
-      res.writeHead(decision.allowed ? 200 : 403, headers);
-      res.end(JSON.stringify({
-        authenticated: true,
-        allowed: decision.allowed,
-        decisionCode: decision.code,
-      }));
-    } catch (error) {
-      const invalid = error instanceof Error && error.message.startsWith("Invalid Social agent authorization request");
-      const malformed = error instanceof Error && error.message === "invalid_request";
-      res.writeHead(malformed ? 400 : invalid ? 400 : 503, headers);
-      res.end(JSON.stringify({ error: malformed || invalid ? "invalid_request" : "agent_authorization_unavailable" }));
-    }
+    await agentAuthorizationHttpHandler(req, res);
     return;
   }
   if (req.url === "/activity/transfer-ticket" && req.method === "POST") {
