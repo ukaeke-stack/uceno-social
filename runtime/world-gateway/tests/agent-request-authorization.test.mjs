@@ -92,3 +92,32 @@ test("does not query consent when the grant itself is denied", async () => {
   assert.equal(consentRead,false);
   assert.equal(audited.allowed,false);
 });
+
+
+test("persists an invalid_grant denial when no owner-scoped grant exists", async () => {
+  let audited;
+  const store = { loadForOwner: async (...args) => {
+    assert.deepEqual(args, ["grant-missing", "owner-1"]);
+    return null;
+  } };
+  const result = await authorize(store, async event => { audited = event; }, {
+    ...request, grantId: "grant-missing",
+  });
+  assert.equal(result.allowed, false);
+  assert.equal(result.decision.code, "invalid_grant");
+  assert.equal(result.auditEvent, audited);
+  assert.equal(audited.grantId, "grant-missing");
+  assert.equal(audited.ownerUserId, "owner-1");
+  assert.equal(audited.allowed, false);
+  assert.equal(audited.decisionCode, "invalid_grant");
+});
+
+test("fails closed when invalid_grant denial cannot be durably audited", async () => {
+  const store = { loadForOwner: async () => null };
+  await assert.rejects(
+    authorize(store, async () => { throw new Error("audit_unavailable"); }, {
+      ...request, grantId: "grant-missing",
+    }),
+    /audit_unavailable/,
+  );
+});
