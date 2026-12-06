@@ -34,16 +34,47 @@ export type SocialAgentAuthorizationResult =
       authorization: AuthenticatedAgentDecision;
     };
 
+const CAPABILITIES: readonly AgentCapability[] = [
+  "conversation.respond", "avatar.animate", "world.read", "world.interact",
+  "world.navigate", "commerce.quote", "commerce.purchase", "social.message", "social.call",
+];
+
+function validIdentifier(value: unknown): value is string {
+  return typeof value === "string" && value.trim().length > 0 && value.length <= 256;
+}
+
+/**
+ * Validate the complete action envelope before consuming the one-time Social
+ * assertion. This prevents malformed internal requests from burning a valid
+ * assertion JTI and ensures the audit/authz layer only receives bounded values.
+ */
+function validateInput(input: SocialAgentAuthorizationInput, now: Date): void {
+  if (!input || !validIdentifier(input.assertion) || input.assertion.length > 8192 ||
+      !validIdentifier(input.sessionSecret) || input.sessionSecret.length < 32 ||
+      !validIdentifier(input.grantId) || !validIdentifier(input.agentId) ||
+      !validIdentifier(input.worldId) || !CAPABILITIES.includes(input.capability) ||
+      (input.resourceId !== undefined && !validIdentifier(input.resourceId)) ||
+      !(now instanceof Date) || !Number.isFinite(now.getTime()) ||
+      !input.replayStore || typeof input.replayStore.consume !== "function" ||
+      !input.grantStore || typeof input.grantStore.loadForOwner !== "function" ||
+      !input.consentStore || typeof input.consentStore.loadActiveForRequest !== "function" ||
+      typeof input.auditWriter !== "function") {
+    throw new TypeError("Invalid Social agent authorization request.");
+  }
+}
+
 /**
  * End-to-end server-side security composition for one agent action:
- * verify and consume the Social assertion first, then reload owner-scoped
- * grant and consent and persist the authorization decision. This helper
- * performs no provider call or side effect and must remain server-only.
+ * validate the request envelope, verify and consume the Social assertion,
+ * then reload owner-scoped grant and consent and persist the decision.
+ * This helper performs no provider call or side effect and must remain server-only.
  */
 export async function authorizeSocialAgentAction(
   input: SocialAgentAuthorizationInput,
 ): Promise<SocialAgentAuthorizationResult> {
   const now = input.now ?? new Date();
+  validateInput(input, now);
+
   const session = await consumeSocialSessionAssertion(
     input.assertion, input.sessionSecret, input.replayStore, now,
   );
