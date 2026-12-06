@@ -10,7 +10,8 @@
     "test:smoke": "node scripts/smoke-test.mjs",
     "android:sync": "cap sync android",
     "android:open": "cap open android",
-    "test:unit": "node --test scripts/tests/*.test.mjs"
+    "test:unit": "node --test scripts/tests/*.test.mjs",
+    "lint:avatar": "eslint \"app/api/worlds/[worldId]/avatar-identity/route.ts\" lib/avatar-identity-payload.js scripts/tests/avatar-identity-payload.test.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^7.4.3",
