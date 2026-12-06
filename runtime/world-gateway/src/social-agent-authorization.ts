@@ -53,18 +53,21 @@ function validAssertion(value: unknown): value is string {
  * assertion JTI and ensures the audit/authz layer only receives bounded values.
  */
 function validateInput(input: SocialAgentAuthorizationInput, now: Date): void {
-  if (!input || !validAssertion(input.assertion) ||
-      !validIdentifier(input.sessionSecret) || input.sessionSecret.length < 32 ||
-      !validIdentifier(input.grantId) || !validIdentifier(input.agentId) ||
-      !validIdentifier(input.worldId) || !CAPABILITIES.includes(input.capability) ||
-      (input.resourceId !== undefined && !validIdentifier(input.resourceId)) ||
-      !(now instanceof Date) || !Number.isFinite(now.getTime()) ||
-      !input.replayStore || typeof input.replayStore.consume !== "function" ||
-      !input.grantStore || typeof input.grantStore.loadForOwner !== "function" ||
-      !input.consentStore || typeof input.consentStore.loadActiveForRequest !== "function" ||
-      typeof input.auditWriter !== "function") {
-    throw new TypeError("Invalid Social agent authorization request.");
-  }
+  const invalid: string[] = [];
+  if (!input || typeof input !== "object") invalid.push("input");
+  if (!validAssertion(input?.assertion)) invalid.push("assertion");
+  if (!validIdentifier(input?.sessionSecret) || (input?.sessionSecret?.length ?? 0) < 32) invalid.push("sessionSecret");
+  if (!validIdentifier(input?.grantId)) invalid.push("grantId");
+  if (!validIdentifier(input?.agentId)) invalid.push("agentId");
+  if (!validIdentifier(input?.worldId)) invalid.push("worldId");
+  if (!CAPABILITIES.includes(input?.capability)) invalid.push("capability");
+  if (input?.resourceId !== undefined && !validIdentifier(input.resourceId)) invalid.push("resourceId");
+  if (!(now instanceof Date) || !Number.isFinite(now.getTime())) invalid.push("now");
+  if (!input?.replayStore || typeof input.replayStore.consume !== "function") invalid.push("replayStore.consume");
+  if (!input?.grantStore || typeof input.grantStore.loadForOwner !== "function") invalid.push("grantStore.loadForOwner");
+  if (!input?.consentStore || typeof input.consentStore.loadActiveForRequest !== "function") invalid.push("consentStore.loadActiveForRequest");
+  if (typeof input?.auditWriter !== "function") invalid.push("auditWriter");
+  if (invalid.length) throw new TypeError("Invalid Social agent authorization request: " + invalid.join(", "));
 }
 
 /**
