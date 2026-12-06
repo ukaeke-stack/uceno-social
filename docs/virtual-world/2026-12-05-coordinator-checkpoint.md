@@ -46,3 +46,46 @@ These were inspected as risk triage, not selected as this run's implementation w
 - No migrations applied, secrets changed, production writes, deployments, merges, APK builds, Unity Editor compilation, Addressables publication, payment activation or escrow changes.
 - No elapsed wall-clock runtime telemetry was supplied by the execution environment; runtime is not counted. Historical telemetry remains incomplete and must not be inferred from CI durations.
 - Next milestone: inspect actual GLB JSON from artifact 15921122349 and add tested, fail-closed texture-reference diagnostics; in parallel backlog, fix PR #86's typed SQL client mismatch and triage PR #87's high-severity dependency findings on their existing branches.
+
+
+---
+
+## Run #11 follow-up — 2026-12-06
+
+### Fresh repository and workflow recheck
+- Latest repository commits observed during this run: `03970c386d159ba86449944185d931b6bdc2e5f9` (“Test one-time Social assertion authentication”), `3a6be37205825350f6e748b06732589e0a61e08d`, `b0552b342664b3d7ecad3ee29a603bd3b5fe39d8`, and `ff36b65a587c35621671182794c2e942368e14ee`. These are repository search results, not a verified main-branch tip.
+- Open PRs rechecked: #38, #81–#87, #68 and #74 remain open and draft at inspection. No PR was merged or modified in this run.
+- PR #38 remains at `af35fb2f0b2213e09e4c52df9d2a568113b0138b`. Its latest observed city acquisition run #47494132944 and imported-art gate #47494132935 are completed failures. Acquisition substeps obtained some assets but the final completeness guard failed. The per-city discovery log showed only 0–7 qualifying catalogue candidates across cities in the independent source-discovery stage; no city reached the 12-candidate target. Imported-art gate still reports missing source manifests and configured prefab paths.
+- PR #86 is now green on its current head `7be015987f83c920dc732e4e15a48590a82bb038`: World Gateway Tests, World Gateway Activity Tests, and World Gateway and Unity Client workflows all completed successfully. This supersedes the earlier failure note above, which referred to a different historical head/run. This is CI evidence only, not production integration or deployment.
+- PR #87 current head `7f9c39f571a732818c51290116ede2c9e6bec0f5`: CodeQL passed; production dependency audit failed with 11 findings (9 moderate, 2 high). A different earlier audit on PR #74's branch reported 12 findings (9 moderate, 3 high); keep these results scoped to their respective heads.
+- PR #74 current observed web build failed at TypeScript compilation: a `number | null` value was passed where the inferred response status parameter accepts only `null | undefined`. The source-validation and gateway test jobs passed. Do not treat the avatar plan branch as build-clean.
+- PR #85 security-plan CI passed; this does not establish that the listed controls have been implemented or that production has been audited.
+
+### Retained acquisition artifact structural audit
+Inspected the retained archive from PR #38 acquisition run #47494132944 at `/mnt/data/uceno-city-acquisition.zip` (54 MB) and extracted files under `/tmp/uceno-city`.
+
+- 76 GLB files physically present: 72 Tevy LOD files, 3 Innerscene models and 1 3DAssets.dev model.
+- All 76 passed a local container-level GLB 2.0 header/version/declared-length check. This is binary container integrity, not full Khronos validator conformance.
+- All three Innerscene files independently matched their manifest-declared byte sizes and SHA-256 hashes:
+  - SolsticeBay Seoul-style mixed-use shop street block: 751,968 bytes; SHA-256 `a89dc85ddb0be3046bdebb8ad619843fc27d74463c72f312e732b37b70142361`.
+  - NexusDelta modern glass office, 14 storeys: 2,141,732 bytes; SHA-256 `ffb697e6c36fa59a43994212499fea4696fa494f12ed035acba52ef704794119`.
+  - NexusDelta classic brick mixed-use building, six storeys: 5,152,264 bytes; SHA-256 `06c7e2e5f46574224d900ce0c711eefd527833fb32d011860ead09f5bdd67c4f`.
+- Structural JSON inspection found embedded image/texture records and no external image or buffer URIs in the three Innerscene GLBs and the 3DAssets.dev GLB. This removes the previous uncertainty about those four files' external URI dependencies, but does not establish that every texture is referenced correctly by every material or renders correctly in Unity.
+- The GLB inspection found no external image/buffer URI fields in the 76-file sample. This does not validate image decoding, material appearance, shader compatibility, scale, mesh normals, collisions, LOD transitions, or visual fit.
+- Unity import and visual review remain pending for every candidate. No prefab is accepted and no count is credited toward the 108 imported-prefab gate.
+
+### Requirement ledger changes
+| Requirement | Updated state | Evidence / next action |
+|---|---|---|
+| Retained acquisition binary integrity | Improved: 76/76 GLB container headers and lengths valid; 3/3 Innerscene manifest hashes match | Run a full GLB validator and inspect actual rendered models; maintain per-file provenance |
+| Nine-city catalogue coverage | Still blocked | Acquisition stage remains below 12 qualifying source candidates per city; broaden source discovery without relaxing criteria |
+| Nine city manifests / 108 imported prefabs | Still blocked | Current release gate fails for missing manifests and configured prefab paths; requires real Unity imports |
+| Agent session assertion CI | CI green on PR #86 current head | Keep unmerged until stack/base compatibility and review gates are satisfied |
+| Dependency security audit | Blocked on PR #87 | Resolve 2 high and 9 moderate findings; do not lower audit threshold or blindly force major upgrades |
+| Avatar acceptance plan build | Blocked on PR #74 | Fix TypeScript response-status typing, then rerun the full web build |
+
+### Run accounting and safety
+- Run identifier: #11. Trigger: user-requested manual continuation.
+- Start: 2026-12-06 04:25:21 UTC / 05:25:21 Africa/Lagos. Completion: not captured by the execution environment; elapsed runtime is therefore not reported.
+- One existing checkpoint file updated with this evidence addendum; no product code, tests, migrations or configuration changed. No PR was merged, no deployment or production database write occurred, no secrets were changed, no APK was built, and no Unity Editor/device or Addressables runtime test was claimed.
+- Next highest-priority milestone: close the city acquisition gap by turning the existing downloaded candidates into reviewed, technically accepted, Unity-imported assets with source manifests; do not count candidate metadata or GLB structural checks as imported art.
