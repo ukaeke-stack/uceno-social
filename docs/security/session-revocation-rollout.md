@@ -41,6 +41,7 @@ Do not deploy the code before the migration: session creation would fail closed 
 
 ## Verification still required
 
-- Automated tests against an isolated PostgreSQL database for insert, active lookup, logout revocation, revoke-all, expiry, user deletion cascade and moderation-state behavior.
+- Automated PostgreSQL integration tests are still required for insert, active lookup, logout revocation, revoke-all, expiry, user deletion cascade and moderation-state behavior.
+- A Node built-in regression suite now tests the signed-token parsing used by logout: valid tokens, expired-but-signed tokens, tampered signatures, unexpected algorithms, malformed IDs and malformed compact tokens. `npm run build` runs this suite before Next.js builds.
 - Full application CI on the exact PR head.
 - A controlled production rollout only after approval; no production migration or deployment is included in this change.
