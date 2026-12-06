@@ -381,3 +381,13 @@
 - **Remaining validation gap:** the current test suite covers the authorization composition and limiter, but no dedicated end-to-end HTTP test was found proving route-level status codes, disabled-by-default behavior, body-size enforcement, and request parsing. The limiter is process-local, so production edge/global throttling remains necessary.
 - Migrations 043/044 remain unapplied; least-privilege production database grants, the dedicated secret value and feature-flag state have not been verified. Do not enable the route in production until those prerequisites and an HTTP integration test are completed.
 - No production migration, secret, deployment, provider call, payment activation or APK build was performed. Plan 7 remains **IN PROGRESS — NOT COMPLETE**.
+
+
+### 2026-12-06 Plan 7 — isolated HTTP enforcement and live request tests
+
+- Extracted the internal `POST /internal/agents/authorize` request handling into `agent-authorization-http.ts`, with injected authorization dependencies so the real HTTP handler can be exercised without booting the world gateway or opening a production database connection.
+- Rewired the gateway route to use that same handler; production authorization still uses the Social assertion verifier, one-time replay store, owner-scoped grant store, consent store and durable audit writer.
+- Added live Node HTTP tests for disabled-by-default behavior, minimum secret length, JSON content type, malformed JSON, unknown/client-supplied owner fields, body-size limits, TCP-peer rate limiting (ignoring `X-Forwarded-For`), authentication failure, authorization denial, successful authorization and bounded dependency-error responses.
+- Included the HTTP tests in the gateway activity test command. Exact-head CI for the resulting commit is running; no pass is claimed until all required checks finish.
+- This is HTTP-boundary test coverage, not proof of production readiness. Migrations 043/044, least-privilege production database grants, distributed throttling/concurrency/usage limits and provider safety controls remain outstanding. Keep the endpoint disabled in production until those prerequisites are verified.
+- No production migration, secret change, deployment, provider call, payment activation or APK build was performed. Plan 7 remains **IN PROGRESS — NOT COMPLETE**.
