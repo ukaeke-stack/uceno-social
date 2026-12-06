@@ -26,7 +26,7 @@ import { createPostgresAgentAuditWriter } from "./agent-audit-postgres.js";
 import { createPostgresAgentSessionAssertionReplayStore } from "./agent-session-assertion-replay-postgres.js";
 import { authorizeSocialAgentAction } from "./social-agent-authorization.js";
 import type { AgentCapability } from "./agent-authorization.js";
-import { createFixedWindowRateLimiter } from "./agent-request-guard.js";
+import { createSharedAgentAuthorizationRateLimiter } from "./agent-authorization-rate-limit.js";
 import { createAgentAuthorizationHttpHandler } from "./agent-authorization-http.js";
 
 const PORT = Number(process.env.PORT || 8080);
@@ -36,8 +36,6 @@ const TOKEN_SECRET = process.env.WORLD_TOKEN_SECRET || "";
 const SESSION_SECRET = process.env.SESSION_SECRET || "";
 // Explicit opt-in only: migrations 043/044 and least-privilege DB grants must be deployed first.
 const AGENT_AUTHORIZATION_ENABLED = process.env.UCENO_AGENT_AUTHORIZATION_ENABLED === "true";
-// Per-process admission control; upstream infrastructure must also enforce global quotas.
-const agentAuthorizationRateLimiter = createFixedWindowRateLimiter({ maxRequests: 30, windowMs: 60_000 });
 const LIVEKIT_URL = process.env.LIVEKIT_URL || "";
 const LIVEKIT_API_KEY = process.env.LIVEKIT_API_KEY || "";
 const LIVEKIT_API_SECRET = process.env.LIVEKIT_API_SECRET || "";
@@ -295,6 +293,36 @@ if (!/^[0-9a-f-]{36}$/i.test(INSTANCE_ID) || !DATABASE_URL || TOKEN_SECRET.lengt
   throw new Error("WORLD_INSTANCE_ID, DATABASE_URL and a 32+ character WORLD_TOKEN_SECRET are required");
 
 const sql = postgres(DATABASE_URL, { max: 8, idle_timeout: 20, connect_timeout: 10 });
+// Atomic PostgreSQL fixed-window counter shared by every gateway instance.
+// HMAC keys are derived from TOKEN_SECRET; raw peer addresses are never persisted.
+const agentAuthorizationRateLimiter = createSharedAgentAuthorizationRateLimiter({
+  secret: TOKEN_SECRET,
+  consume: async peerKeyHash => {
+    const rows = await sql<{ requestCount: number }[]>`
+      INSERT INTO virtual_world_agent_authorization_rate_limits (
+        peer_key_hash, window_started_at, request_count, updated_at
+      ) VALUES (${peerKeyHash}, clock_timestamp(), 1, clock_timestamp())
+      ON CONFLICT (peer_key_hash) DO UPDATE SET
+        window_started_at = CASE
+          WHEN virtual_world_agent_authorization_rate_limits.window_started_at <=
+            clock_timestamp() - INTERVAL '60 seconds'
+          THEN clock_timestamp()
+          ELSE virtual_world_agent_authorization_rate_limits.window_started_at
+        END,
+        request_count = CASE
+          WHEN virtual_world_agent_authorization_rate_limits.window_started_at <=
+            clock_timestamp() - INTERVAL '60 seconds'
+          THEN 1
+          WHEN virtual_world_agent_authorization_rate_limits.request_count < 31
+          THEN virtual_world_agent_authorization_rate_limits.request_count + 1
+          ELSE virtual_world_agent_authorization_rate_limits.request_count
+        END,
+        updated_at = clock_timestamp()
+      RETURNING request_count AS "requestCount"
+    `;
+    return Number(rows[0]?.requestCount) <= 30;
+  },
+});
 const agentReplayStore = createPostgresAgentSessionAssertionReplayStore(sql);
 const agentGrantStore = createPostgresAgentPermissionGrantStore(sql);
 const agentConsentStore = createPostgresAgentConsentStore(sql);
