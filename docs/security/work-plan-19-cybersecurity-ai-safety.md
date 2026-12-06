@@ -110,3 +110,27 @@ This snapshot is deliberately conservative and is not a complete audit.
 ## Definition of done
 
 Work Plan 19 is complete only when all in-scope components have documented evidence; critical/high findings are remediated and independently retested; AI agents are permission-bounded and tenant-isolated; infrastructure and recovery controls are verified; an authorized penetration test has been completed; and Work Plan 18's final release gate records the evidence. Unknown or untested controls cannot be marked complete.
+
+
+## Evidence refresh — 2026-12-06
+
+This update records source and CI evidence observed on the current related pull-request heads. It does not certify deployment or production security.
+
+| Component | Current evidence | Status / remaining gate |
+|---|---|---|
+| Social assertion issuer and replay persistence (PR #86 dependency) | PR #88 is stacked on the issuer branch. PR #88 exact head `b52a943e951d3bdeb39d30bbd640285541b139f2` has all three gateway-related workflows completed successfully. | Source and automated checks only; confirm the issuer PR's current head and CI before treating the stack as ready. |
+| Assertion + grant + consent composition (PR #88) | Verifies and consumes the Social assertion before loading owner-scoped grant and explicit consent. Authorization decisions are written through the PostgreSQL audit adapter; audit failure propagates and blocks the caller. | Not wired into `server.ts` or any HTTP enforcement route. No AI endpoint/provider is enabled. |
+| Missing-grant audit gap (PR #88) | The no-grant path now records an `invalid_grant` event using the verified session owner and attempted grant identifier. Migration 044 expands the audit decision constraint. Tests cover persisted denial and fail-closed audit-writer failure. Migration 040 has no foreign key from audit `grant_id` to the grants table, so a denied attempt does not require a fabricated grant row. | Migration 044 is draft source and has not been applied to production. Database integration against the deployed schema remains unverified. |
+| Dependency remediation (PR #89) | Exact head `800478ddbf676ddb73512a1a655495e11da9f409`: CodeQL and production dependency audit workflows passed. | Draft/unmerged. Workflow generates a temporary dependency lock; repository still lacks a committed reproducible lockfile. Do not mark supply-chain remediation complete. |
+| Security scanning (PR #87) | Exact head `a1298e316955384fd76716677ce73122177301f6`: UCENO CI passed; UCENO Security Scanning failed. | Failure remains open; inspect the scanner job logs and remediate before claiming scanning is operational. |
+| Work Plan 19 baseline document (this PR) | Exact-head UCENO CI run `47489939049` completed successfully. | Documentation validation only; does not validate security controls. |
+
+### Immediate next sequence
+
+1. Inspect the failing PR #87 security-scanning job logs and identify the exact failure before changing workflow permissions or scanner configuration.
+2. Validate the PR #88 assertion/grant/consent composition with database-backed integration tests on an isolated test database, including migration order 040–044 and audit persistence for missing grants.
+3. Design and review the HTTP enforcement boundary before wiring the composition into `server.ts`. Keep provider invocation and consequential actions disabled until the boundary, rate limits, input schema, audit behavior and abuse tests are accepted.
+4. Add a committed, reproducible dependency lockfile to the correct package/workspace before treating PR #89 as a complete supply-chain fix.
+5. Continue the separate nine-city art gate; security CI does not change the missing imported-prefab/visual-approval release blockers.
+
+**Release status remains blocked.** No PR in this evidence refresh is merged; no production migration, secret change, deployment, AI provider activation, marketplace payment/escrow activation or APK build was performed.
