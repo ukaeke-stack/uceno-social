@@ -340,3 +340,13 @@
 - Added migration 044 to replace the audit decision-code constraint and include `consent_required`. The change is additive and does not alter existing audit rows or relax authorization.
 - Migration 044 is not applied. Exact-head CI for the updated PR must pass before this increment is considered validated. No production database, deployment, provider or secret was changed.
 - **Plan 7 remains IN PROGRESS — NOT COMPLETE.** The next major gap remains live gateway HTTP integration of verified Social assertion consumption, owner-scoped grants, mandatory consent, durable audit, abuse controls and provider execution.
+
+
+### 2026-12-06 Plan 7 — Social authentication and authorization composition
+
+- Added `authorizeSocialAgentAction` as a server-side composition boundary. It verifies the dedicated Social assertion and consumes its one-time JTI before it reads an owner-scoped grant, checks active consent, or writes an authorization audit record.
+- The authenticated owner ID is derived only from the verified assertion. The action's grant, agent, capability, world and optional resource are passed into the existing grant/consent authorization boundary; no client-supplied owner ID is accepted by this composition.
+- Added tests for execution order, invalid/replayed assertion short-circuiting, consent denial audit, and replay/consent/audit storage failures. Added the test to the gateway activity test command.
+- This helper performs no provider call and is not wired to the HTTP server. It does not yet provide rate limiting, HTTP request parsing, endpoint-level authorization, or a live AI response. It is a testable security composition layer only.
+- The audit schema mismatch for `consent_required` is addressed by migration 044, which remains unapplied.
+- No production migration, secret, deployment, provider activation or APK build was performed. Plan 7 remains **IN PROGRESS — NOT COMPLETE**.
