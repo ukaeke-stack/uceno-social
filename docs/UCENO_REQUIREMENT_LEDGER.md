@@ -322,3 +322,13 @@
 - Added tests for atomic insertion, duplicate replay rejection, invalid/expired inputs and database failure. Included the test in the gateway activity test command.
 - **Not yet wired:** the gateway HTTP handler does not yet call this store. The verifier and replay adapter must be composed so verification happens first and JTI consumption happens before any grant/consent/audit/provider work. Migration 043 is not applied and database-role permissions are not configured.
 - Exact-head CI is pending. No production database changes, deployment, provider activation or APK build. Plan 7 remains **IN PROGRESS — NOT COMPLETE**.
+
+
+### 2026-12-06 Plan 7 — verified assertion consumption composition
+
+- Added `consumeSocialSessionAssertion`, a gateway-side composition function that first verifies the dedicated Social assertion and then atomically consumes its JTI through the PostgreSQL replay-store interface.
+- Owner identity is returned to trusted gateway code only after both verification and successful one-time consumption. Invalid and duplicate assertions return no authenticated identity; replay-store/database failures propagate so callers fail closed.
+- Added tests proving verification precedes consumption, invalid tokens do not touch storage, duplicates are rejected, and replay-store outages prevent authentication. Included the tests in the gateway activity test command.
+- **Still not an HTTP enforcement boundary:** the function is not yet wired into `server.ts`; no route currently consumes the Social assertion. It must not be treated as live AI authentication.
+- PR #86 exact-head CI passed after correcting the replay adapter's postgres row-array generic. The new stacked PR remains subject to its own CI.
+- No production migrations, secrets, provider integrations or deployments were changed. Plan 7 remains **IN PROGRESS — NOT COMPLETE**.
