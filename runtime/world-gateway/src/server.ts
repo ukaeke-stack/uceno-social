@@ -323,15 +323,15 @@ const agentAuthorizationRateLimiter = createSharedAgentAuthorizationRateLimiter(
     return Number(rows[0]?.requestCount) <= 30;
   },
 });
-const agentRateLimitCleanup = setInterval(() => {
+const agentRateLimitCleanup = AGENT_AUTHORIZATION_ENABLED ? setInterval(() => {
   void sql`DELETE FROM virtual_world_agent_authorization_rate_limits
     WHERE peer_key_hash IN (SELECT peer_key_hash
       FROM virtual_world_agent_authorization_rate_limits
       WHERE updated_at < clock_timestamp() - INTERVAL '10 minutes'
       ORDER BY updated_at LIMIT 500)`
     .catch(error => console.error("agent_rate_limit_cleanup_failed", error));
-}, 60_000);
-agentRateLimitCleanup.unref();
+}, 60_000) : undefined;
+agentRateLimitCleanup?.unref();
 const agentReplayStore = createPostgresAgentSessionAssertionReplayStore(sql);
 const agentGrantStore = createPostgresAgentPermissionGrantStore(sql);
 const agentConsentStore = createPostgresAgentConsentStore(sql);
@@ -2388,7 +2388,7 @@ void acquireProcessOwnership()
     process.exit(1);
   });
 process.on("SIGTERM", async () => {
-  clearInterval(agentRateLimitCleanup);
+  if (agentRateLimitCleanup) clearInterval(agentRateLimitCleanup);
   processAuthority = false;
   for (const p of players.values()) p.socket.close(1001, "server_shutdown");
   try {
