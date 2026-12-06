@@ -391,3 +391,10 @@
 - Included the HTTP tests in the gateway activity test command. Exact-head CI for the resulting commit is running; no pass is claimed until all required checks finish.
 - This is HTTP-boundary test coverage, not proof of production readiness. Migrations 043/044, least-privilege production database grants, distributed throttling/concurrency/usage limits and provider safety controls remain outstanding. Keep the endpoint disabled in production until those prerequisites are verified.
 - No production migration, secret change, deployment, provider call, payment activation or APK build was performed. Plan 7 remains **IN PROGRESS — NOT COMPLETE**.
+
+
+### 2026-12-06 Plan 7 — enforce HTTP method at the authorization boundary
+
+- Added an explicit POST-only guard inside the isolated authorization handler itself, returning 405 with an Allow: POST header for other methods. The gateway router already dispatches only POST; this adds defense in depth for alternate mounts and direct handler use.
+- Added a live HTTP regression test proving GET requests do not invoke the authorization dependency.
+- This source change is not yet CI-verified. Endpoint remains disabled in production; migrations 043/044, least-privilege DB grants, distributed throttling/concurrency and provider safeguards remain outstanding. No production settings or data changed.
