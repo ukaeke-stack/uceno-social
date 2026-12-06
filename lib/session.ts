@@ -15,20 +15,23 @@ function secretKey() {
 export async function createSession(user: { id: string; handle: string }) {
   const sessionId = crypto.randomUUID();
   const expiresAt = new Date(Date.now() + MAX_AGE * 1000);
-  const sql = getDb();
 
-  // Persist the session before issuing its bearer token. If persistence fails,
-  // the caller must not receive an authenticated cookie.
-  await sql`INSERT INTO user_sessions (id, user_id, expires_at)
-    VALUES (${sessionId}::uuid, ${user.id}::uuid, ${expiresAt})`;
-
+  // Validate configuration and sign before writing the registry row. This avoids
+  // orphaned rows when SESSION_SECRET is missing or token signing fails.
+  const key = secretKey();
   const token = await new SignJWT({ handle: user.handle })
     .setProtectedHeader({ alg: "HS256" })
     .setSubject(user.id)
     .setJti(sessionId)
     .setIssuedAt()
     .setExpirationTime(Math.floor(expiresAt.getTime() / 1000))
-    .sign(secretKey());
+    .sign(key);
+
+  // Persist before issuing the bearer cookie. A database failure must not
+  // leave the caller with an authenticated token.
+  const sql = getDb();
+  await sql`INSERT INTO user_sessions (id, user_id, expires_at)
+    VALUES (${sessionId}::uuid, ${user.id}::uuid, ${expiresAt})`;
 
   const jar = await cookies();
   jar.set(COOKIE_NAME, token, { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/", maxAge: MAX_AGE });
