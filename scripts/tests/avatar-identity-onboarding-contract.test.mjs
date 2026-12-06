@@ -1,0 +1,30 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import test from "node:test";
+
+const hud = await readFile(
+  new URL("../../unity/UCENOVirtualWorld/Assets/UCENO/Scripts/AvatarCustomizationHud.cs", import.meta.url),
+  "utf8"
+);
+const identityClient = await readFile(
+  new URL("../../unity/UCENOVirtualWorld/Assets/UCENO/Scripts/AvatarIdentitySyncClient.cs", import.meta.url),
+  "utf8"
+);
+
+test("creator onboarding initializes and loads the account-scoped identity", () => {
+  assert.match(hud, /GetComponent<AvatarIdentitySyncClient>\(\)/);
+  assert.match(hud, /identitySync\.Initialize\(session\)/);
+  assert.match(hud, /identitySync\.Load\(\)/);
+});
+
+test("creator onboarding exposes explicit first-selection and unavailable-asset states", () => {
+  assert.match(hud, /No character selected\. Approved assets pending\./);
+  assert.match(hud, /Saved character unavailable; replacement required\./);
+  assert.match(identityClient, /HasUnavailableSelection = !response\.identity\.characterAvailable/);
+});
+
+test("onboarding does not fabricate selectable characters or local prefab fallbacks", () => {
+  assert.match(identityClient, /availableCharacters = response\.availableCharacters/);
+  assert.match(identityClient, /option\.assetVersion <= 0/);
+  assert.doesNotMatch(identityClient, /Resources\.Load/);
+});
