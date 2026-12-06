@@ -42,6 +42,16 @@ export function createAgentAuthorizationHttpHandler(options: AgentAuthorizationH
       return;
     }
 
+    if (req.method !== "POST") {
+      res.writeHead(405, {
+        "content-type": "application/json",
+        "cache-control": "no-store",
+        allow: "POST",
+      });
+      res.end(JSON.stringify({ error: "method_not_allowed" }));
+      return;
+    }
+
     // Use the TCP peer address, never caller-controlled forwarding headers.
     if (!options.rateLimiter.allow(req.socket.remoteAddress || "unknown")) {
       respond(res, 429, { error: "agent_authorization_rate_limited" });
