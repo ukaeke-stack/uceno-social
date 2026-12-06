@@ -76,3 +76,15 @@ test("replay, consent and audit storage failures fail closed",async()=>{
     auditWriter:async()=>{throw new Error("audit_down");}
   })),/audit_down/);
 });
+
+test("invalid action envelopes are rejected before consuming the one-time assertion",async()=>{
+  let consumes=0;
+  const base=input(await makeAssertion(),{
+    replayStore:{consume:async()=>{consumes++;return true;}}
+  });
+  await assert.rejects(authorizeSocialAgentAction({...base,capability:"admin.root"}),/Invalid Social agent authorization request/);
+  await assert.rejects(authorizeSocialAgentAction({...base,worldId:" "}),/Invalid Social agent authorization request/);
+  await assert.rejects(authorizeSocialAgentAction({...base,resourceId:"x".repeat(257)}),/Invalid Social agent authorization request/);
+  await assert.rejects(authorizeSocialAgentAction({...base,assertion:"x".repeat(8193)}),/Invalid Social agent authorization request/);
+  assert.equal(consumes,0);
+});
