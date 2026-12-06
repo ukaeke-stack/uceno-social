@@ -90,8 +90,12 @@ export function createAgentAuthorizationHttpHandler(options: AgentAuthorizationH
         timeoutHandle = setTimeout(() => resolve(true), bodyTimeoutMs);
       });
       const completed = bodyRead.then(() => false);
-      const bodyTimedOut = await Promise.race([completed, timedOut]);
-      if (timeoutHandle) clearTimeout(timeoutHandle);
+      let bodyTimedOut: boolean;
+      try {
+        bodyTimedOut = await Promise.race([completed, timedOut]);
+      } finally {
+        if (timeoutHandle) clearTimeout(timeoutHandle);
+      }
       if (bodyTimedOut) {
         res.shouldKeepAlive = false;
         res.writeHead(408, {
