@@ -3,7 +3,7 @@ on:
   push:
     branches: [main, docs/uceno-avatar-creation-personalization]
   pull_request:
-    branches: [main, feature/uceno-unity-foundation]
+    branches: [main, feature/uceno-unity-foundation, docs/uceno-avatar-creation-personalization]
 jobs:
   build:
     runs-on: ubuntu-latest
