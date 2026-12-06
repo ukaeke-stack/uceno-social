@@ -359,3 +359,14 @@
 - Audit-writer failure propagates, preserving fail-closed behavior. Added regression tests for persisted `invalid_grant` events and audit-storage failure.
 - Source and tests updated on PR #88 head `070f57247ee2d9e1506734525d71a595dbff3720`. Exact-head CI evidence has not yet appeared in the workflow-run lookup; implementation is not marked CI-verified.
 - No migration was applied, no production database/secret/deployment was changed, and no HTTP endpoint or provider was enabled. Plan 7 remains **IN PROGRESS — NOT COMPLETE**.
+
+
+### 2026-12-06 Plan 7 — gateway enforcement boundary and admission control
+
+- The Social assertion authorization composition is now wired to the internal `POST /internal/agents/authorize` gateway route. The route remains disabled unless `UCENO_AGENT_AUTHORIZATION_ENABLED=true` and a valid `SESSION_SECRET` are configured.
+- The route requires JSON, caps the body at 16 KiB, rejects unknown fields and malformed/non-object JSON, and returns only authentication/authorization outcome fields. The signed assertion remains server-to-server; the route does not accept a client-supplied owner identity.
+- Added bounded per-process fixed-window admission control keyed only by the TCP peer address (not `X-Forwarded-For`), allowing at most 30 requests per peer per minute and at most 4,096 tracked peer keys. Added unit tests and included them in the gateway activity test suite.
+- This limiter is defense in depth only: it is process-local, not a distributed quota, and does not replace edge/WAF limits, global concurrency controls, usage budgets or billing controls.
+- Exact-head CI for `ae9e5d276b5819986a759277b2e171685de3bd8c` is running; no pass is claimed yet. PR #88 remains open and draft.
+- Migration 043/044, least-privilege database grants, secret provisioning and the explicit feature flag are not confirmed deployed. The endpoint must remain disabled until these prerequisites are independently verified.
+- Provider execution is not connected to this route. No AI provider call, production migration, deployment, credential change or APK build was performed. Plan 7 remains **IN PROGRESS — NOT COMPLETE**.
