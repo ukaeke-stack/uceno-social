@@ -26,6 +26,7 @@ import { createPostgresAgentAuditWriter } from "./agent-audit-postgres.js";
 import { createPostgresAgentSessionAssertionReplayStore } from "./agent-session-assertion-replay-postgres.js";
 import { authorizeSocialAgentAction } from "./social-agent-authorization.js";
 import type { AgentCapability } from "./agent-authorization.js";
+import { createFixedWindowRateLimiter } from "./agent-request-guard.js";
 
 const PORT = Number(process.env.PORT || 8080);
 const INSTANCE_ID = process.env.WORLD_INSTANCE_ID || "";
@@ -34,6 +35,8 @@ const TOKEN_SECRET = process.env.WORLD_TOKEN_SECRET || "";
 const SESSION_SECRET = process.env.SESSION_SECRET || "";
 // Explicit opt-in only: migrations 043/044 and least-privilege DB grants must be deployed first.
 const AGENT_AUTHORIZATION_ENABLED = process.env.UCENO_AGENT_AUTHORIZATION_ENABLED === "true";
+// Per-process admission control; upstream infrastructure must also enforce global quotas.
+const agentAuthorizationRateLimiter = createFixedWindowRateLimiter({ maxRequests: 30, windowMs: 60_000 });
 const LIVEKIT_URL = process.env.LIVEKIT_URL || "";
 const LIVEKIT_API_KEY = process.env.LIVEKIT_API_KEY || "";
 const LIVEKIT_API_SECRET = process.env.LIVEKIT_API_SECRET || "";
@@ -978,11 +981,19 @@ const server = createServer(async (req, res) => {
       res.end(JSON.stringify({ error: "agent_authorization_not_configured" }));
       return;
     }
+    // Use the TCP peer address, not caller-controlled forwarding headers.
+    if (!agentAuthorizationRateLimiter.allow(req.socket.remoteAddress || "unknown")) {
+      res.writeHead(429, headers);
+      res.end(JSON.stringify({ error: "agent_authorization_rate_limited" }));
+      return;
+    }
     try {
       if ((req.headers["content-type"] || "").split(";")[0].trim().toLowerCase() !== "application/json")
         throw new Error("invalid_request");
-      const declaredLength = Number(req.headers["content-length"] || 0);
-      if (declaredLength > 16384) throw new Error("invalid_request");
+      const rawContentLength = req.headers["content-length"];
+      if (rawContentLength !== undefined &&
+          (!/^\\d+$/.test(rawContentLength) || !Number.isSafeInteger(Number(rawContentLength)) ||
+           Number(rawContentLength) > 16384)) throw new Error("invalid_request");
       const chunks: Buffer[] = [];
       let bodySize = 0;
       for await (const chunk of req) {
@@ -991,7 +1002,15 @@ const server = createServer(async (req, res) => {
         if (bodySize > 16384) throw new Error("invalid_request");
         chunks.push(bytes);
       }
-      const body = JSON.parse(Buffer.concat(chunks).toString("utf8")) as Record<string, unknown>;
+      let body: Record<string, unknown>;
+      try {
+        const parsed: unknown = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+        if (!parsed || typeof parsed !== "object" || Array.isArray(parsed))
+          throw new Error("invalid_request");
+        body = parsed as Record<string, unknown>;
+      } catch {
+        throw new Error("invalid_request");
+      }
       const allowedKeys = new Set(["assertion", "grantId", "agentId", "capability", "worldId", "resourceId"]);
       if (!body || typeof body !== "object" || Array.isArray(body) ||
           Object.keys(body).some(key => !allowedKeys.has(key)) ||
