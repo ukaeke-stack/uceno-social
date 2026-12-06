@@ -165,3 +165,16 @@ The following findings supersede the earlier statements where the same PR or che
 5. Retest AI assertion PRs #83/#86/#88 as a dependency stack; they remain draft and must not be treated as enforcing any live AI HTTP endpoint until the real request boundary is integrated and tested.
 
 **No change to release status:** PRs #85, #87 and #89 remain open/draft; no production migration, secret change, deployment, provider activation or APK build was performed.
+
+
+## Session revocation implementation — 2026-12-06
+
+A separate implementation draft is now open as [PR #91](https://github.com/ukaeke-stack/uceno-social/pull/91), based on main at `e15015656f320a13a863a77f33a3b42435767cd3`.
+
+- Migration `015_user_sessions.sql` adds a per-user session registry with expiry and revocation timestamps.
+- New session JWTs carry a UUID `jti`; the registry row is written before the cookie is issued.
+- Session reads require a matching active, unexpired registry row and retain the existing account moderation checks.
+- Logout revokes the current session; a server-side revoke-all primitive is available for future recovery and incident-response flows.
+- Rollout notes explicitly state that legacy seven-day tokens have no `jti` and will be invalidated, requiring users to sign in again. The migration must be applied before the application code is deployed.
+
+**Verification status at this update:** PR #91 is draft and exact-head CI is still running. No isolated PostgreSQL integration test has been completed; no production migration or deployment has occurred. Expired/revoked-row cleanup and user-facing session inventory remain outstanding. Do not mark AUTH-001 remediated until database-backed tests and a controlled deployment verification pass.
