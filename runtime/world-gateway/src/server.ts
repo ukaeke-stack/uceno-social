@@ -27,6 +27,7 @@ import { createPostgresAgentSessionAssertionReplayStore } from "./agent-session-
 import { authorizeSocialAgentAction } from "./social-agent-authorization.js";
 import type { AgentCapability } from "./agent-authorization.js";
 import { createFixedWindowRateLimiter } from "./agent-request-guard.js";
+import { handleAgentAuthorizationHttpRequest } from "./agent-authorization-http.js";
 import { createAgentAuthorizationHttpHandler } from "./agent-authorization-http.js";
 
 const PORT = Number(process.env.PORT || 8080);
@@ -987,7 +988,27 @@ const server = createServer(async (req, res) => {
     return;
   }
   if (req.url === "/internal/agents/authorize" && req.method === "POST") {
-    await agentAuthorizationHttpHandler(req, res);
+    await handleAgentAuthorizationHttpRequest(req, res, {
+      enabled: AGENT_AUTHORIZATION_ENABLED,
+      sessionSecret: SESSION_SECRET,
+      rateLimiter: agentAuthorizationRateLimiter,
+      authorize: async (body, sessionSecret) => {
+        const result = await authorizeSocialAgentAction({
+          assertion: body.assertion, sessionSecret,
+          replayStore: agentReplayStore, grantStore: agentGrantStore,
+          consentStore: agentConsentStore, auditWriter: agentAuditWriter,
+          grantId: body.grantId, agentId: body.agentId, capability: body.capability,
+          worldId: body.worldId,
+          ...(body.resourceId === undefined ? {} : { resourceId: body.resourceId }),
+        });
+        if (!result.authenticated) return { authenticated: false };
+        return {
+          authenticated: true,
+          allowed: result.authorization.decision.allowed,
+          decisionCode: result.authorization.decision.code,
+        };
+      },
+    });
     return;
   }
   if (req.url === "/activity/transfer-ticket" && req.method === "POST") {
