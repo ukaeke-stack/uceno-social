@@ -1,4 +1,4 @@
-import { SignJWT, jwtVerify } from "jose";
+import { compactVerify, SignJWT, jwtVerify } from "jose";
 import { cookies } from "next/headers";
 import { getDb } from "@/lib/db";
 
@@ -78,10 +78,16 @@ export async function clearSession() {
 
   if (token) {
     try {
-      const { payload } = await jwtVerify(token, secretKey(), { algorithms: ["HS256"] });
-      if (typeof payload.jti === "string" && SESSION_ID_PATTERN.test(payload.jti)) sessionId = payload.jti;
+      // Verify the signature without enforcing exp: logout should also revoke a
+      // legitimately signed session that has expired but is still in the cookie.
+      // Claims from this path are used only to locate a row for revocation, never
+      // to authorize a request.
+      const { payload } = await compactVerify(token, secretKey(), { algorithms: ["HS256"] });
+      const claims = JSON.parse(new TextDecoder().decode(payload)) as { jti?: unknown };
+      if (typeof claims.jti === "string" && SESSION_ID_PATTERN.test(claims.jti)) sessionId = claims.jti;
     } catch {
-      // An invalid or expired cookie still needs to be cleared locally.
+      // An invalid cookie still needs to be cleared locally; never revoke from
+      // claims whose token signature could not be verified.
     }
   }
 
