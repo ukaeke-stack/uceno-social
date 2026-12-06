@@ -13,7 +13,7 @@ type HttpAuthorizationInput = Pick<
 export interface AgentAuthorizationHttpOptions {
   enabled: boolean;
   sessionSecret: string;
-  rateLimiter: { allow(key: string): boolean };
+  rateLimiter: { allow(key: string): boolean | Promise<boolean> };
   authorize(input: HttpAuthorizationInput): Promise<SocialAgentAuthorizationResult>;
   /** Total time allowed to receive the request body; defaults to 10 seconds. */
   bodyTimeoutMs?: number;
@@ -56,13 +56,14 @@ export function createAgentAuthorizationHttpHandler(options: AgentAuthorizationH
       return;
     }
 
-    // Use the TCP peer address, never caller-controlled forwarding headers.
-    if (!options.rateLimiter.allow(req.socket.remoteAddress || "unknown")) {
-      respond(res, 429, { error: "agent_authorization_rate_limited" });
-      return;
-    }
-
     try {
+      // Use the TCP peer address, never caller-controlled forwarding headers.
+      // The limiter may use a shared store; failures are handled fail-closed below.
+      if (!await options.rateLimiter.allow(req.socket.remoteAddress || "unknown")) {
+        respond(res, 429, { error: "agent_authorization_rate_limited" });
+        return;
+      }
+
       if ((req.headers["content-type"] || "").split(";")[0].trim().toLowerCase() !== "application/json")
         throw new Error("invalid_request");
 
