@@ -15,9 +15,13 @@ export interface AgentAuthorizationHttpOptions {
   sessionSecret: string;
   rateLimiter: { allow(key: string): boolean };
   authorize(input: HttpAuthorizationInput): Promise<SocialAgentAuthorizationResult>;
+  /** Total time allowed to receive the request body; defaults to 10 seconds. */
+  bodyTimeoutMs?: number;
 }
 
 const MAX_BODY_BYTES = 16_384;
+const DEFAULT_BODY_TIMEOUT_MS = 10_000;
+const MAX_BODY_TIMEOUT_MS = 60_000;
 const ALLOWED_KEYS = new Set([
   "assertion", "grantId", "agentId", "capability", "worldId", "resourceId",
 ]);
@@ -67,13 +71,36 @@ export function createAgentAuthorizationHttpHandler(options: AgentAuthorizationH
           (!/^\d+$/.test(rawContentLength) || !Number.isSafeInteger(Number(rawContentLength)) ||
            Number(rawContentLength) > MAX_BODY_BYTES)) throw new Error("invalid_request");
 
+      const bodyTimeoutMs = options.bodyTimeoutMs ?? DEFAULT_BODY_TIMEOUT_MS;
+      if (!Number.isSafeInteger(bodyTimeoutMs) || bodyTimeoutMs < 100 ||
+          bodyTimeoutMs > MAX_BODY_TIMEOUT_MS) throw new Error("invalid_configuration");
+
       const chunks: Buffer[] = [];
       let bodySize = 0;
-      for await (const chunk of req) {
-        const bytes = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
-        bodySize += bytes.length;
-        if (bodySize > MAX_BODY_BYTES) throw new Error("invalid_request");
-        chunks.push(bytes);
+      const bodyRead = (async () => {
+        for await (const chunk of req) {
+          const bytes = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+          bodySize += bytes.length;
+          if (bodySize > MAX_BODY_BYTES) throw new Error("invalid_request");
+          chunks.push(bytes);
+        }
+      })();
+      let timeoutHandle: ReturnType<typeof setTimeout> | undefined;
+      const timedOut = new Promise<boolean>(resolve => {
+        timeoutHandle = setTimeout(() => resolve(true), bodyTimeoutMs);
+      });
+      const completed = bodyRead.then(() => false);
+      const bodyTimedOut = await Promise.race([completed, timedOut]);
+      if (timeoutHandle) clearTimeout(timeoutHandle);
+      if (bodyTimedOut) {
+        res.shouldKeepAlive = false;
+        res.writeHead(408, {
+          "content-type": "application/json",
+          "cache-control": "no-store",
+          connection: "close",
+        });
+        res.end(JSON.stringify({ error: "request_body_timeout" }), () => req.destroy());
+        return;
       }
 
       let body: Record<string, unknown>;
