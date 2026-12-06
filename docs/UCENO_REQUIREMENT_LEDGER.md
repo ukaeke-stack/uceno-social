@@ -398,3 +398,11 @@
 - Added an explicit POST-only guard inside the isolated authorization handler itself, returning 405 with an Allow: POST header for other methods. The gateway router already dispatches only POST; this adds defense in depth for alternate mounts and direct handler use.
 - Added a live HTTP regression test proving GET requests do not invoke the authorization dependency.
 - This source change is not yet CI-verified. Endpoint remains disabled in production; migrations 043/044, least-privilege DB grants, distributed throttling/concurrency and provider safeguards remain outstanding. No production settings or data changed.
+
+
+### 2026-12-06 Plan 7 — bound HTTP authorization identifiers
+
+- Tightened the isolated gateway HTTP boundary to reject blank or over-256-character grant, agent, world and resource identifiers before invoking the authorization composition. The capability field must match the explicit supported capability set; blank assertions are rejected at the boundary.
+- Added live HTTP regression coverage for blank identifiers, overlong identifiers, unknown capabilities and blank assertions. Tests assert the authorization dependency is never invoked for these malformed requests.
+- This complements the existing 16 KiB request-body ceiling: a small body is not automatically a semantically valid request. The downstream composition retains its own independent validation.
+- Source and tests are committed on PR #88; exact-head CI is pending. Production migrations 043/044, least-privilege database grants, distributed rate/concurrency controls, edge quotas and provider execution safeguards remain outstanding. The endpoint remains disabled in production.
