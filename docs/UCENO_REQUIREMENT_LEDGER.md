@@ -370,3 +370,14 @@
 - Exact-head CI for `ae9e5d276b5819986a759277b2e171685de3bd8c` is running; no pass is claimed yet. PR #88 remains open and draft.
 - Migration 043/044, least-privilege database grants, secret provisioning and the explicit feature flag are not confirmed deployed. The endpoint must remain disabled until these prerequisites are independently verified.
 - Provider execution is not connected to this route. No AI provider call, production migration, deployment, credential change or APK build was performed. Plan 7 remains **IN PROGRESS — NOT COMPLETE**.
+
+
+### 2026-12-06 Plan 7 — exact-head HTTP enforcement verification (Run 16)
+
+- Follow-up inspection confirms the internal `POST /internal/agents/authorize` route is present in `runtime/world-gateway/src/server.ts`; this supersedes earlier ledger statements that the composition helper was not wired to the HTTP server.
+- Current PR #88 head: `c891f5d553c68c632b56a86b3755bcc3d825be0c`. Exact-head workflows `47625665096`, `47625665102`, `47625665158` and `47625665132` completed successfully: Home Interior Source Contract, World Gateway Tests, World Gateway Activity Tests, and World Gateway/Unity Client respectively.
+- The Activity Tests job `146006441044` reports **224 passed, 0 failed, 0 skipped**. Gateway build, web build and Unity source validation also passed in the combined workflow.
+- Source review confirms the route is disabled by default unless `UCENO_AGENT_AUTHORIZATION_ENABLED=true` and `SESSION_SECRET` is at least 32 characters. It rejects unknown request fields, requires JSON, enforces a 16 KiB body limit, does not accept an owner ID from the caller, and applies a bounded process-local limiter using the TCP peer address.
+- **Remaining validation gap:** the current test suite covers the authorization composition and limiter, but no dedicated end-to-end HTTP test was found proving route-level status codes, disabled-by-default behavior, body-size enforcement, and request parsing. The limiter is process-local, so production edge/global throttling remains necessary.
+- Migrations 043/044 remain unapplied; least-privilege production database grants, the dedicated secret value and feature-flag state have not been verified. Do not enable the route in production until those prerequisites and an HTTP integration test are completed.
+- No production migration, secret, deployment, provider call, payment activation or APK build was performed. Plan 7 remains **IN PROGRESS — NOT COMPLETE**.
