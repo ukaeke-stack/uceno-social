@@ -43,13 +43,17 @@ function validIdentifier(value: unknown): value is string {
   return typeof value === "string" && value.trim().length > 0 && value.length <= 256;
 }
 
+function validAssertion(value: unknown): value is string {
+  return typeof value === "string" && value.trim().length > 0 && value.length <= 8192;
+}
+
 /**
  * Validate the complete action envelope before consuming the one-time Social
  * assertion. This prevents malformed internal requests from burning a valid
  * assertion JTI and ensures the audit/authz layer only receives bounded values.
  */
 function validateInput(input: SocialAgentAuthorizationInput, now: Date): void {
-  if (!input || !validIdentifier(input.assertion) || input.assertion.length > 8192 ||
+  if (!input || !validAssertion(input.assertion) ||
       !validIdentifier(input.sessionSecret) || input.sessionSecret.length < 32 ||
       !validIdentifier(input.grantId) || !validIdentifier(input.agentId) ||
       !validIdentifier(input.worldId) || !CAPABILITIES.includes(input.capability) ||
