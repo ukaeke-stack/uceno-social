@@ -89,6 +89,30 @@ test("rejects wrong content type, malformed JSON, unknown fields and oversized b
   });
 });
 
+test("rejects blank or oversized identifiers and unknown capabilities before authorization", async () => {
+  let calls = 0;
+  await withHttpHandler(baseOptions({
+    authorize: async () => {
+      calls += 1;
+      throw new Error("authorization_must_not_run");
+    },
+  }), async url => {
+    for (const body of [
+      { ...validBody, grantId: " " },
+      { ...validBody, agentId: "a".repeat(257) },
+      { ...validBody, worldId: "w".repeat(257) },
+      { ...validBody, resourceId: "r".repeat(257) },
+      { ...validBody, capability: "admin.root" },
+      { ...validBody, assertion: " " },
+    ]) {
+      const response = await post(url, body);
+      assert.equal(response.status, 400);
+      assert.deepEqual(await response.json(), { error: "invalid_request" });
+    }
+    assert.equal(calls, 0);
+  });
+});
+
 test("uses the TCP peer address for rate limiting and rejects throttled requests", async () => {
   let observedKey;
   await withHttpHandler(baseOptions({
