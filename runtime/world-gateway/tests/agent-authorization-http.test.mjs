@@ -48,6 +48,19 @@ async function post(url, body = validBody, headers = {}) {
   });
 }
 
+test("rejects non-POST methods before invoking authorization", async () => {
+  let calls = 0;
+  await withHttpHandler(baseOptions({
+    authorize: async () => { calls += 1; throw new Error("must_not_run"); },
+  }), async url => {
+    const response = await fetch(url, { method: "GET" });
+    assert.equal(response.status, 405);
+    assert.equal(response.headers.get("allow"), "POST");
+    assert.deepEqual(await response.json(), { error: "method_not_allowed" });
+    assert.equal(calls, 0);
+  });
+});
+
 test("HTTP boundary stays disabled until explicitly enabled with a strong session secret", async () => {
   await withHttpHandler(baseOptions({ enabled: false }), async url => {
     const response = await post(url);
