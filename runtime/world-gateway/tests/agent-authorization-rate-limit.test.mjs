@@ -14,12 +14,12 @@ test("pseudonymizes peer addresses before calling the shared store", async () =>
   assert.notEqual(hashes[0], "203.0.113.9");
 });
 
-test("fails closed when the shared store is unavailable", async () => {
+test("propagates shared-store failures so the HTTP boundary can return 503", async () => {
   const limiter = createSharedAgentAuthorizationRateLimiter({
     secret: "s".repeat(32),
     consume: async () => { throw new Error("database_unavailable"); },
   });
-  assert.equal(await limiter.allow("203.0.113.9"), false);
+  await assert.rejects(limiter.allow("203.0.113.9"), /database_unavailable/);
 });
 
 test("rejects invalid peer addresses and limiter configuration", async () => {
