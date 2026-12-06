@@ -27,11 +27,9 @@ export function createSharedAgentAuthorizationRateLimiter(
       const peerKeyHash = createHmac("sha256", options.secret)
         .update(peerAddress, "utf8")
         .digest("hex");
-      try {
-        return await options.consume(peerKeyHash) === true;
-      } catch {
-        return false;
-      }
+      // Propagate shared-store failures so the HTTP boundary returns 503,
+      // rather than incorrectly reporting a client-side 429.
+      return await options.consume(peerKeyHash) === true;
     },
   };
 }
