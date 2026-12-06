@@ -43,19 +43,14 @@ export async function readSession() {
     if (!payload.sub || typeof payload.handle !== "string" || typeof payload.jti !== "string" || !SESSION_ID_PATTERN.test(payload.jti)) return null;
 
     const sql = getDb();
-    const sessions = await sql`SELECT s.id
+    const accounts = await sql`SELECT u.moderation_status AS "moderationStatus", u.suspended_until AS "suspendedUntil"
       FROM user_sessions s
       INNER JOIN users u ON u.id = s.user_id
       WHERE s.id = ${payload.jti}::uuid
         AND s.user_id = ${payload.sub}::uuid
         AND s.revoked_at IS NULL
         AND s.expires_at > NOW()
-        AND u.moderation_status <> 'disabled'
       LIMIT 1`;
-    if (!sessions.length) return null;
-
-    const accounts = await sql`SELECT moderation_status AS "moderationStatus", suspended_until AS "suspendedUntil"
-      FROM users WHERE id = ${payload.sub}::uuid LIMIT 1`;
     if (!accounts.length || accounts[0].moderationStatus === "disabled") return null;
     if (accounts[0].moderationStatus === "suspended") {
       const until = accounts[0].suspendedUntil ? new Date(accounts[0].suspendedUntil).getTime() : Number.POSITIVE_INFINITY;
