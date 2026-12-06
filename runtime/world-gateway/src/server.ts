@@ -299,6 +299,18 @@ const agentReplayStore = createPostgresAgentSessionAssertionReplayStore(sql);
 const agentGrantStore = createPostgresAgentPermissionGrantStore(sql);
 const agentConsentStore = createPostgresAgentConsentStore(sql);
 const agentAuditWriter = createPostgresAgentAuditWriter(sql);
+const agentAuthorizationHttpHandler = createAgentAuthorizationHttpHandler({
+  enabled: AGENT_AUTHORIZATION_ENABLED,
+  sessionSecret: SESSION_SECRET,
+  rateLimiter: agentAuthorizationRateLimiter,
+  authorize: input => authorizeSocialAgentAction({
+    ...input,
+    replayStore: agentReplayStore,
+    grantStore: agentGrantStore,
+    consentStore: agentConsentStore,
+    auditWriter: agentAuditWriter,
+  }),
+});
 const PROCESS_ID = randomUUID();
 const PROCESS_LEASE_MS = 12000;
 let processGeneration = 0;
