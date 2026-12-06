@@ -34,7 +34,9 @@
 - **Evidence:** Security workflow run `47490121806` (PR #87 exact merge commit `4933caeb2b2c3c5cfec8b0953216ce3ed07dc5b5`) completed CodeQL successfully but failed the production dependency audit. npm reported 11 vulnerabilities: 9 moderate and 2 high. High findings include PostCSS versions through 8.5.22 (transitive through Next.js) and Zod versions below 4.6.6. The report also identifies a moderate uuid advisory in the Firebase Admin dependency chain.
 - **Impact:** The repository's resolved production dependency graph includes packages with published security advisories. The audit gate is correctly blocking rather than silently accepting them.
 - **Remediation:** Resolve each dependency chain with compatible patched versions; inspect Next.js and Zod major-version compatibility, upgrade Firebase Admin/Google Cloud transitive dependencies as appropriate, regenerate and commit a deterministic lockfile, then run the full web build, smoke tests and security audit. Do not use `npm audit fix --force` blindly or suppress the findings.
-- **Status:** Open. No dependency versions have been changed by this scan.
+- **Remediation branch:** PR #89 upgrades Zod to 4.6.7 and adds a Next.js-scoped PostCSS 8.5.23 override. This is a candidate fix, not yet validated; exact-head build, smoke tests and dependency audit results are pending.
+- **Compatibility note:** The repository's inspected Zod call sites use common object/string/enum/discriminated-union and parse/safeParse APIs. This static review does not prove Zod 4 runtime/type compatibility; CI must prove it.
+- **Status:** Open pending exact-head CI and a deterministic committed lockfile. Do not merge or deploy on the basis of the manifest change alone.
 
 ## Controls not established by this audit
 
@@ -44,6 +46,7 @@ The following remain **unknown**, not assumed absent: Render WAF/DDoS configurat
 
 - Only selected source files and workflow definitions were inspected.
 - The npm audit was run against a temporary generated lockfile because the repository does not currently commit a package lockfile; dependency resolution must be made deterministic before treating the audit as a stable release gate.
+- Advisory references: PostCSS advisories GHSA-qx2v-qp2m-jg93, GHSA-6g55-p6wh-862q, GHSA-fxqj-rqcc-2cmp and GHSA-r28c-9q8g-f849; Zod advisory GHSA-mrhx-c7xc-m3w5. The Zod advisory fixes the affected line in 4.6.6; the candidate uses 4.6.7.
 - No production credentials, databases, deployment settings or user data were accessed.
 - No penetration test or destructive test was run.
 - Findings require remediation, tests and retest evidence before closure.
