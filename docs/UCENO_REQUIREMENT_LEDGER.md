@@ -406,3 +406,12 @@
 - Added live HTTP regression coverage for blank identifiers, overlong identifiers, unknown capabilities and blank assertions. Tests assert the authorization dependency is never invoked for these malformed requests.
 - This complements the existing 16 KiB request-body ceiling: a small body is not automatically a semantically valid request. The downstream composition retains its own independent validation.
 - Source and tests are committed on PR #88; exact-head CI is pending. Production migrations 043/044, least-privilege database grants, distributed rate/concurrency controls, edge quotas and provider execution safeguards remain outstanding. The endpoint remains disabled in production.
+
+
+### 2026-12-06 Plan 7 — bounded HTTP request-body deadline
+
+- Added a total request-body receive deadline to the isolated agent-authorization HTTP boundary (10 seconds by default, bounded to 100–60,000 ms for controlled deployments/tests). Requests that do not finish transmitting within the deadline receive HTTP 408 with a generic error and the connection is closed after the response.
+- Added a live HTTP regression test that sends a partial JSON body and verifies the timeout response is returned without invoking authorization.
+- Ensured the deadline timer is cleared on both successful body completion and stream errors. The existing 16 KiB body ceiling remains enforced independently.
+- Exact-head CI for this change is pending. This is an application-level request deadline, not a substitute for reverse-proxy header/body timeouts, connection limits or distributed abuse controls.
+- The process-local rate limiter remains non-distributed. Global concurrency controls, usage budgets, provider execution safeguards, production migrations 043/044 and least-privilege database grants remain outstanding. Endpoint remains disabled in production; no production configuration or data was changed.
