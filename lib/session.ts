@@ -1,10 +1,10 @@
-import { compactVerify, SignJWT, jwtVerify } from "jose";
+import { SignJWT, jwtVerify } from "jose";
+import { getSessionIdForRevocation, isSessionId } from "@/lib/session-token.mjs";
 import { cookies } from "next/headers";
 import { getDb } from "@/lib/db";
 
 const COOKIE_NAME = "uceno_session";
 const MAX_AGE = 60 * 60 * 24 * 7;
-const SESSION_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 function secretKey() {
   const secret = process.env.SESSION_SECRET;
@@ -43,7 +43,7 @@ export async function readSession() {
   if (!token) return null;
   try {
     const { payload } = await jwtVerify(token, secretKey(), { algorithms: ["HS256"] });
-    if (!payload.sub || typeof payload.handle !== "string" || typeof payload.jti !== "string" || !SESSION_ID_PATTERN.test(payload.jti)) return null;
+    if (!payload.sub || typeof payload.handle !== "string" || !isSessionId(payload.jti)) return null;
 
     const sql = getDb();
     const accounts = await sql`SELECT u.moderation_status AS "moderationStatus", u.suspended_until AS "suspendedUntil"
@@ -78,13 +78,7 @@ export async function clearSession() {
 
   if (token) {
     try {
-      // Verify the signature without enforcing exp: logout should also revoke a
-      // legitimately signed session that has expired but is still in the cookie.
-      // Claims from this path are used only to locate a row for revocation, never
-      // to authorize a request.
-      const { payload } = await compactVerify(token, secretKey(), { algorithms: ["HS256"] });
-      const claims = JSON.parse(new TextDecoder().decode(payload)) as { jti?: unknown };
-      if (typeof claims.jti === "string" && SESSION_ID_PATTERN.test(claims.jti)) sessionId = claims.jti;
+      sessionId = await getSessionIdForRevocation(token, secretKey());
     } catch {
       // An invalid cookie still needs to be cleared locally; never revoke from
       // claims whose token signature could not be verified.
