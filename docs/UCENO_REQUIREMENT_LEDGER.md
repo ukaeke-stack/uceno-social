@@ -415,3 +415,12 @@
 - Ensured the deadline timer is cleared on both successful body completion and stream errors. The existing 16 KiB body ceiling remains enforced independently.
 - Exact-head CI for this change is pending. This is an application-level request deadline, not a substitute for reverse-proxy header/body timeouts, connection limits or distributed abuse controls.
 - The process-local rate limiter remains non-distributed. Global concurrency controls, usage budgets, provider execution safeguards, production migrations 043/044 and least-privilege database grants remain outstanding. Endpoint remains disabled in production; no production configuration or data was changed.
+
+### 2026-12-06 Plan 7 — shared PostgreSQL authorization rate limits
+
+- Replaced the process-local HTTP admission limiter with an asynchronous shared-store adapter backed by PostgreSQL. A single atomic INSERT ... ON CONFLICT ... DO UPDATE counter enforces the 30-request/60-second fixed window across gateway processes sharing the database.
+- Only HMAC-SHA256 peer-key hashes are persisted, derived with the gateway token secret; raw TCP peer addresses are not stored. Forwarded headers remain untrusted and are not used for identity.
+- Counters saturate at 31 to avoid unbounded integer growth. A bounded cleanup task removes up to 500 stale keys per minute after the authorization feature is explicitly enabled; it is disabled otherwise.
+- Shared-store failures propagate to the HTTP boundary and return service-unavailable behavior instead of being misreported as client rate limiting. Added unit coverage for key pseudonymization, invalid inputs and store failure behavior.
+- Added migration 045 for the rate-limit table and cleanup index. The gateway now depends on migration 045 and database permissions for that table in addition to the prior authorization migrations. These migrations and grants have NOT been applied or verified in production; keep the feature flag disabled until that work is confirmed.
+- This provides shared request-rate admission control, not a complete distributed concurrency semaphore, edge/WAF quota or per-user billing budget. Those remain separate requirements. Exact-head CI is pending.
