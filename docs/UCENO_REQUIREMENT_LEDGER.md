@@ -332,3 +332,11 @@
 - **Still not an HTTP enforcement boundary:** the function is not yet wired into `server.ts`; no route currently consumes the Social assertion. It must not be treated as live AI authentication.
 - PR #86 exact-head CI passed after correcting the replay adapter's postgres row-array generic. The new stacked PR remains subject to its own CI.
 - No production migrations, secrets, provider integrations or deployments were changed. Plan 7 remains **IN PROGRESS — NOT COMPLETE**.
+
+
+### 2026-12-06 Plan 7 — authorization audit schema alignment
+
+- Static cross-check found a schema/decision-contract mismatch: the authorization helper emits `consent_required` when explicit consent is absent, but migration 040's audit-table CHECK constraint did not permit that decision code. A valid consent denial would therefore fail its audit insert and correctly block execution, but would also prevent the intended durable denial record.
+- Added migration 044 to replace the audit decision-code constraint and include `consent_required`. The change is additive and does not alter existing audit rows or relax authorization.
+- Migration 044 is not applied. Exact-head CI for the updated PR must pass before this increment is considered validated. No production database, deployment, provider or secret was changed.
+- **Plan 7 remains IN PROGRESS — NOT COMPLETE.** The next major gap remains live gateway HTTP integration of verified Social assertion consumption, owner-scoped grants, mandatory consent, durable audit, abuse controls and provider execution.
