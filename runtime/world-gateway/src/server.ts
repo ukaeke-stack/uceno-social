@@ -20,11 +20,20 @@ import { dirname, resolve } from "node:path";
 import { jwtVerify, SignJWT } from "jose";
 import postgres from "postgres";
 import { WebSocketServer, WebSocket } from "ws";
+import { createPostgresAgentPermissionGrantStore } from "./agent-grants-postgres.js";
+import { createPostgresAgentConsentStore } from "./agent-consent-postgres.js";
+import { createPostgresAgentAuditWriter } from "./agent-audit-postgres.js";
+import { createPostgresAgentSessionAssertionReplayStore } from "./agent-session-assertion-replay-postgres.js";
+import { authorizeSocialAgentAction } from "./social-agent-authorization.js";
+import type { AgentCapability } from "./agent-authorization.js";
 
 const PORT = Number(process.env.PORT || 8080);
 const INSTANCE_ID = process.env.WORLD_INSTANCE_ID || "";
 const DATABASE_URL = process.env.DATABASE_URL || "";
 const TOKEN_SECRET = process.env.WORLD_TOKEN_SECRET || "";
+const SESSION_SECRET = process.env.SESSION_SECRET || "";
+// Explicit opt-in only: migrations 043/044 and least-privilege DB grants must be deployed first.
+const AGENT_AUTHORIZATION_ENABLED = process.env.UCENO_AGENT_AUTHORIZATION_ENABLED === "true";
 const LIVEKIT_URL = process.env.LIVEKIT_URL || "";
 const LIVEKIT_API_KEY = process.env.LIVEKIT_API_KEY || "";
 const LIVEKIT_API_SECRET = process.env.LIVEKIT_API_SECRET || "";
@@ -282,6 +291,10 @@ if (!/^[0-9a-f-]{36}$/i.test(INSTANCE_ID) || !DATABASE_URL || TOKEN_SECRET.lengt
   throw new Error("WORLD_INSTANCE_ID, DATABASE_URL and a 32+ character WORLD_TOKEN_SECRET are required");
 
 const sql = postgres(DATABASE_URL, { max: 8, idle_timeout: 20, connect_timeout: 10 });
+const agentReplayStore = createPostgresAgentSessionAssertionReplayStore(sql);
+const agentGrantStore = createPostgresAgentPermissionGrantStore(sql);
+const agentConsentStore = createPostgresAgentConsentStore(sql);
+const agentAuditWriter = createPostgresAgentAuditWriter(sql);
 const PROCESS_ID = randomUUID();
 const PROCESS_LEASE_MS = 12000;
 let processGeneration = 0;
@@ -955,6 +968,70 @@ const server = createServer(async (req, res) => {
   if (req.url !== "/health" && !processAuthority) {
     res.writeHead(503, headers);
     res.end(JSON.stringify({ error: "instance_process_not_authoritative" }));
+    return;
+  }
+  if (req.url === "/internal/agents/authorize" && req.method === "POST") {
+    // This route is deliberately inert until the replay/consent/audit migrations
+    // and database grants are deployed and an operator explicitly enables it.
+    if (!AGENT_AUTHORIZATION_ENABLED || SESSION_SECRET.length < 32) {
+      res.writeHead(503, headers);
+      res.end(JSON.stringify({ error: "agent_authorization_not_configured" }));
+      return;
+    }
+    try {
+      if ((req.headers["content-type"] || "").split(";")[0].trim().toLowerCase() !== "application/json")
+        throw new Error("invalid_request");
+      const declaredLength = Number(req.headers["content-length"] || 0);
+      if (declaredLength > 16384) throw new Error("invalid_request");
+      const chunks: Buffer[] = [];
+      let bodySize = 0;
+      for await (const chunk of req) {
+        const bytes = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+        bodySize += bytes.length;
+        if (bodySize > 16384) throw new Error("invalid_request");
+        chunks.push(bytes);
+      }
+      const body = JSON.parse(Buffer.concat(chunks).toString("utf8")) as Record<string, unknown>;
+      const allowedKeys = new Set(["assertion", "grantId", "agentId", "capability", "worldId", "resourceId"]);
+      if (!body || typeof body !== "object" || Array.isArray(body) ||
+          Object.keys(body).some(key => !allowedKeys.has(key)) ||
+          typeof body.assertion !== "string" || body.assertion.length > 8192 ||
+          typeof body.grantId !== "string" || typeof body.agentId !== "string" ||
+          typeof body.worldId !== "string" || typeof body.capability !== "string" ||
+          (body.resourceId !== undefined && typeof body.resourceId !== "string")) {
+        throw new Error("invalid_request");
+      }
+      const result = await authorizeSocialAgentAction({
+        assertion: body.assertion,
+        sessionSecret: SESSION_SECRET,
+        replayStore: agentReplayStore,
+        grantStore: agentGrantStore,
+        consentStore: agentConsentStore,
+        auditWriter: agentAuditWriter,
+        grantId: body.grantId,
+        agentId: body.agentId,
+        capability: body.capability as AgentCapability,
+        worldId: body.worldId,
+        ...(body.resourceId === undefined ? {} : { resourceId: body.resourceId as string }),
+      });
+      if (!result.authenticated) {
+        res.writeHead(401, headers);
+        res.end(JSON.stringify({ error: "unauthorized" }));
+        return;
+      }
+      const decision = result.authorization.decision;
+      res.writeHead(decision.allowed ? 200 : 403, headers);
+      res.end(JSON.stringify({
+        authenticated: true,
+        allowed: decision.allowed,
+        decisionCode: decision.code,
+      }));
+    } catch (error) {
+      const invalid = error instanceof Error && error.message.startsWith("Invalid Social agent authorization request");
+      const malformed = error instanceof Error && error.message === "invalid_request";
+      res.writeHead(malformed ? 400 : invalid ? 400 : 503, headers);
+      res.end(JSON.stringify({ error: malformed || invalid ? "invalid_request" : "agent_authorization_unavailable" }));
+    }
     return;
   }
   if (req.url === "/activity/transfer-ticket" && req.method === "POST") {
