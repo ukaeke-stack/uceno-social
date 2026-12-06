@@ -86,11 +86,20 @@ export function createAgentAuthorizationHttpHandler(options: AgentAuthorizationH
         throw new Error("invalid_request");
       }
 
+      const validIdentifier = (value: unknown): value is string =>
+        typeof value === "string" && value.trim().length > 0 && value.length <= 256;
+      const validCapability = (value: unknown): value is AgentCapability =>
+        typeof value === "string" && [
+          "conversation.respond", "avatar.animate", "world.read", "world.interact",
+          "world.navigate", "commerce.quote", "commerce.purchase", "social.message", "social.call",
+        ].includes(value);
+
       if (Object.keys(body).some(key => !ALLOWED_KEYS.has(key)) ||
-          typeof body.assertion !== "string" || body.assertion.length > 8192 ||
-          typeof body.grantId !== "string" || typeof body.agentId !== "string" ||
-          typeof body.worldId !== "string" || typeof body.capability !== "string" ||
-          (body.resourceId !== undefined && typeof body.resourceId !== "string")) {
+          typeof body.assertion !== "string" || body.assertion.trim().length === 0 ||
+          body.assertion.length > 8192 ||
+          !validIdentifier(body.grantId) || !validIdentifier(body.agentId) ||
+          !validIdentifier(body.worldId) || !validCapability(body.capability) ||
+          (body.resourceId !== undefined && !validIdentifier(body.resourceId))) {
         throw new Error("invalid_request");
       }
 
