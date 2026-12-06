@@ -1,0 +1,117 @@
+import type { IncomingMessage, ServerResponse } from "node:http";
+import type { AgentCapability } from "./agent-authorization.js";
+import type {
+  SocialAgentAuthorizationInput,
+  SocialAgentAuthorizationResult,
+} from "./social-agent-authorization.js";
+
+type HttpAuthorizationInput = Pick<
+  SocialAgentAuthorizationInput,
+  "assertion" | "sessionSecret" | "grantId" | "agentId" | "capability" | "worldId" | "resourceId"
+>;
+
+export interface AgentAuthorizationHttpOptions {
+  enabled: boolean;
+  sessionSecret: string;
+  rateLimiter: { allow(key: string): boolean };
+  authorize(input: HttpAuthorizationInput): Promise<SocialAgentAuthorizationResult>;
+}
+
+const MAX_BODY_BYTES = 16_384;
+const ALLOWED_KEYS = new Set([
+  "assertion", "grantId", "agentId", "capability", "worldId", "resourceId",
+]);
+
+function respond(res: ServerResponse, status: number, body: Record<string, unknown>): void {
+  res.writeHead(status, {
+    "content-type": "application/json",
+    "cache-control": "no-store",
+  });
+  res.end(JSON.stringify(body));
+}
+
+/**
+ * Creates the internal Social-agent authorization HTTP boundary.
+ * Dependencies are injected so the exact HTTP behavior can be tested without
+ * opening a database connection or importing the world server's side effects.
+ */
+export function createAgentAuthorizationHttpHandler(options: AgentAuthorizationHttpOptions) {
+  return async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
+    if (!options.enabled || options.sessionSecret.length < 32) {
+      respond(res, 503, { error: "agent_authorization_not_configured" });
+      return;
+    }
+
+    // Use the TCP peer address, never caller-controlled forwarding headers.
+    if (!options.rateLimiter.allow(req.socket.remoteAddress || "unknown")) {
+      respond(res, 429, { error: "agent_authorization_rate_limited" });
+      return;
+    }
+
+    try {
+      if ((req.headers["content-type"] || "").split(";")[0].trim().toLowerCase() !== "application/json")
+        throw new Error("invalid_request");
+
+      const rawContentLength = req.headers["content-length"];
+      if (rawContentLength !== undefined &&
+          (!/^\d+$/.test(rawContentLength) || !Number.isSafeInteger(Number(rawContentLength)) ||
+           Number(rawContentLength) > MAX_BODY_BYTES)) throw new Error("invalid_request");
+
+      const chunks: Buffer[] = [];
+      let bodySize = 0;
+      for await (const chunk of req) {
+        const bytes = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+        bodySize += bytes.length;
+        if (bodySize > MAX_BODY_BYTES) throw new Error("invalid_request");
+        chunks.push(bytes);
+      }
+
+      let body: Record<string, unknown>;
+      try {
+        const parsed: unknown = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+        if (!parsed || typeof parsed !== "object" || Array.isArray(parsed))
+          throw new Error("invalid_request");
+        body = parsed as Record<string, unknown>;
+      } catch {
+        throw new Error("invalid_request");
+      }
+
+      if (Object.keys(body).some(key => !ALLOWED_KEYS.has(key)) ||
+          typeof body.assertion !== "string" || body.assertion.length > 8192 ||
+          typeof body.grantId !== "string" || typeof body.agentId !== "string" ||
+          typeof body.worldId !== "string" || typeof body.capability !== "string" ||
+          (body.resourceId !== undefined && typeof body.resourceId !== "string")) {
+        throw new Error("invalid_request");
+      }
+
+      const result = await options.authorize({
+        assertion: body.assertion,
+        sessionSecret: options.sessionSecret,
+        grantId: body.grantId,
+        agentId: body.agentId,
+        capability: body.capability as AgentCapability,
+        worldId: body.worldId,
+        ...(body.resourceId === undefined ? {} : { resourceId: body.resourceId as string }),
+      });
+
+      if (!result.authenticated) {
+        respond(res, 401, { error: "unauthorized" });
+        return;
+      }
+
+      const decision = result.authorization.decision;
+      respond(res, decision.allowed ? 200 : 403, {
+        authenticated: true,
+        allowed: decision.allowed,
+        decisionCode: decision.code,
+      });
+    } catch (error) {
+      const invalid = error instanceof Error &&
+        error.message.startsWith("Invalid Social agent authorization request");
+      const malformed = error instanceof Error && error.message === "invalid_request";
+      respond(res, malformed || invalid ? 400 : 503, {
+        error: malformed || invalid ? "invalid_request" : "agent_authorization_unavailable",
+      });
+    }
+  };
+}
