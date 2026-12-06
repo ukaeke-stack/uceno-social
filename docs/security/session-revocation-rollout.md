@@ -7,7 +7,8 @@
 - Every newly issued uceno_session JWT contains a random UUID jti.
 - The corresponding user_sessions row is inserted before the cookie is issued. A database insert failure therefore prevents login from returning an authenticated cookie.
 - Every readSession() call verifies the JWT signature/expiry and then requires a matching, unexpired, non-revoked database row for the same user.
-- Logout revokes the token's session row and clears the browser cookie in a finally block. If database revocation fails, the cookie is still cleared locally and the logout request surfaces the failure.
+- Logout verifies the token signature and revokes its session row even when the JWT has expired; it does not use expired-token claims to authorize anything. Invalid or tampered tokens are never used to select a row for revocation.
+- Logout clears the browser cookie in a finally block. If database revocation fails, the cookie is still cleared locally and the logout request surfaces the failure.
 - revokeAllSessionsForUser(userId) provides a server-side primitive for future password reset, account recovery, suspicious-login response and administrator security actions.
 - Existing moderation checks remain in place.
 
