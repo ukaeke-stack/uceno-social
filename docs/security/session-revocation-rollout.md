@@ -1,0 +1,45 @@
+# Session revocation implementation and rollout
+
+**Status:** Draft implementation; migration and application code are not deployed.
+
+## Behavior
+
+- Every newly issued uceno_session JWT contains a random UUID jti.
+- The corresponding user_sessions row is inserted before the cookie is issued. A database insert failure therefore prevents login from returning an authenticated cookie.
+- Every readSession() call verifies the JWT signature/expiry and then requires a matching, unexpired, non-revoked database row for the same user.
+- Logout revokes the token's session row and clears the browser cookie in a finally block. If database revocation fails, the cookie is still cleared locally and the logout request surfaces the failure.
+- revokeAllSessionsForUser(userId) provides a server-side primitive for future password reset, account recovery, suspicious-login response and administrator security actions.
+- Existing moderation checks remain in place.
+
+## Compatibility and rollout
+
+**Existing sessions will be invalidated when this code is deployed.** Previously issued tokens have no jti and no corresponding registry row. The new verifier rejects them; users must sign in again. This is intentional rather than silently retaining an unrevocable compatibility path.
+
+Required order:
+1. Review and approve migration 015.
+2. Apply migration 015 to the intended database using the established migration procedure.
+3. Deploy the application code only after the table exists.
+4. Verify a new login creates one row and sets a cookie containing a jti.
+5. Verify authenticated requests succeed while the row is active.
+6. Verify logout sets revoked_at and the same token is rejected on the next request.
+7. Verify manually revoked and expired sessions are rejected; verify a different active session remains valid.
+8. Verify disabled and currently suspended accounts remain blocked.
+9. Confirm the expected one-time reauthentication impact with product/support before production rollout.
+
+Do not deploy the code before the migration: session creation would fail closed and new sign-ins would return an error. Do not apply the migration to production without explicit authorization.
+
+## Data and operational considerations
+
+- Rows cascade-delete when their user is deleted.
+- Expired and revoked rows are retained for audit/debugging; a bounded cleanup/retention policy is still required before long-term production operation.
+- The table stores no IP address, device fingerprint, user agent or raw token.
+- The session UUID is not a bearer credential by itself; possession of the signed JWT remains required.
+- This change does not yet implement a user-facing session inventory, revoke-one-other-device endpoint, MFA, password-reset flow or login throttling.
+- Database availability is now part of session validation. If the database is unavailable, readSession() returns unauthenticated (fail closed).
+- A request that passed validation immediately before a concurrent revocation may finish; revocation prevents subsequent validations, not already-authorized in-flight work.
+
+## Verification still required
+
+- Automated tests against an isolated PostgreSQL database for insert, active lookup, logout revocation, revoke-all, expiry, user deletion cascade and moderation-state behavior.
+- Full application CI on the exact PR head.
+- A controlled production rollout only after approval; no production migration or deployment is included in this change.
