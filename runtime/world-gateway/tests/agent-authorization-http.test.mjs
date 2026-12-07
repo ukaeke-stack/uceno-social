@@ -237,3 +237,44 @@ test("returns bounded errors without exposing internal exception details", async
     assert.deepEqual(await response.json(), { error: "agent_authorization_unavailable" });
   });
 });
+
+
+test("authorization deadline responds promptly but retains its concurrency lease until work settles", async () => {
+  let releaseCount = 0;
+  let finishAuthorization;
+  const authorization = new Promise(resolve => { finishAuthorization = resolve; });
+  await withHttpHandler(baseOptions({
+    authorizationTimeoutMs: 100,
+    concurrencyLimiter: {
+      acquire: async () => async () => { releaseCount += 1; },
+    },
+    authorize: async () => authorization,
+  }), async url => {
+    const response = await post(url);
+    assert.equal(response.status, 504);
+    assert.deepEqual(await response.json(), { error: "agent_authorization_timeout" });
+    assert.equal(releaseCount, 0, "lease must remain held while authorization is still running");
+
+    finishAuthorization({
+      authenticated: true,
+      session: {},
+      authorization: { decision: { allowed: true, code: "authorized" } },
+    });
+    for (let attempt = 0; attempt < 20 && releaseCount === 0; attempt += 1)
+      await new Promise(resolve => setTimeout(resolve, 5));
+    assert.equal(releaseCount, 1, "lease must be released after the underlying work settles");
+  });
+});
+
+test("rejects invalid authorization deadline configuration without invoking authorization", async () => {
+  let calls = 0;
+  await withHttpHandler(baseOptions({
+    authorizationTimeoutMs: 99,
+    authorize: async () => { calls += 1; throw new Error("must_not_run"); },
+  }), async url => {
+    const response = await post(url);
+    assert.equal(response.status, 503);
+    assert.deepEqual(await response.json(), { error: "agent_authorization_unavailable" });
+    assert.equal(calls, 0);
+  });
+});
