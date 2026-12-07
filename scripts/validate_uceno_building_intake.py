@@ -47,7 +47,10 @@ def _https(value: Any) -> bool:
 
 
 def validate_glb_structure(path: Path) -> list[str]:
-    """Validate the downloaded file as a self-contained glTF 2.0 binary container."""
+    """Validate the downloaded file as a self-contained glTF 2.0 binary container.
+
+The intake gate rejects metadata-only claims and malformed binary containers.
+"""
     errors: list[str] = []
     try:
         size = path.stat().st_size
