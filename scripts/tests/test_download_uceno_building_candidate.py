@@ -1,0 +1,133 @@
+import hashlib
+import io
+import json
+import tempfile
+import unittest
+from pathlib import Path
+from urllib.error import URLError
+
+from scripts.download_uceno_building_candidate import (
+    SameHostHTTPSRedirectHandler,
+    download_candidate,
+)
+
+
+def valid_glb():
+    import struct
+    document = {
+        "asset": {"version": "2.0"},
+        "buffers": [{"byteLength": 36}],
+        "bufferViews": [{"buffer": 0, "byteLength": 36}],
+        "accessors": [{"bufferView": 0, "componentType": 5126, "count": 3, "type": "VEC3"}],
+        "meshes": [{"primitives": [{"attributes": {"POSITION": 0}}]}],
+    }
+    encoded = json.dumps(document, separators=(",", ":")).encode()
+    encoded += b" " * ((4 - len(encoded) % 4) % 4)
+    binary = b"\0" * 36
+    chunks = struct.pack("<II", len(encoded), 0x4E4F534A) + encoded
+    chunks += struct.pack("<II", len(binary), 0x004E4942) + binary
+    return struct.pack("<4sII", b"glTF", 2, 12 + len(chunks)) + chunks
+
+
+class FakeResponse:
+    def __init__(self, data, content_type="model/gltf-binary"):
+        self.data = io.BytesIO(data)
+        self.headers = {"Content-Type": content_type, "Content-Length": str(len(data))}
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *args):
+        return False
+
+    def geturl(self):
+        return "https://tevy.dev/models/house/v1/lod0.glb"
+
+    def read(self, size=-1):
+        return self.data.read(size)
+
+
+class FakeOpener:
+    def __init__(self, response):
+        self.response = response
+
+    def open(self, request, timeout=30):
+        return self.response
+
+
+def fake_factory(data, content_type="model/gltf-binary"):
+    response = FakeResponse(data, content_type)
+    return lambda handler: FakeOpener(response)
+
+
+def candidate(**updates):
+    value = {
+        "id": "tevy-house-v1",
+        "provider": "tevy",
+        "title": "Modern house",
+        "state": "candidate",
+        "review_status": "not_reviewed",
+        "license": "CC0-1.0",
+        "license_url": "https://tevy.dev/models/house",
+        "source_url": "https://tevy.dev/models/house",
+        "download_url": "https://tevy.dev/models/house/v1/lod0.glb",
+    }
+    value.update(updates)
+    return value
+
+
+class DownloadQuarantineTests(unittest.TestCase):
+    def test_downloads_valid_glb_to_quarantine_with_provenance(self):
+        blob = valid_glb()
+        with tempfile.TemporaryDirectory() as tmp:
+            result = download_candidate(candidate(), Path(tmp), fake_factory(blob))
+            file_path = Path(result["file"]["path"])
+            self.assertTrue(file_path.is_file())
+            self.assertEqual(result["file"]["sha256"], hashlib.sha256(blob).hexdigest())
+            self.assertEqual(result["state"], "downloaded_quarantined")
+            self.assertFalse(result["checks"]["approved_prefab"])
+            self.assertTrue(file_path.with_suffix(".provenance.json").is_file())
+
+    def test_rejects_non_glb_response(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            with self.assertRaisesRegex(ValueError, "failed structural validation"):
+                download_candidate(candidate(), Path(tmp), fake_factory(b"<html>not a model</html>"))
+
+    def test_rejects_wrong_content_type(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            with self.assertRaisesRegex(ValueError, "unexpected GLB content type"):
+                download_candidate(candidate(), Path(tmp), fake_factory(valid_glb(), "text/html"))
+
+    def test_rejects_download_url_on_different_host(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            item = candidate(download_url="https://cdn.example.org/house.glb")
+            with self.assertRaisesRegex(ValueError, "allowlist"):
+                download_candidate(item, Path(tmp), fake_factory(valid_glb()))
+
+    def test_rejects_candidate_without_cc0_claim(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            item = candidate(license="CC-BY-4.0")
+            with self.assertRaisesRegex(ValueError, "CC0-1.0"):
+                download_candidate(item, Path(tmp), fake_factory(valid_glb()))
+
+    def test_rejects_oversized_download_before_streaming(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            class LargeResponse(FakeResponse):
+                def __init__(self):
+                    super().__init__(valid_glb())
+                    self.headers["Content-Length"] = "999999"
+            class LargeOpener:
+                def open(self, request, timeout=30):
+                    return LargeResponse()
+            with self.assertRaisesRegex(ValueError, "size limit"):
+                download_candidate(candidate(), Path(tmp), lambda handler: LargeOpener(), max_bytes=1000)
+
+    def test_redirect_handler_rejects_cross_host_redirect(self):
+        handler = SameHostHTTPSRedirectHandler("tevy.dev")
+        request = type("Request", (), {"full_url": "https://tevy.dev/model.glb"})()
+        with self.assertRaisesRegex(ValueError, "redirect left"):
+            handler.redirect_request(request, None, 302, "Found", {}, "https://evil.example/model.glb")
+
+
+if __name__ == "__main__":
+    unittest.main()
