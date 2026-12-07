@@ -153,3 +153,30 @@ jobs:
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 7
+
+  session-database-integration:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: uceno_test
+          POSTGRES_PASSWORD: uceno_test_password
+          POSTGRES_DB: uceno_session_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U uceno_test -d uceno_session_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      UCENO_TEST_DATABASE_URL: postgres://uceno_test:uceno_test_password@localhost:5432/uceno_session_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm install
+      - name: Run isolated PostgreSQL session integration tests
+        run: npm run test:security:db
