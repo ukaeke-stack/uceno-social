@@ -99,6 +99,7 @@ def build_index(source_root: Path, inventory_paths: tuple[str, ...] = DEFAULT_IN
         "duplicate_groups": duplicate_groups,
         "limitations": [
             "Candidate registration is not proof of asset download, licence verification, visual quality, Unity import or prefab approval.",
+            "Pinned download URLs identify source files but do not prove that files have been retrieved or validated.",
             "No candidate is counted toward the 108-prefab requirement.",
         ],
     }
