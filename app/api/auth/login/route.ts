@@ -24,8 +24,8 @@ export async function POST(request: Request) {
     const rows = await sql`SELECT id, display_name AS "displayName", handle, email, phone, password_hash AS "passwordHash" FROM users WHERE email = ${identifier} OR phone = ${identifier} LIMIT 1`;
     const user = rows[0] as { id: string; handle: string; passwordHash: string } | undefined;
     if (!user || !(await compare(input.data.password, user.passwordHash))) return NextResponse.json({ error: "Invalid sign-in details" }, { status: 401 });
-    await createSession({ id: String(user.id), handle: user.handle });
     await clearLoginAttempts(identifier);
+    await createSession({ id: String(user.id), handle: user.handle });
     const { passwordHash: _passwordHash, ...safeUser } = user as typeof user & Record<string, unknown>;
     return NextResponse.json({ user: safeUser });
   } catch (error) {
