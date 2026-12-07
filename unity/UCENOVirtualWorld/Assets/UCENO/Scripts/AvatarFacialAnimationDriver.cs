@@ -57,6 +57,8 @@ namespace UCENO.VirtualWorld
         private bool listening;
         private bool speaking;
         private bool hasFaceMesh;
+        private bool useCoarticulatedVisemes;
+        private AvatarVisemeBlend coarticulatedVisemes;
 
         public bool HasFaceMesh => hasFaceMesh;
         public bool HasVisemeChannels { get; private set; }
@@ -102,6 +104,7 @@ namespace UCENO.VirtualWorld
                 return;
             }
 
+            useCoarticulatedVisemes = false;
             activeViseme = viseme;
             visemeWeight = viseme == AvatarViseme.Silence || !IsFinite(weight)
                 ? 0f : Mathf.Clamp01(weight);
@@ -119,6 +122,29 @@ namespace UCENO.VirtualWorld
             activeExpression = expression;
             expressionWeight = expression == AvatarFaceExpression.Neutral || !IsFinite(weight)
                 ? 0f : Mathf.Clamp01(weight);
+        }
+
+        /// <summary>Set two simultaneous DSP-evaluated phoneme contributions.</summary>
+        public void SetVisemeBlend(AvatarVisemeBlend blend)
+        {
+            if (!Enum.IsDefined(typeof(AvatarViseme), blend.FirstViseme) ||
+                !Enum.IsDefined(typeof(AvatarViseme), blend.SecondViseme) ||
+                !IsFinite(blend.FirstWeight) || !IsFinite(blend.SecondWeight))
+            {
+                useCoarticulatedVisemes = false;
+                activeViseme = AvatarViseme.Silence;
+                visemeWeight = 0f;
+                return;
+            }
+
+            coarticulatedVisemes = new AvatarVisemeBlend
+            {
+                FirstViseme = blend.FirstViseme,
+                FirstWeight = blend.FirstViseme == AvatarViseme.Silence ? 0f : Mathf.Clamp01(blend.FirstWeight),
+                SecondViseme = blend.SecondViseme,
+                SecondWeight = blend.SecondViseme == AvatarViseme.Silence ? 0f : Mathf.Clamp01(blend.SecondWeight)
+            };
+            useCoarticulatedVisemes = true;
         }
 
         private static bool IsFinite(float value)
@@ -144,6 +170,8 @@ namespace UCENO.VirtualWorld
         /// <summary>Clear facial state after interruption, cancellation or session teardown.</summary>
         public void ResetFrame()
         {
+            useCoarticulatedVisemes = false;
+            coarticulatedVisemes = default;
             activeViseme = AvatarViseme.Silence;
             visemeWeight = 0f;
             activeExpression = AvatarFaceExpression.Neutral;
@@ -155,7 +183,8 @@ namespace UCENO.VirtualWorld
         private void LateUpdate()
         {
             float blend = 1f - Mathf.Exp(-Mathf.Max(0.01f, blendSpeed) * Time.deltaTime);
-            ApplyChannels(visemeChannels, (int)activeViseme, visemeWeight, blend);
+            if (useCoarticulatedVisemes) ApplyCoarticulatedVisemes(blend);
+            else ApplyChannels(visemeChannels, (int)activeViseme, visemeWeight, blend);
             ApplyChannels(expressionChannels, (int)activeExpression, expressionWeight, blend);
             ApplyListening(blend);
         }
@@ -291,6 +320,27 @@ namespace UCENO.VirtualWorld
             {
                 float target = channelIndex == activeIndex ? activeWeight * 100f : 0f;
                 List<BlendShapeBinding> bindings = channels[channelIndex];
+                for (int i = 0; i < bindings.Count; i++)
+                {
+                    BlendShapeBinding binding = bindings[i];
+                    if (binding.renderer == null) continue;
+                    float current = binding.renderer.GetBlendShapeWeight(binding.index);
+                    binding.renderer.SetBlendShapeWeight(binding.index, Mathf.Lerp(current, target, blend));
+                }
+            }
+        }
+
+        private void ApplyCoarticulatedVisemes(float blend)
+        {
+            for (int channelIndex = 1; channelIndex < visemeChannels.Length; channelIndex++)
+            {
+                float target = 0f;
+                if (channelIndex == (int)coarticulatedVisemes.FirstViseme)
+                    target += coarticulatedVisemes.FirstWeight * 100f;
+                if (channelIndex == (int)coarticulatedVisemes.SecondViseme)
+                    target += coarticulatedVisemes.SecondWeight * 100f;
+                target = Mathf.Clamp(target, 0f, 100f);
+                List<BlendShapeBinding> bindings = visemeChannels[channelIndex];
                 for (int i = 0; i < bindings.Count; i++)
                 {
                     BlendShapeBinding binding = bindings[i];
