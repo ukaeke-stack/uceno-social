@@ -35,7 +35,7 @@ The mailbox is latest-frame-wins and intentionally coalesces intermediate frames
 
 `SubmitReset()` clears queued frames, increments `CurrentGeneration`, and schedules a face reset. The provider must capture the new generation for the next utterance. A delayed callback carrying the prior generation is rejected even if its DSP timestamp is in the future; a frame carrying the current generation is accepted if it is otherwise valid. This closes the race where a late callback from an interrupted utterance arrives after the reset.
 
-The provider must map its audio playback timeline into the same DSP clock. Do not pass wall-clock timestamps or raw network arrival times. The scheduler selects due frames but does not resample audio. `AvatarVisemeCoarticulation.TryEvaluate` is a separate pure evaluator for an ordered, bounded phoneme keyframe timeline. It evaluates against the supplied DSP time and returns at most two simultaneous viseme contributions, crossfading neighbouring phonemes with a smoothstep transition window. It rejects non-finite or non-monotonic timestamps, invalid visemes, and weights outside 0–1. It performs no allocations during evaluation and does not read Unity or wall-clock time. The 256-frame scheduler bound remains a safety cap, not a recommended look-ahead duration. **Integration limitation:** the evaluator is currently compiled and covered by the deterministic harness, but the timestamp scheduler and `AvatarFacialAnimationDriver` do not yet feed its two-channel output into live blendshape updates. Therefore production coarticulation is not yet complete.
+The provider must map its audio playback timeline into the same DSP clock. Do not pass wall-clock timestamps or raw network arrival times. `SubmitVisemeTimeline(keyframes, transitionSeconds, generation)` atomically replaces pending discrete frames with a bounded utterance timeline. The scheduler validates the complete ordered timeline, rejects stale generations and timestamps, evaluates it against `AudioSettings.dspTime`, and sends at most two simultaneous contributions to `AvatarFacialAnimationDriver.SetVisemeBlend`. The driver applies both weights to distinct authored viseme blendshape channels before its own `LateUpdate` blend pass. While this timeline owns the viseme channels, legacy single-frame and chunk submissions are rejected; reset invalidates and clears the timeline. Timeline evaluation ends after its final keyframe and releases the viseme channels to Silence. The 256-keyframe cap is a safety bound, not a recommended look-ahead duration. **Integration limitation:** the scheduler-to-driver source path and deterministic harness coverage now exist, but no live speech provider currently submits these timelines. This is not yet a connected production speech/audio pipeline.
 
 ## Asset naming
 
@@ -48,7 +48,7 @@ The imported face must contain dedicated, non-conflicting channels. Do not reuse
 1. Import a commercially licensed full-body character with a facial rig and documented source.
 2. Confirm the face mesh exposes the required viseme, expression and blink channels.
 3. Add `AvatarFacialAnimationDriver` to the character root or a child in the same hierarchy.
-4. Implement a provider adapter that converts partial speech/phoneme timing into `AvatarFaceFrame`; use `AvatarTimestampedFaceFrameScheduler` with DSP timestamps when audio synchronization is available, or `AvatarFaceFrameMailbox` for latest-state handoff.
+4. Implement a provider adapter that submits a complete bounded phoneme timeline through `SubmitVisemeTimeline` when timestamped audio is available; use `AvatarTimestampedFaceFrameScheduler` for discrete frames or `AvatarFaceFrameMailbox` only for latest-state handoff.
 5. Reset to Silence/Neutral when audio ends, is cancelled, the user interrupts, or the session disconnects.
 6. Profile blendshape updates with the Animator and crowd LOD system on Android.
 
@@ -57,7 +57,7 @@ The imported face must contain dedicated, non-conflicting channels. Do not reuse
 - This is a facial animation input sink, not a conversational AI implementation.
 - No live AI provider, speech recognition, speech synthesis, streaming audio, barge-in or viseme source is connected yet.
 - Blendshape names are best-effort aliases; production assets need explicit rig validation and visual tuning.
-- The pure DSP-time coarticulation evaluator and deterministic tests now exist, but its two-channel output is not yet wired through the timestamp scheduler into the facial driver. Live overlapping phoneme blending remains unimplemented; the latest-state mailbox remains intentionally coalescing.
+- The DSP-time evaluator is now wired through the timestamp scheduler into two-channel facial blendshape application, with exclusive ownership, final-keyframe release and generation-reset handling covered by deterministic harness tests. A live speech provider, audio source and imported face rig are still not connected or validated.
 - The current code has not been compiled in Unity or profiled on a physical Android device.
 
 ## Coarticulation implementation status
@@ -65,7 +65,7 @@ The imported face must contain dedicated, non-conflicting channels. Do not reuse
 - Added `AvatarVisemeKeyframe`, `AvatarVisemeBlend` and `AvatarVisemeCoarticulation.TryEvaluate`.
 - Deterministic coverage verifies DSP-time alignment, two-viseme overlap, completed transitions, duplicate timestamp rejection, invalid weights, non-finite time and negative transition windows.
 - The .NET harness compiles the production evaluator source. These tests validate the mathematical helper, not Unity blendshape output or actual speech playback.
-- Next integration step: have the scheduler expose the current bounded utterance keyframe window and have the facial driver apply both returned channel weights while preserving exclusive channel ownership. Interruption/generation reset must discard that window atomically.
+- Next integration step: connect a provider adapter to `SubmitVisemeTimeline`, then verify synchronized audio playback, barge-in cancellation and visible blendshape output on a real imported face rig.
 
 ## Acceptance
 
