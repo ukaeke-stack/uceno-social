@@ -106,10 +106,22 @@ The intake gate rejects metadata-only claims, malformed containers, invalid vert
             buffer = buffers[0]
             if not isinstance(buffer, dict) or "uri" in buffer:
                 return ["file: external buffer URIs are not accepted; embed the buffer in the GLB"]
-            if not binary_chunks or not isinstance(buffer.get("byteLength"), int) or buffer["byteLength"] <= 0 or buffer["byteLength"] > len(binary_chunks[0]):
+            if not binary_chunks or not isinstance(buffer.get("byteLength"), int) or isinstance(buffer.get("byteLength"), bool) or buffer["byteLength"] <= 0 or buffer["byteLength"] > len(binary_chunks[0]):
                 return ["file: embedded buffer declaration does not match a valid BIN chunk"]
+            if len(binary_chunks[0]) - buffer["byteLength"] > 3:
+                return ["file: GLB BIN chunk has more than the permitted alignment padding"]
         elif binary_chunks:
             return ["file: BIN chunk exists without a buffer declaration"]
+
+        images = document.get("images", [])
+        if not isinstance(images, list):
+            return ["file: GLB images must be an array"]
+        for image in images:
+            if not isinstance(image, dict) or "uri" in image:
+                return ["file: external image URIs are not accepted; embed textures in the GLB"]
+            image_view = image.get("bufferView")
+            if not isinstance(image_view, int) or isinstance(image_view, bool) or image_view < 0:
+                return ["file: each embedded image must reference a valid bufferView"]
 
         buffer_views = document.get("bufferViews", [])
         if not isinstance(buffer_views, list):
@@ -156,7 +168,11 @@ The intake gate rejects metadata-only claims, malformed containers, invalid vert
                             view = buffer_views[view_index]
                             stride = view.get("byteStride", 12)
                             required = accessor_offset + (accessor["count"] - 1) * stride + 12
-                            if isinstance(stride, int) and not isinstance(stride, bool) and stride >= 12 and required <= view["byteLength"]:
+                            valid_stride = (
+                                isinstance(stride, int) and not isinstance(stride, bool)
+                                and 12 <= stride <= 252 and stride % 4 == 0
+                            )
+                            if valid_stride and required <= view["byteLength"]:
                                 has_triangles = True
         if not has_triangles:
             return ["file: GLB contains no triangle-list mesh with a valid POSITION accessor"]
