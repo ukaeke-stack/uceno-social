@@ -23,11 +23,11 @@ def candidate(**updates):
     return value
 
 
-def make_glb():
+def make_glb(buffer_view_length=12):
     document = {
         "asset": {"version": "2.0"},
         "buffers": [{"byteLength": 12}],
-        "bufferViews": [{"buffer": 0, "byteLength": 12}],
+        "bufferViews": [{"buffer": 0, "byteLength": buffer_view_length}],
         "accessors": [{"bufferView": 0, "componentType": 5126, "count": 3, "type": "VEC3"}],
         "meshes": [{"primitives": [{"attributes": {"POSITION": 0}}]}],
     }
@@ -90,6 +90,19 @@ class BuildingIntakeTests(unittest.TestCase):
                 technical={"dimensions_m": [12, 8, 6], "polygon_count": 12000},
             )
             self.assertEqual(validate_candidate(item, root), [])
+
+    def test_rejects_position_accessor_outside_buffer_view(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            invalid = make_glb(buffer_view_length=8)
+            (root / "house.glb").write_bytes(invalid)
+            item = candidate(
+                state="downloaded_verified",
+                file={"path": "house.glb", "bytes": len(invalid), "sha256": hashlib.sha256(invalid).hexdigest()},
+                technical={"dimensions_m": [12, 8, 6], "polygon_count": 12000},
+            )
+            errors = validate_candidate(item, root)
+            self.assertTrue(any("no triangle-list mesh" in error for error in errors))
 
     def test_rejects_non_glb_bytes_even_when_hash_matches(self):
         with tempfile.TemporaryDirectory() as tmp:
