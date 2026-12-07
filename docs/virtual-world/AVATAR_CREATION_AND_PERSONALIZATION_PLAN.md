@@ -375,3 +375,16 @@ The account identity GET now preserves the stored character ID even if that cata
 - Migrations 040 and 041 remain source-only and unapplied. No production database mutation, deployment, Unity Editor compilation/import, rig manifest generation, Addressables publication, or production APK build occurred.
 
 **Plan 6 remains IN PROGRESS.** Current avatar-specific checks and Unity source validation pass, but the full web build is blocked by existing Social UI lint errors; branch synchronization and genuine character asset/import/spawn/runtime acceptance remain open.
+
+
+## 2026-12-07 — exact-head CI recheck after documentation commit
+
+- Rechecked the documentation branch at commit `66e123a0fd80c4338ee5529a6dff5759c52e3f3a`. Its push-triggered UCENO CI run is `47888370215` (run 335).
+- The Android shell job completed successfully, including Capacitor Android project generation, native plugin setup, debug APK compilation and artifact upload. This is the UCENO Social Android shell only; it is not the Unity Virtual World APK and does not verify avatar rendering, rigging, Addressables or device runtime.
+- The build job passed `npm run lint:avatar` and `npm run test:avatar-client-contract`, then failed at `npm run build`. The production smoke-test steps were skipped because the build did not succeed.
+- The log confirms the remaining full-build failure is repository-wide lint debt in existing Social UI code, notably explicit `any` types in `app/calls/page.tsx` and `app/page.tsx`, a `prefer-const` violation in `app/page.tsx`, invalid root-navigation anchors in calls/world-entry pages, and an unescaped apostrophe in `app/world-entry/page.tsx`. The avatar-scoped lint and client-contract tests passed.
+- PR #74 remains open/draft/unmerged. PR #90 remains the branch synchronization path for incoming gateway/city-audit commits; no merge or rebase was performed in this pass. The exact current branch comparison and PR #90 mergeability still require fresh reconciliation before merge.
+- No genuine Unity humanoid prefab, imported rig report, Addressables entry, selection-to-spawn runtime, or cross-device acceptance evidence was added. The user still needs a Unity Editor workstation/license and approved character assets for those gates.
+- No production database migration, deployment, Addressables publication, or Unity Virtual World APK build occurred.
+
+**Decision:** retain the strict avatar-specific checks; do not weaken lint rules or fold unrelated Social UI refactors into Plan 6. Keep the PR draft. The next safe code task is the independently reviewed repository lint remediation, while Plan 6's actual character-instantiation work remains asset/Unity-workstation blocked.
