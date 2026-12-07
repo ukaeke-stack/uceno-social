@@ -46,17 +46,13 @@ namespace UCENO.VirtualWorld
                 previousOffset = offset;
             }
 
-            int submitted = 0;
-            for (int i = 0; i < frames.Count; i++)
-            {
-                if (scheduler.SubmitFrameAtDspTime(
-                    frames[i],
-                    scheduledAudioStartDspTime + frameOffsetsSeconds[i],
-                    generation))
-                    submitted++;
-            }
+            var targetDspTimes = new double[frameOffsetsSeconds.Count];
+            for (int i = 0; i < frameOffsetsSeconds.Count; i++)
+                targetDspTimes[i] = scheduledAudioStartDspTime + frameOffsetsSeconds[i];
 
-            return submitted;
+            return scheduler.SubmitFramesAtDspTimes(frames, targetDspTimes, generation)
+                ? frames.Count
+                : 0;
         }
     }
 }
