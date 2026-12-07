@@ -5,6 +5,8 @@ import type {
   SocialAgentAuthorizationResult,
 } from "./social-agent-authorization.js";
 
+type ConcurrencyLeaseRelease = (() => Promise<void>) & { lost?: Promise<Error> };
+
 type HttpAuthorizationInput = Pick<
   SocialAgentAuthorizationInput,
   "assertion" | "sessionSecret" | "grantId" | "agentId" | "capability" | "worldId" | "resourceId"
@@ -14,7 +16,7 @@ export interface AgentAuthorizationHttpOptions {
   enabled: boolean;
   sessionSecret: string;
   rateLimiter: { allow(key: string): boolean | Promise<boolean> };
-  concurrencyLimiter: { acquire(key: string): Promise<null | (((() => Promise<void>) & { lost?: Promise<Error> }))> };
+  concurrencyLimiter: { acquire(key: string): Promise<null | ConcurrencyLeaseRelease> };
   authorize(input: HttpAuthorizationInput): Promise<SocialAgentAuthorizationResult>;
   /** Total time allowed to receive the request body; defaults to 10 seconds. */
   bodyTimeoutMs?: number;
@@ -61,7 +63,7 @@ export function createAgentAuthorizationHttpHandler(options: AgentAuthorizationH
       return;
     }
 
-    let releaseConcurrency: (() => Promise<void>) | undefined;
+    let releaseConcurrency: ConcurrencyLeaseRelease | undefined;
     // If authorization outlives the HTTP deadline, its lease must remain held
     // until the underlying operation actually settles. A Promise.race alone
     // must never free capacity while work is still running.
