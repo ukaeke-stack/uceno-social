@@ -1,5 +1,6 @@
 import { SignJWT, jwtVerify } from "jose";
 import { getSessionIdForRevocation, isSessionId } from "@/lib/session-token.mjs";
+import { normalizeSessionRetentionDays } from "@/lib/session-retention.mjs";
 import { cookies } from "next/headers";
 import { getDb } from "@/lib/db";
 
@@ -63,6 +64,18 @@ export async function readSession() {
     }
     return { id: payload.sub, handle: payload.handle };
   } catch { return null; }
+}
+
+// Run from a trusted maintenance worker, never from a public request handler.
+// Keep revoked/expired records for a bounded audit window, then delete them.
+export async function pruneOldSessions(retentionDays = 30) {
+  const days = normalizeSessionRetentionDays(retentionDays);
+  const sql = getDb();
+  const deleted = await sql`DELETE FROM user_sessions
+    WHERE (revoked_at IS NOT NULL AND revoked_at < NOW() - make_interval(days => ${days}))
+       OR (revoked_at IS NULL AND expires_at < NOW() - make_interval(days => ${days}))
+    RETURNING id`;
+  return deleted.length;
 }
 
 export async function revokeAllSessionsForUser(userId: string) {
