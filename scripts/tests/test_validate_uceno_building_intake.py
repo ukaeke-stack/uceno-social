@@ -78,7 +78,8 @@ class BuildingIntakeTests(unittest.TestCase):
     def test_downloaded_state_requires_real_file_and_integrity(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            blob = make_glb()\n            (root / "house.glb").write_bytes(blob)
+            blob = make_glb()
+            (root / "house.glb").write_bytes(blob)
             item = candidate(
                 state="downloaded_verified",
                 file={
