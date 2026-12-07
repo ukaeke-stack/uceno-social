@@ -83,7 +83,10 @@ namespace UCENO.VirtualWorld
                 return true;
             }
 
-            double halfWindow = transitionSeconds;
+            // Never let adjacent transition windows overlap: a very short phoneme
+            // must still complete its own two-channel blend before the next begins.
+            double interval = next.DspTime - previous.DspTime;
+            double halfWindow = Math.Min(transitionSeconds, interval * 0.5d);
             double start = next.DspTime - halfWindow;
             double end = next.DspTime + halfWindow;
             if (dspTime <= start)
