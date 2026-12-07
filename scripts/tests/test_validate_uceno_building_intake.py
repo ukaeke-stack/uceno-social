@@ -23,13 +23,14 @@ def candidate(**updates):
     return value
 
 
-def make_glb(buffer_view_length=12):
+def make_glb(buffer_view_length=36, images=None):
     document = {
         "asset": {"version": "2.0"},
         "buffers": [{"byteLength": 36}],
-        "bufferViews": [{"buffer": 0, "byteLength": buffer_view_length if buffer_view_length != 12 else 36}],
+        "bufferViews": [{"buffer": 0, "byteLength": buffer_view_length}],
         "accessors": [{"bufferView": 0, "componentType": 5126, "count": 3, "type": "VEC3"}],
         "meshes": [{"primitives": [{"attributes": {"POSITION": 0}}]}],
+        **({"images": images} if images is not None else {}),
     }
     encoded = json.dumps(document, separators=(",", ":")).encode("utf-8")
     encoded += b" " * ((4 - len(encoded) % 4) % 4)
@@ -90,6 +91,19 @@ class BuildingIntakeTests(unittest.TestCase):
                 technical={"dimensions_m": [12, 8, 6], "polygon_count": 12000},
             )
             self.assertEqual(validate_candidate(item, root), [])
+
+    def test_rejects_external_texture_dependency(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            invalid = make_glb(images=[{"uri": "textures/albedo.png"}])
+            (root / "house.glb").write_bytes(invalid)
+            item = candidate(
+                state="downloaded_verified",
+                file={"path": "house.glb", "bytes": len(invalid), "sha256": hashlib.sha256(invalid).hexdigest()},
+                technical={"dimensions_m": [12, 8, 6], "polygon_count": 12000},
+            )
+            errors = validate_candidate(item, root)
+            self.assertTrue(any("external image URIs" in error for error in errors))
 
     def test_rejects_position_accessor_outside_buffer_view(self):
         with tempfile.TemporaryDirectory() as tmp:
