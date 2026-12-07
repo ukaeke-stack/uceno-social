@@ -83,6 +83,83 @@ namespace UCENO.VirtualWorld
             }
         }
 
+        /// <summary>
+        /// Atomically enqueue a strictly time-ordered speech chunk. If any frame is
+        /// stale, belongs to another generation, or would be evicted by capacity
+        /// trimming, no frame from the chunk is committed.
+        /// </summary>
+        public bool SubmitFramesAtDspTimes(
+            IReadOnlyList<AvatarFaceFrame> newFrames,
+            IReadOnlyList<double> targetDspTimes,
+            int generation)
+        {
+            if (newFrames == null || targetDspTimes == null ||
+                newFrames.Count == 0 || newFrames.Count != targetDspTimes.Count ||
+                newFrames.Count > MaxBufferedFrames)
+                return false;
+
+            lock (gate)
+            {
+                if (generation != currentGeneration)
+                    return false;
+
+                double previous = double.NegativeInfinity;
+                for (int i = 0; i < targetDspTimes.Count; i++)
+                {
+                    double target = targetDspTimes[i];
+                    if (double.IsNaN(target) || double.IsInfinity(target) ||
+                        target <= latestObservedDspTime || target <= lastAppliedDspTime ||
+                        target <= previous)
+                        return false;
+                    previous = target;
+                }
+
+                var merged = new List<BatchFrame>(frames.Count + newFrames.Count);
+                int existingIndex = 0;
+                int incomingIndex = 0;
+                while (existingIndex < frames.Count || incomingIndex < newFrames.Count)
+                {
+                    if (incomingIndex >= newFrames.Count ||
+                        (existingIndex < frames.Count &&
+                         frames[existingIndex].dspTime <= targetDspTimes[incomingIndex]))
+                    {
+                        merged.Add(new BatchFrame { scheduled = frames[existingIndex++] });
+                    }
+                    else
+                    {
+                        merged.Add(new BatchFrame
+                        {
+                            scheduled = new ScheduledFrame
+                            {
+                                dspTime = targetDspTimes[incomingIndex],
+                                frame = newFrames[incomingIndex]
+                            },
+                            incoming = true
+                        });
+                        incomingIndex++;
+                    }
+                }
+
+                while (merged.Count > MaxBufferedFrames)
+                {
+                    if (merged[merged.Count - 1].incoming)
+                        return false;
+                    merged.RemoveAt(merged.Count - 1);
+                }
+
+                frames.Clear();
+                for (int i = 0; i < merged.Count; i++)
+                    frames.Add(merged[i].scheduled);
+                return true;
+            }
+        }
+
+        private struct BatchFrame
+        {
+            public ScheduledFrame scheduled;
+            public bool incoming;
+        }
+
         /// <summary>Cancel queued speech frames and reset the face on the next main-thread update.</summary>
         public void SubmitReset()
         {
