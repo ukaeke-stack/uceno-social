@@ -14,6 +14,7 @@ export interface AgentAuthorizationHttpOptions {
   enabled: boolean;
   sessionSecret: string;
   rateLimiter: { allow(key: string): boolean | Promise<boolean> };
+  concurrencyLimiter: { acquire(key: string): Promise<null | (() => Promise<void>)> };
   authorize(input: HttpAuthorizationInput): Promise<SocialAgentAuthorizationResult>;
   /** Total time allowed to receive the request body; defaults to 10 seconds. */
   bodyTimeoutMs?: number;
@@ -56,11 +57,19 @@ export function createAgentAuthorizationHttpHandler(options: AgentAuthorizationH
       return;
     }
 
+    let releaseConcurrency: (() => Promise<void>) | undefined;
     try {
       // Use the TCP peer address, never caller-controlled forwarding headers.
       // The limiter may use a shared store; failures are handled fail-closed below.
-      if (!await options.rateLimiter.allow(req.socket.remoteAddress || "unknown")) {
+      const peerAddress = req.socket.remoteAddress || "unknown";
+      if (!await options.rateLimiter.allow(peerAddress)) {
         respond(res, 429, { error: "agent_authorization_rate_limited" });
+        return;
+      }
+
+      releaseConcurrency = await options.concurrencyLimiter.acquire(peerAddress) || undefined;
+      if (!releaseConcurrency) {
+        respond(res, 429, { error: "agent_authorization_concurrency_limited" });
         return;
       }
 
@@ -163,6 +172,15 @@ export function createAgentAuthorizationHttpHandler(options: AgentAuthorizationH
       respond(res, malformed || invalid ? 400 : 503, {
         error: malformed || invalid ? "invalid_request" : "agent_authorization_unavailable",
       });
+    } finally {
+      if (releaseConcurrency) {
+        try {
+          await releaseConcurrency();
+        } catch {
+          // The lease expires automatically if release cannot reach PostgreSQL.
+          console.error("agent_authorization_concurrency_release_failed");
+        }
+      }
     }
   };
 }
