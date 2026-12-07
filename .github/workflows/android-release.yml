@@ -60,6 +60,21 @@ jobs:
       - name: Install dependencies
         run: npm install
 
+      - name: Build and smoke-test the production web application
+        run: |
+          npm run build
+          npm run start -- --hostname 127.0.0.1 > /tmp/uceno-release-smoke.log 2>&1 &
+          echo $! > /tmp/uceno-release-smoke.pid
+          for i in $(seq 1 30); do
+            if curl --silent --fail http://127.0.0.1:3000/ > /dev/null; then
+              UCENO_BASE_URL=http://127.0.0.1:3000 npm run test:smoke
+              exit 0
+            fi
+            sleep 1
+          done
+          cat /tmp/uceno-release-smoke.log
+          exit 1
+
       - name: Generate Android project
         run: |
           npx cap add android
