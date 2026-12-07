@@ -57,6 +57,12 @@ def build_index(source_root: Path, inventory_paths: tuple[str, ...] = DEFAULT_IN
             item["provider"] = provider
             item["inventory_source"] = relative_path
             item["canonical_source_url"] = canonical_source_url(item.get("source_url"))
+            if item.get("download_url") is not None:
+                item["canonical_download_url"] = canonical_source_url(item["download_url"])
+                source_host = urlsplit(item["source_url"]).hostname
+                download_host = urlsplit(item["download_url"]).hostname
+                if source_host != download_host:
+                    raise ValueError(f"{candidate_id}: download URL host must match the source page host")
             item["counted_as_prefab"] = False
             records.append(item)
 
