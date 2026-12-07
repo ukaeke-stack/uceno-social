@@ -28,3 +28,10 @@ test("onboarding does not fabricate selectable characters or local prefab fallba
   assert.match(identityClient, /option\.assetVersion <= 0/);
   assert.doesNotMatch(identityClient, /Resources\.Load/);
 });
+
+test("creator retries identity loading when the panel opens after session authentication", () => {
+  assert.match(hud, /!identitySync\.HasLoaded && !identitySync\.IsLoading/);
+  assert.match(hud, /identitySync\.Load\(\)/);
+  assert.match(identityClient, /public bool HasLoaded => hasLoaded/);
+  assert.match(identityClient, /hasLoaded = true/);
+});
