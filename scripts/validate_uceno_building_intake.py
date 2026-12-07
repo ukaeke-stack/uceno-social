@@ -10,6 +10,7 @@ import argparse
 import hashlib
 import json
 import re
+import struct
 import sys
 from pathlib import Path
 from typing import Any
@@ -42,6 +43,93 @@ def _https(value: Any) -> bool:
         return parsed.scheme == "https" and bool(parsed.netloc)
     except (TypeError, ValueError):
         return False
+
+
+
+def validate_glb_structure(path: Path) -> list[str]:
+    """Validate the downloaded file as a self-contained glTF 2.0 binary container."""
+    errors: list[str] = []
+    try:
+        size = path.stat().st_size
+        if size < 20:
+            return ["file: GLB is too small to contain a header and JSON chunk"]
+        with path.open("rb") as stream:
+            header = stream.read(12)
+            magic, version, declared_length = struct.unpack("<4sII", header)
+            if magic != b"glTF":
+                return ["file: downloaded asset is not a GLB container"]
+            if version != 2:
+                return ["file: only binary glTF version 2 is accepted"]
+            if declared_length != size:
+                return ["file: GLB declared length does not match actual file size"]
+
+            chunks = []
+            consumed = 12
+            while consumed < size:
+                chunk_header = stream.read(8)
+                if len(chunk_header) != 8:
+                    return ["file: truncated GLB chunk header"]
+                chunk_length, chunk_type = struct.unpack("<II", chunk_header)
+                consumed += 8
+                if chunk_length == 0 or chunk_length % 4 or consumed + chunk_length > size:
+                    return ["file: invalid or truncated GLB chunk length"]
+                payload = stream.read(chunk_length)
+                if len(payload) != chunk_length:
+                    return ["file: truncated GLB chunk payload"]
+                chunks.append((chunk_type, payload))
+                consumed += chunk_length
+
+        if not chunks or chunks[0][0] != 0x4E4F534A:
+            return ["file: first GLB chunk must be JSON"]
+        if sum(kind == 0x4E4F534A for kind, _ in chunks) != 1:
+            return ["file: GLB must contain exactly one JSON chunk"]
+        if sum(kind == 0x004E4942 for kind, _ in chunks) > 1:
+            return ["file: GLB may contain at most one BIN chunk"]
+        if any(kind not in {0x4E4F534A, 0x004E4942} for kind, _ in chunks):
+            return ["file: unsupported GLB chunk type"]
+
+        try:
+            document = json.loads(chunks[0][1].decode("utf-8").rstrip(" \t\r\n\0"))
+        except (UnicodeDecodeError, json.JSONDecodeError):
+            return ["file: GLB JSON chunk is invalid"]
+        if not isinstance(document, dict) or not isinstance(document.get("asset"), dict) or document["asset"].get("version") != "2.0":
+            return ["file: GLB JSON must declare glTF asset version 2.0"]
+
+        buffers = document.get("buffers", [])
+        binary_chunks = [payload for kind, payload in chunks if kind == 0x004E4942]
+        if not isinstance(buffers, list) or len(buffers) > 1:
+            return ["file: GLB must use at most one embedded buffer"]
+        if buffers:
+            buffer = buffers[0]
+            if not isinstance(buffer, dict) or "uri" in buffer:
+                return ["file: external buffer URIs are not accepted; embed the buffer in the GLB"]
+            if not binary_chunks or not isinstance(buffer.get("byteLength"), int) or buffer["byteLength"] <= 0 or buffer["byteLength"] > len(binary_chunks[0]):
+                return ["file: embedded buffer declaration does not match a valid BIN chunk"]
+        elif binary_chunks:
+            return ["file: BIN chunk exists without a buffer declaration"]
+
+        meshes = document.get("meshes")
+        accessors = document.get("accessors")
+        if not isinstance(meshes, list) or not meshes or not isinstance(accessors, list):
+            return ["file: GLB contains no inspectable mesh/accessor geometry"]
+        has_triangles = False
+        for mesh in meshes:
+            if not isinstance(mesh, dict) or not isinstance(mesh.get("primitives"), list):
+                continue
+            for primitive in mesh["primitives"]:
+                if not isinstance(primitive, dict) or primitive.get("mode", 4) != 4:
+                    continue
+                attributes = primitive.get("attributes")
+                position_index = attributes.get("POSITION") if isinstance(attributes, dict) else None
+                if isinstance(position_index, int) and 0 <= position_index < len(accessors):
+                    accessor = accessors[position_index]
+                    if isinstance(accessor, dict) and accessor.get("type") == "VEC3" and accessor.get("componentType") in {5126, 5123, 5125} and isinstance(accessor.get("count"), int) and accessor["count"] >= 3:
+                        has_triangles = True
+        if not has_triangles:
+            return ["file: GLB contains no triangle-list mesh with a valid POSITION accessor"]
+    except (OSError, struct.error, ValueError):
+        errors.append("file: could not safely inspect GLB structure")
+    return errors
 
 
 def validate_candidate(item: dict[str, Any], root: Path) -> list[str]:
@@ -101,6 +189,8 @@ def validate_candidate(item: dict[str, Any], root: Path) -> list[str]:
                                 "file.bytes", f"declared size does not match actual size ({actual_size})")
                         require(file_record.get("sha256") == digest,
                                 "file.sha256", "checksum does not match source file")
+                        for structural_error in validate_glb_structure(target):
+                            errors.append(structural_error)
                 except (OSError, RuntimeError, ValueError):
                     errors.append("file.path: resolved file must remain inside the source root")
         technical = item.get("technical", {})
