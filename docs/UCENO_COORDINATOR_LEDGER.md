@@ -68,3 +68,12 @@ No PR merge, deployment, production migration, secret change, APK build, payment
 | Load and resilience testing | **PENDING** | Add representative API/database load tests and document capacity, saturation and failure behavior. |
 
 **Neon operational warning (read-only inspection, 2026-12-07):** Project `uceno` (`empty-river-03798156`) reports 6-hour point-in-time history retention; its default/primary `production` branch (`br-holy-cloud-b4klj78e`) is archived. This is a critical launch blocker. Confirm the intended data source and restore/activation path in Neon before reconnecting or changing Render configuration. No production data was modified.\n\n**Release boundary:** PR #94 improves the web regression gate only. It does not prove Android device behavior, Unity readiness, backup restoration, database integrity, media recoverability, load capacity or penetration-test completion. Production release remains unauthorized until those gates have evidence.
+
+
+### Follow-up Neon endpoint inventory — 2026-12-07 (read-only)
+
+- Enumerated all PostgreSQL endpoints in Neon project `uceno` (`empty-river-03798156`). Seven endpoints were returned for seven of the eight listed branches; every endpoint reports `current_state: idle` and `disabled: false`.
+- The endpoint attached to the archived default/primary `production` branch is `ep-dry-leaf-b4812hyx`, host `ep-dry-leaf-b4812hyx.c-6.us-east-2.aws.neon.tech`, last active `2026-11-22T22:17:28Z`. Its branch remains archived in provider metadata.
+- The other six endpoints also report idle; their branch metadata is archived. No snapshots were returned by the project snapshot listing, and the include-deleted branch listing returned no additional recoverable deleted branches.
+- Render exposes a `DATABASE_URL` key for the UCENO service but its secret value is intentionally not retrieved. Therefore the Render-to-Neon host match is still unknown. Ask the operator to compare only the hostname portion of Render's `DATABASE_URL` against the seven listed hosts; never request the credential or full URI.
+- No endpoint was started, no branch restored/activated, no snapshot created, and no database setting or Render variable changed. The application may still be connected to a different database; service startup alone does not establish database connectivity or data integrity.
