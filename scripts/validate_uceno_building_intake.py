@@ -49,7 +49,7 @@ def _https(value: Any) -> bool:
 def validate_glb_structure(path: Path) -> list[str]:
     """Validate the downloaded file as a self-contained glTF 2.0 binary container.
 
-The intake gate rejects metadata-only claims and malformed binary containers.
+The intake gate rejects metadata-only claims, malformed containers, and out-of-bounds geometry accessors.
 """
     errors: list[str] = []
     try:
