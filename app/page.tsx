@@ -6,6 +6,17 @@ import { Capacitor } from '@capacitor/core';
 import { registerNativePush } from '@/lib/native-push';
 import { Activity, ArrowLeft, ArrowUpRight, Bell, Bookmark, Check, ChevronDown, Compass, Download, Flame, Globe2, Hash, Heart, Home, Image, LogOut, Menu, MessageCircle, MoreHorizontal, Phone, Plus, Radio, Repeat2, Search, Send, Settings2, ShieldCheck, Sparkles, UserRound, Users, Video, Volume2, VolumeX, X, Share2 } from 'lucide-react';
 type IncomingCall = { id:string; callerHandle:string; calleeHandle:string; mode:'audio'|'video'; status:string; createdAt:string };
+type FeedApiPost = { id: string | number; displayName: string; handle: string; body: string; mediaUrl?: string | null; mediaType?: 'image' | 'video' | null; likes?: number; comments?: number };
+type ProfilePost = { id: string | number; body: string; createdAt: string; likes: number; comments: number };
+type ProfileApiData = { profile: { displayName: string; handle: string; postCount: number; followers: number; following: number; isFollowing: boolean }; posts: ProfilePost[] };
+type CommentItem = { id: string; body: string; displayName?: string | null; handle?: string | null; parentCommentId?: string | null; liked?: boolean; likes?: number };
+type MomentItem = { id?: string; name: string; avatar: string; tone: string; body?: string; mediaUrl?: string | null; mediaType?: 'image' | null };
+type NotificationItem = { id: string; type: string; entityId?: string | null; message: string; createdAt: string; readAt: string | null; actorName?: string | null; actorHandle?: string | null };
+type WindowWithWebkitAudioContext = Window & { webkitAudioContext?: typeof AudioContext };
+function createAudioContext(): AudioContext | null {
+ const AudioContextConstructor = window.AudioContext || (window as WindowWithWebkitAudioContext).webkitAudioContext;
+ return AudioContextConstructor ? new AudioContextConstructor() : null;
+}
 type Post = { id:string|number; name:string; handle:string; time:string; avatar:string; verified?:boolean; body:string; image?:string; mediaUrl?:string|null; mediaType?:'image'|'video'|null; likes:number; comments:number; reposts:number; tag?:string };
 const seed:Post[]=[
 {id:1,name:'Amara Okafor',handle:'@amara.builds',time:'12 min',avatar:'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=160&h=160&fit=crop&crop=faces',verified:true,body:'The best communities don’t just share information. They make people feel like they belong. That’s the internet I want us to build. ✨',likes:1280,comments:86,reposts:42,tag:'Community'},
