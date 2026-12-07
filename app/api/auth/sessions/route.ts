@@ -4,19 +4,6 @@ import { readSession } from "@/lib/session";
 
 export const runtime = "nodejs";
 
-function deviceLabel(userAgent: string | null) {
-  const value = (userAgent || "").toLowerCase();
-  const browser = value.includes("edg/") ? "Edge"
-    : value.includes("firefox/") ? "Firefox"
-    : value.includes("chrome/") && !value.includes("edg/") ? "Chrome"
-    : value.includes("safari/") && !value.includes("chrome/") ? "Safari"
-    : "Browser";
-  const device = /android|iphone|ipad|mobile/.test(value) ? "Mobile"
-    : /windows|macintosh|linux|x11/.test(value) ? "Desktop"
-    : "Unknown device";
-  return `${device} · ${browser}`;
-}
-
 export async function GET() {
   const session = await readSession();
   if (!session) return NextResponse.json({ error: "Authentication required" }, { status: 401 });
@@ -24,7 +11,7 @@ export async function GET() {
   try {
     const sql = getDb();
     const rows = await sql`SELECT id, created_at AS "createdAt", expires_at AS "expiresAt",
-      revoked_at AS "revokedAt", user_agent AS "userAgent"
+      revoked_at AS "revokedAt", device_label AS "deviceLabel"
       FROM user_sessions
       WHERE user_id = ${session.id}::uuid
       ORDER BY created_at DESC
@@ -35,7 +22,7 @@ export async function GET() {
         createdAt: row.createdAt,
         expiresAt: row.expiresAt,
         revokedAt: row.revokedAt,
-        device: deviceLabel(row.userAgent),
+        device: row.deviceLabel || "unknown",
         current: row.id === session.sessionId,
         active: !row.revokedAt && new Date(row.expiresAt).getTime() > Date.now(),
       })),
