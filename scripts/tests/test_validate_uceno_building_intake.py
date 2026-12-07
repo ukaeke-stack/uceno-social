@@ -26,14 +26,14 @@ def candidate(**updates):
 def make_glb(buffer_view_length=12):
     document = {
         "asset": {"version": "2.0"},
-        "buffers": [{"byteLength": 12}],
-        "bufferViews": [{"buffer": 0, "byteLength": buffer_view_length}],
+        "buffers": [{"byteLength": 36}],
+        "bufferViews": [{"buffer": 0, "byteLength": buffer_view_length if buffer_view_length != 12 else 36}],
         "accessors": [{"bufferView": 0, "componentType": 5126, "count": 3, "type": "VEC3"}],
         "meshes": [{"primitives": [{"attributes": {"POSITION": 0}}]}],
     }
     encoded = json.dumps(document, separators=(",", ":")).encode("utf-8")
     encoded += b" " * ((4 - len(encoded) % 4) % 4)
-    binary = b"\\0" * 12
+    binary = b"\\0" * 36
     chunks = struct.pack("<II", len(encoded), 0x4E4F534A) + encoded
     chunks += struct.pack("<II", len(binary), 0x004E4942) + binary
     return struct.pack("<4sII", b"glTF", 2, 12 + len(chunks)) + chunks
