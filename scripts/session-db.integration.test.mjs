@@ -28,6 +28,8 @@ test("PostgreSQL session registry integration", { skip: !databaseUrl && "UCENO_T
     await client.query(migration);
     const deviceMetadataMigration = await readFile(new URL("../db/migrations/047_session_device_metadata.sql", import.meta.url), "utf8");
     await client.query(deviceMetadataMigration);
+    const loginThrottleMigration = await readFile(new URL("../db/migrations/048_login_attempt_throttling.sql", import.meta.url), "utf8");
+    await client.query(loginThrottleMigration);
 
     const userA = randomUUID();
     const userB = randomUUID();
@@ -165,6 +167,40 @@ test("PostgreSQL session registry integration", { skip: !databaseUrl && "UCENO_T
       const secondBatch = await cleanup();
       assert.equal(firstBatch.rowCount, 1000);
       assert.equal(secondBatch.rowCount, 1);
+    });
+
+    await t.test("login throttle atomically blocks repeated attempts and stores only a keyed digest", async () => {
+      const { createHash } = await import("node:crypto");
+      const digest = createHash("sha256").update("integration-test-keyed-identifier").digest("hex");
+      const consume = () => client.query(`
+        INSERT INTO login_attempt_buckets (identifier_hash, window_started_at, attempts, updated_at)
+        VALUES ($1, NOW(), 1, NOW())
+        ON CONFLICT (identifier_hash) DO UPDATE SET
+          window_started_at = CASE
+            WHEN login_attempt_buckets.window_started_at < NOW() - INTERVAL '15 minutes' THEN NOW()
+            ELSE login_attempt_buckets.window_started_at END,
+          attempts = CASE
+            WHEN login_attempt_buckets.window_started_at < NOW() - INTERVAL '15 minutes' THEN 1
+            ELSE login_attempt_buckets.attempts + 1 END,
+          blocked_until = CASE
+            WHEN login_attempt_buckets.blocked_until > NOW() THEN login_attempt_buckets.blocked_until
+            WHEN login_attempt_buckets.window_started_at < NOW() - INTERVAL '15 minutes' THEN NULL
+            WHEN login_attempt_buckets.attempts + 1 >= 10 THEN NOW() + INTERVAL '15 minutes'
+            ELSE NULL END,
+          updated_at = NOW()
+        RETURNING attempts, blocked_until
+      `, [digest]);
+      const results = await Promise.all(Array.from({ length: 12 }, () => consume()));
+      const allowed = results.filter(result => !result.rows[0].blocked_until);
+      const blocked = results.filter(result => result.rows[0].blocked_until);
+      assert.equal(allowed.length, 9);
+      assert.equal(blocked.length, 3);
+      const stored = await client.query("SELECT identifier_hash, attempts FROM login_attempt_buckets WHERE identifier_hash = $1", [digest]);
+      assert.equal(stored.rowCount, 1);
+      assert.equal(stored.rows[0].attempts, 12);
+      assert.equal(stored.rows[0].identifier_hash.length, 64);
+      await client.query("DELETE FROM login_attempt_buckets WHERE identifier_hash = $1", [digest]);
+      assert.equal((await client.query("SELECT 1 FROM login_attempt_buckets WHERE identifier_hash = $1", [digest])).rowCount, 0);
     });
   } finally {
     await client.query(`DROP SCHEMA IF EXISTS "${schema}" CASCADE`);
