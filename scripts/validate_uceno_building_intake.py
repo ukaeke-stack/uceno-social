@@ -136,7 +136,7 @@ The intake gate rejects metadata-only claims, malformed containers, invalid vert
                 continue
             image_view = image.get("bufferView")
             if (not isinstance(image_view, int) or isinstance(image_view, bool)
-                    or image_view < 0 or image.get("mimeType") not in {"image/png", "image/jpeg"}):
+                    or image_view < 0 or image.get("mimeType") not in ("image/png", "image/jpeg")):
                 return ["file: bufferView-backed images require a valid bufferView and PNG/JPEG mimeType"]
 
         buffer_views = document.get("bufferViews", [])
@@ -210,7 +210,7 @@ The intake gate rejects metadata-only claims, malformed containers, invalid vert
                                     valid_topology = (
                                         isinstance(index_accessor, dict)
                                         and index_accessor.get("type") == "SCALAR"
-                                        and index_accessor.get("componentType") in {5121, 5123, 5125}
+                                        and isinstance(index_accessor.get("componentType"), int)\n                                        and not isinstance(index_accessor.get("componentType"), bool)\n                                        and index_accessor.get("componentType") in (5121, 5123, 5125)
                                         and isinstance(index_accessor.get("count"), int)
                                         and not isinstance(index_accessor.get("count"), bool)
                                         and index_accessor["count"] >= 3
