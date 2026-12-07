@@ -69,6 +69,8 @@ static class Tests
         SpeechTimelineMapsOffsetsToScheduledAudioClock();
         SpeechTimelineRejectsMalformedChunksAtomically();
         SpeechTimelineCapacityRejectionIsAtomic();
+        VisemeCoarticulationUsesAudioDspTime();
+        VisemeCoarticulationRejectsMalformedTimelines();
         Console.WriteLine($"RESULT: {passed} deterministic coordinator tests passed.");
         return 0;
     }
@@ -382,6 +384,54 @@ static class Tests
         Assert(scheduler.BufferedFrameCount == 255,
             "capacity rejection leaves the pre-existing queue unchanged");
         Pass(nameof(SpeechTimelineCapacityRejectionIsAtomic));
+    }
+
+    private static void VisemeCoarticulationUsesAudioDspTime()
+    {
+        var keys = new[]
+        {
+            new AvatarVisemeKeyframe(10d, AvatarViseme.A, 1f),
+            new AvatarVisemeKeyframe(10.2d, AvatarViseme.O, 0.8f),
+            new AvatarVisemeKeyframe(10.5d, AvatarViseme.U, 0.6f)
+        };
+        Assert(AvatarVisemeCoarticulation.TryEvaluate(keys, 10.1d, 0.1d, out var before),
+            "valid DSP timeline evaluates");
+        Assert(before.FirstViseme == AvatarViseme.A && before.SecondViseme == AvatarViseme.Silence,
+            "outside transition window previous viseme remains isolated");
+        Assert(AvatarVisemeCoarticulation.TryEvaluate(keys, 10.2d, 0.1d, out var midpoint),
+            "phoneme boundary evaluates");
+        Assert(midpoint.FirstViseme == AvatarViseme.A && midpoint.SecondViseme == AvatarViseme.O,
+            "boundary contains both neighbouring visemes");
+        Assert(Math.Abs(midpoint.FirstWeight - 0.5f) < 0.001f &&
+               Math.Abs(midpoint.SecondWeight - 0.4f) < 0.001f,
+            "smoothstep midpoint blends both viseme weights");
+        Assert(AvatarVisemeCoarticulation.TryEvaluate(keys, 10.3d, 0.1d, out var after),
+            "post-transition timeline evaluates");
+        Assert(after.FirstViseme == AvatarViseme.O && after.SecondViseme == AvatarViseme.Silence,
+            "completed transition advances to next phoneme");
+        Pass(nameof(VisemeCoarticulationUsesAudioDspTime));
+    }
+
+    private static void VisemeCoarticulationRejectsMalformedTimelines()
+    {
+        var duplicateTimes = new[]
+        {
+            new AvatarVisemeKeyframe(1d, AvatarViseme.A, 1f),
+            new AvatarVisemeKeyframe(1d, AvatarViseme.O, 1f)
+        };
+        var invalidWeight = new[]
+        {
+            new AvatarVisemeKeyframe(1d, AvatarViseme.A, 1.2f)
+        };
+        Assert(!AvatarVisemeCoarticulation.TryEvaluate(duplicateTimes, 1d, 0.05d, out _),
+            "duplicate timestamps reject ambiguous phoneme order");
+        Assert(!AvatarVisemeCoarticulation.TryEvaluate(invalidWeight, 1d, 0.05d, out _),
+            "out-of-range weights rejected");
+        Assert(!AvatarVisemeCoarticulation.TryEvaluate(invalidWeight, double.NaN, 0.05d, out _),
+            "non-finite DSP time rejected");
+        Assert(!AvatarVisemeCoarticulation.TryEvaluate(invalidWeight, 1d, -0.01d, out _),
+            "negative transition window rejected");
+        Pass(nameof(VisemeCoarticulationRejectsMalformedTimelines));
     }
 
     private static void TeardownIsIdempotent()
