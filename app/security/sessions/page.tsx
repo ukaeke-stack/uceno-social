@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import { ArrowLeft, Monitor, RefreshCw, ShieldCheck, Smartphone, Trash2 } from "lucide-react";
 
 type SessionItem = { id: string; createdAt: string; expiresAt: string; revokedAt: string | null; device: string; current: boolean; active: boolean };
@@ -36,7 +37,7 @@ export default function SessionSecurityPage() {
   }
   return <main style={{ minHeight: "100vh", background: "#0d1018", color: "#f0f2fa", padding: "28px 18px", fontFamily: "DM Sans, sans-serif" }}>
     <div style={{ width: "100%", maxWidth: 760, margin: "0 auto" }}>
-      <a href="/" style={{ display: "inline-flex", alignItems: "center", gap: 8, color: "#b9abff", textDecoration: "none", marginBottom: 28 }}><ArrowLeft size={17}/> Back to UCENO</a>
+      <Link href="/" style={{ display: "inline-flex", alignItems: "center", gap: 8, color: "#b9abff", textDecoration: "none", marginBottom: 28 }}><ArrowLeft size={17}/> Back to UCENO</Link>
       <header style={{ display: "flex", alignItems: "center", gap: 14, marginBottom: 24 }}>
         <span style={{ width: 48, height: 48, borderRadius: 15, display: "grid", placeItems: "center", background: "#9b8cff20", color: "#b9abff" }}><ShieldCheck size={25}/></span>
         <div><p style={{ margin: 0, color: "#9b8cff", fontSize: 11, letterSpacing: 1.5, fontWeight: 700 }}>ACCOUNT SECURITY</p><h1 style={{ margin: "5px 0 0", fontSize: 27 }}>Your signed-in devices</h1></div>
