@@ -7,6 +7,17 @@ import { getDb } from "@/lib/db";
 const COOKIE_NAME = "uceno_session";
 const MAX_AGE = 60 * 60 * 24 * 7;
 
+function classifyDevice(userAgent: string) {
+  const value = userAgent.toLowerCase();
+  const mobile = /android|iphone|ipad|mobile/.test(value);
+  const browser = value.includes("edg/") ? "edge"
+    : value.includes("firefox/") ? "firefox"
+    : value.includes("chrome/") ? "chrome"
+    : value.includes("safari/") ? "safari"
+    : "other";
+  return (mobile ? "mobile_" : "desktop_") + browser;
+}
+
 function secretKey() {
   const secret = process.env.SESSION_SECRET;
   if (!secret || secret.length < 32) throw new Error("SESSION_SECRET must be at least 32 characters");
@@ -31,10 +42,10 @@ export async function createSession(user: { id: string; handle: string }) {
   // Persist before issuing the bearer cookie. A database failure must not
   // leave the caller with an authenticated token.
   const requestHeaders = await headers();
-  const userAgent = (requestHeaders.get("user-agent") || "").slice(0, 512) || null;
+  const deviceLabel = classifyDevice((requestHeaders.get("user-agent") || "").slice(0, 512));
   const sql = getDb();
-  await sql`INSERT INTO user_sessions (id, user_id, expires_at, user_agent)
-    VALUES (${sessionId}::uuid, ${user.id}::uuid, ${expiresAt}, ${userAgent})`;
+  await sql`INSERT INTO user_sessions (id, user_id, expires_at, device_label)
+    VALUES (${sessionId}::uuid, ${user.id}::uuid, ${expiresAt}, ${deviceLabel})`;
 
   const jar = await cookies();
   jar.set(COOKIE_NAME, token, { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/", maxAge: MAX_AGE });
