@@ -37,6 +37,8 @@ namespace UCENO.VirtualWorld
     /// </summary>
     public static class AvatarVisemeCoarticulation
     {
+        public const int MaxKeyframes = 256;
+
         public static bool TryEvaluate(
             IReadOnlyList<AvatarVisemeKeyframe> keyframes,
             double dspTime,
@@ -44,7 +46,7 @@ namespace UCENO.VirtualWorld
             out AvatarVisemeBlend blend)
         {
             blend = default;
-            if (keyframes == null || keyframes.Count == 0 ||
+            if (keyframes == null || keyframes.Count == 0 || keyframes.Count > MaxKeyframes ||
                 !IsFinite(dspTime) || !IsFinite(transitionSeconds) || transitionSeconds < 0d)
                 return false;
 
