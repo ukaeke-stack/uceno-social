@@ -453,3 +453,13 @@
 - Added tests for periodic renewal, definitive lease-loss signaling, fail-closed HTTP behavior and delayed cleanup. These tests are authored but have not yet been executed in CI.
 - Important limitation: transient renewal database errors are retried on the next heartbeat. A sufficiently long database outage can still outlast the 120-second TTL. Lease-loss signaling does not cancel PostgreSQL work; database-side statement/transaction deadlines and cancellation propagation remain required before production activation.
 - Changes are isolated on feature/uceno-agent-lease-renewal, stacked on PR #93. No production migration, secret, deployment, feature flag or AI-provider setting was changed. Authorization remains disabled.
+
+
+### 2026-12-07 Plan 7 — PostgreSQL-side authorization query deadlines
+
+- Split the authorization persistence adapters (one-time Social assertion replay consumption, owner-scoped grant reads, consent reads and durable audit writes) onto a dedicated PostgreSQL pool. The general world-gateway pool remains separate so authorization-specific limits do not silently change unrelated world queries.
+- Configured the authorization pool with PostgreSQL startup parameters `statement_timeout=5000` and `idle_in_transaction_session_timeout=5000`, plus a 5-second connection timeout. PostgreSQL, rather than a JavaScript timer, now enforces a hard per-statement execution bound and cancels an overlong statement at the server.
+- Updated both normal SIGTERM shutdown and startup-failure cleanup to close the additional pool.
+- This is per-statement enforcement, not a single end-to-end transaction deadline: the authorization flow still makes multiple sequential statements, and a request may consume more than five seconds in total. The existing 15-second HTTP response deadline remains separate. Cancellation does not roll back an earlier one-time assertion consumption or other already-committed statements; the flow remains fail-closed on subsequent errors.
+- Exact-head CI is running for the preceding type correction; the new pool/deadline change itself has not yet been validated. A PostgreSQL integration test proving server cancellation, timeout error handling, lease release and shutdown behavior is still required before this work can be considered complete.
+- No production migrations, database roles, secrets, feature flags, deployments or provider settings were changed. Authorization remains disabled. Plan 7 remains **IN PROGRESS — NOT COMPLETE**.
