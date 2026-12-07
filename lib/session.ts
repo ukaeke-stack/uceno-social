@@ -1,7 +1,7 @@
 import { SignJWT, jwtVerify } from "jose";
 import { getSessionIdForRevocation, isSessionId } from "@/lib/session-token.mjs";
 import { normalizeSessionRetentionDays } from "@/lib/session-retention.mjs";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { getDb } from "@/lib/db";
 
 const COOKIE_NAME = "uceno_session";
@@ -30,9 +30,11 @@ export async function createSession(user: { id: string; handle: string }) {
 
   // Persist before issuing the bearer cookie. A database failure must not
   // leave the caller with an authenticated token.
+  const requestHeaders = await headers();
+  const userAgent = (requestHeaders.get("user-agent") || "").slice(0, 512) || null;
   const sql = getDb();
-  await sql`INSERT INTO user_sessions (id, user_id, expires_at)
-    VALUES (${sessionId}::uuid, ${user.id}::uuid, ${expiresAt})`;
+  await sql`INSERT INTO user_sessions (id, user_id, expires_at, user_agent)
+    VALUES (${sessionId}::uuid, ${user.id}::uuid, ${expiresAt}, ${userAgent})`;
 
   const jar = await cookies();
   jar.set(COOKIE_NAME, token, { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/", maxAge: MAX_AGE });
@@ -62,7 +64,7 @@ export async function readSession() {
       await sql`UPDATE users SET moderation_status = 'active', suspended_until = NULL,
         moderation_note = NULL, moderated_at = NOW() WHERE id = ${payload.sub}::uuid AND moderation_status = 'suspended'`;
     }
-    return { id: payload.sub, handle: payload.handle };
+    return { id: payload.sub, handle: payload.handle, sessionId: payload.jti };
   } catch { return null; }
 }
 
