@@ -496,7 +496,7 @@ static class Tests
         Assert(scheduler.SubmitVisemeTimeline(timeline, 0.1d, generation),
             "valid coarticulation timeline is accepted by the production scheduler");
         Assert(scheduler.BufferedVisemeKeyframeCount == 2, "timeline is retained in the bounded scheduler");
-        AudioSettings.dspTime = 80.2d;
+        AudioSettings.dspTime = 80.3d;
         TickScheduler(scheduler);
         Assert(driver.LastBlend.FirstViseme == AvatarViseme.A &&
                driver.LastBlend.SecondViseme == AvatarViseme.O,
