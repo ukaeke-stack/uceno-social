@@ -54,9 +54,8 @@ useEffect(()=>{
  const pulse=()=>{
   if(!active)return;
   try{
-   const AudioCtor=window.AudioContext||(window as any).webkitAudioContext;
-   if(!AudioCtor)return;
-   context=context||new AudioCtor();
+   context=context||createAudioContext();
+   if(!context)return;
    void context.resume();
    const now=context.currentTime;
    for(const frequency of [440,480]){
