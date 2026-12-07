@@ -176,28 +176,33 @@ namespace UCENO.VirtualWorld
                 keyframes.Count > AvatarVisemeCoarticulation.MaxKeyframes)
                 return false;
 
+            // Snapshot caller-owned input once so validation and scheduling operate
+            // on the same immutable submission, even if the provider reuses its buffer.
+            var snapshot = new AvatarVisemeKeyframe[keyframes.Count];
+            for (int i = 0; i < keyframes.Count; i++) snapshot[i] = keyframes[i];
+
             AvatarVisemeBlend validation;
             if (!AvatarVisemeCoarticulation.TryEvaluate(
-                keyframes, keyframes[0].DspTime, transitionSeconds, out validation))
+                snapshot, snapshot[0].DspTime, transitionSeconds, out validation))
                 return false;
 
             lock (gate)
             {
                 if (generation != currentGeneration ||
-                    keyframes[0].DspTime <= latestObservedDspTime ||
-                    keyframes[0].DspTime <= lastAppliedDspTime)
+                    snapshot[0].DspTime <= latestObservedDspTime ||
+                    snapshot[0].DspTime <= lastAppliedDspTime)
                     return false;
 
                 visemeTimeline.Clear();
-                for (int i = 0; i < keyframes.Count; i++)
+                for (int i = 0; i < snapshot.Length; i++)
                 {
-                    if (keyframes[i].DspTime <= latestObservedDspTime ||
-                        keyframes[i].DspTime <= lastAppliedDspTime)
+                    if (snapshot[i].DspTime <= latestObservedDspTime ||
+                        snapshot[i].DspTime <= lastAppliedDspTime)
                     {
                         visemeTimeline.Clear();
                         return false;
                     }
-                    visemeTimeline.Add(keyframes[i]);
+                    visemeTimeline.Add(snapshot[i]);
                 }
 
                 frames.Clear();
