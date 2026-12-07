@@ -10,7 +10,7 @@
     "test:smoke": "node scripts/smoke-test.mjs",
     "android:sync": "cap sync android",
     "android:open": "cap open android",
-    "test:security": "node --test scripts/session-token.test.mjs"
+    "test:security": "node --test scripts/*.test.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^7.4.3",
