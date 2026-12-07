@@ -3,6 +3,7 @@ import io
 import json
 import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 from scripts.download_uceno_building_candidate import (
@@ -86,6 +87,16 @@ class DownloadQuarantineTests(unittest.TestCase):
             self.assertEqual(result["state"], "downloaded_quarantined")
             self.assertFalse(result["checks"]["approved_prefab"])
             self.assertTrue(file_path.with_suffix(".provenance.json").is_file())
+
+    def test_manifest_write_failure_does_not_leave_orphaned_glb(self):
+        blob = valid_glb()
+        with tempfile.TemporaryDirectory() as tmp:
+            with patch.object(Path, "write_text", side_effect=OSError("disk write failed")):
+                with self.assertRaisesRegex(OSError, "disk write failed"):
+                    download_candidate(candidate(), Path(tmp), fake_factory(blob))
+            candidate_dir = Path(tmp) / "tevy-house-v1"
+            self.assertEqual(list(candidate_dir.glob("*.glb")), [])
+            self.assertEqual(list(candidate_dir.glob("*.part")), [])
 
     def test_rejects_non_glb_response(self):
         with tempfile.TemporaryDirectory() as tmp:
