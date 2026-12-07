@@ -34,7 +34,8 @@ Do not deploy the code before the migration: session creation would fail closed 
 ## Data and operational considerations
 
 - Rows cascade-delete when their user is deleted.
-- Expired and revoked rows are retained for audit/debugging; a bounded cleanup/retention policy is still required before long-term production operation.
+- Revoked rows are retained for 30 days after revocation; expired, never-revoked rows are retained for 30 days after expiry. The retention helper accepts only integer values from 1 to 3,650 days.
+- `pruneOldSessions()` deletes at most 1,000 eligible rows per invocation to bound lock duration and WAL growth. A trusted maintenance worker must call it repeatedly until it returns 0; no scheduler or worker is included yet. Never expose this cleanup function through a public request.
 - The table stores no IP address, device fingerprint, user agent or raw token.
 - The session UUID is not a bearer credential by itself; possession of the signed JWT remains required.
 - This change does not yet implement a user-facing session inventory, revoke-one-other-device endpoint, MFA, password-reset flow or login throttling.
@@ -43,7 +44,7 @@ Do not deploy the code before the migration: session creation would fail closed 
 
 ## Verification still required
 
-- Automated PostgreSQL integration tests are still required for insert, active lookup, logout revocation, revoke-all, expiry, user deletion cascade and moderation-state behavior.
+- Automated PostgreSQL integration tests are still required for insert, active lookup, logout revocation, revoke-all, expiry, user deletion cascade and moderation-state behavior. The current Node regression suite covers token parsing and retention-policy validation, not database integration.
 - A Node built-in regression suite tests the signed-token parsing used by logout: valid tokens, expired-but-signed tokens, tampered signatures, unexpected algorithms, malformed IDs and malformed compact tokens. `npm run build` runs this suite before Next.js builds.
-- Full application CI on the exact PR head.
+- Full application CI passed on PR head `93837274a65f5c8e819fd3c71c1d19e82abe1fb4` (run 47888855353): `npm run build`, production-server startup, public-route checks and authentication-boundary smoke checks passed. Android shell job was skipped.
 - A controlled production rollout only after approval; no production migration or deployment is included in this change.
