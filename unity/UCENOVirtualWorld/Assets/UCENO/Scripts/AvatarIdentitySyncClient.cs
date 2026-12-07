@@ -172,8 +172,18 @@ namespace UCENO.VirtualWorld
                     yield break;
                 }
 
-                AvatarIdentityLoadResponse response =
-                    JsonUtility.FromJson<AvatarIdentityLoadResponse>(request.downloadHandler.text);
+                AvatarIdentityLoadResponse response = null;
+                try
+                {
+                    response = JsonUtility.FromJson<AvatarIdentityLoadResponse>(request.downloadHandler.text);
+                }
+                catch (Exception)
+                {
+                    SaveStatus = "Avatar identity service returned an unreadable response.";
+                    loading = false;
+                    completed?.Invoke(false, SaveStatus);
+                    yield break;
+                }
                 if (response == null || response.availableCharacters == null)
                 {
                     SaveStatus = "Avatar identity service returned an invalid catalogue.";
@@ -250,8 +260,18 @@ namespace UCENO.VirtualWorld
                     yield break;
                 }
 
-                AvatarIdentitySaveResponse response =
-                    JsonUtility.FromJson<AvatarIdentitySaveResponse>(request.downloadHandler.text);
+                AvatarIdentitySaveResponse response = null;
+                try
+                {
+                    response = JsonUtility.FromJson<AvatarIdentitySaveResponse>(request.downloadHandler.text);
+                }
+                catch (Exception)
+                {
+                    SaveStatus = "Avatar identity service returned an unreadable save response.";
+                    saving = false;
+                    completed?.Invoke(false, SaveStatus);
+                    yield break;
+                }
                 if (response == null || !response.saved || response.identity == null ||
                     !string.Equals(response.identity.characterId, option.characterId, StringComparison.Ordinal) ||
                     !long.TryParse(response.identity.version, out long savedVersion) ||
