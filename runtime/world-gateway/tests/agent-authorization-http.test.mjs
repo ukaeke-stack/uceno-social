@@ -31,6 +31,7 @@ function baseOptions(overrides = {}) {
     enabled: true,
     sessionSecret: "s".repeat(48),
     rateLimiter: { allow: () => true },
+    concurrencyLimiter: { acquire: async () => async () => {} },
     authorize: async () => ({
       authenticated: true,
       session: {},
@@ -155,6 +156,36 @@ test("uses the TCP peer address for rate limiting and rejects throttled requests
     assert.deepEqual(await response.json(), { error: "agent_authorization_rate_limited" });
     assert.equal(observedKey, "127.0.0.1");
   });
+});
+
+test("rejects requests when shared concurrency capacity is exhausted", async () => {
+  let authorizeCalls = 0;
+  await withHttpHandler(baseOptions({
+    concurrencyLimiter: { acquire: async () => null },
+    authorize: async () => { authorizeCalls += 1; throw new Error("must_not_run"); },
+  }), async url => {
+    const response = await post(url);
+    assert.equal(response.status, 429);
+    assert.deepEqual(await response.json(), { error: "agent_authorization_concurrency_limited" });
+    assert.equal(authorizeCalls, 0);
+  });
+});
+
+test("releases shared concurrency leases after both successful and failed authorization", async () => {
+  let releases = 0;
+  const concurrencyLimiter = { acquire: async () => async () => { releases += 1; } };
+  await withHttpHandler(baseOptions({ concurrencyLimiter }), async url => {
+    const response = await post(url);
+    assert.equal(response.status, 200);
+  });
+  await withHttpHandler(baseOptions({
+    concurrencyLimiter,
+    authorize: async () => { throw new Error("database_unavailable"); },
+  }), async url => {
+    const response = await post(url);
+    assert.equal(response.status, 503);
+  });
+  assert.equal(releases, 2);
 });
 
 test("maps authentication and authorization outcomes to 401, 403 and 200", async () => {
