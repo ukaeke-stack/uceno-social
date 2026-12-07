@@ -409,6 +409,22 @@ static class Tests
             "post-transition timeline evaluates");
         Assert(after.FirstViseme == AvatarViseme.O && after.SecondViseme == AvatarViseme.Silence,
             "completed transition advances to next phoneme");
+
+        var shortPhoneme = new[]
+        {
+            new AvatarVisemeKeyframe(2d, AvatarViseme.A, 1f),
+            new AvatarVisemeKeyframe(2.04d, AvatarViseme.O, 1f),
+            new AvatarVisemeKeyframe(2.3d, AvatarViseme.U, 1f)
+        };
+        Assert(AvatarVisemeCoarticulation.TryEvaluate(shortPhoneme, 2.04d, 0.1d, out var shortMidpoint),
+            "short phoneme timeline evaluates");
+        Assert(Math.Abs(shortMidpoint.FirstWeight - 0.5f) < 0.001f &&
+               Math.Abs(shortMidpoint.SecondWeight - 0.5f) < 0.001f,
+            "transition window contracts to fit short phoneme duration");
+        Assert(AvatarVisemeCoarticulation.TryEvaluate(shortPhoneme, 2.061d, 0.1d, out var shortAfter),
+            "short phoneme completion evaluates");
+        Assert(shortAfter.FirstViseme == AvatarViseme.O && shortAfter.SecondViseme == AvatarViseme.Silence,
+            "short phoneme completes before following transition");
         Pass(nameof(VisemeCoarticulationUsesAudioDspTime));
     }
 
