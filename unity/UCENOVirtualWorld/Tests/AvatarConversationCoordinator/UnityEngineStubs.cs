@@ -51,10 +51,12 @@ namespace UCENO.VirtualWorld
         public bool Listening { get; private set; }
         public bool Speaking { get; private set; }
         public AvatarFaceFrame LastFrame { get; private set; }
+        public AvatarVisemeBlend LastBlend { get; private set; }
         public int ResetCount { get; private set; }
         public void SetListening(bool value) => Listening = value;
         public void SetSpeaking(bool value) => Speaking = value;
-        public void ApplyFrame(AvatarFaceFrame frame) => LastFrame = frame;
-        public void ResetFrame() { LastFrame = default; ResetCount++; Speaking = false; }
+        public void ApplyFrame(AvatarFaceFrame frame) { LastFrame = frame; LastBlend = default; }
+        public void SetVisemeBlend(AvatarVisemeBlend blend) => LastBlend = blend;
+        public void ResetFrame() { LastFrame = default; LastBlend = default; ResetCount++; Speaking = false; }
     }
 }
