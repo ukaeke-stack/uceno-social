@@ -70,6 +70,7 @@ static class Tests
         SpeechTimelineRejectsMalformedChunksAtomically();
         SpeechTimelineCapacityRejectionIsAtomic();
         VisemeCoarticulationUsesAudioDspTime();
+        ZeroWindowCoarticulationSwitchesAtBoundary();
         VisemeCoarticulationRejectsMalformedTimelines();
         VisemeCoarticulationRejectsOversizedTimelines();
         Console.WriteLine($"RESULT: {passed} deterministic coordinator tests passed.");
@@ -427,6 +428,23 @@ static class Tests
         Assert(shortAfter.FirstViseme == AvatarViseme.O && shortAfter.SecondViseme == AvatarViseme.Silence,
             "short phoneme completes before following transition");
         Pass(nameof(VisemeCoarticulationUsesAudioDspTime));
+    }
+
+
+    private static void ZeroWindowCoarticulationSwitchesAtBoundary()
+    {
+        var keys = new[]
+        {
+            new AvatarVisemeKeyframe(3d, AvatarViseme.A, 1f),
+            new AvatarVisemeKeyframe(3.1d, AvatarViseme.O, 0.75f)
+        };
+        Assert(AvatarVisemeCoarticulation.TryEvaluate(keys, 3.099d, 0d, out var before) &&
+               before.FirstViseme == AvatarViseme.A,
+            "instantaneous transition keeps outgoing phoneme before boundary");
+        Assert(AvatarVisemeCoarticulation.TryEvaluate(keys, 3.1d, 0d, out var atBoundary) &&
+               atBoundary.FirstViseme == AvatarViseme.O,
+            "instantaneous transition selects incoming phoneme at exact boundary");
+        Pass(nameof(ZeroWindowCoarticulationSwitchesAtBoundary));
     }
 
     private static void VisemeCoarticulationRejectsMalformedTimelines()
