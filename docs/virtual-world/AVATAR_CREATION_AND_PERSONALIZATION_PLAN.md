@@ -329,3 +329,16 @@ The account identity GET now preserves the stored character ID even if that cata
 - No production migration, deployment, Unity Editor compilation/import, prefab creation, Addressables publication, or APK build was performed.
 
 **Next:** verify the latest focused tests and CI on the new head; then reconcile the PR base branch and continue the real asset/import/spawn gate when a Unity Editor workstation and approved character assets are available.
+
+
+## 2026-12-07 — account identity session-readiness retry
+
+- A lifecycle review found that the avatar HUD can initialize before the world-entry code has been redeemed. In that order, the initial identity GET has no authenticated session and the previous implementation did not retry automatically.
+- Added an explicit `HasLoaded` state to the identity client. Opening the customization panel retries the GET when the first attempt did not complete and no request is already in flight; the panel surfaces the current sign-in/load status instead of implying an empty catalogue is the final account state.
+- Added a source-contract assertion for the late-authentication retry path.
+- This is a bounded retry tied to a real user opening the creator, not background polling. It avoids a timer and does not alter identity persistence or asset selection rules.
+- Current PR head validation found the focused avatar lint/client-contract checks passing, but the full Next.js build failed in unrelated existing Social UI files (including explicit `any` lint violations and invalid anchor/entity JSX in legacy pages). The gateway build and its fencing/failover tests passed; the Unity source-validation job passed. Do not claim the full CI suite is green.
+- PR #74 is still open and draft. The live compare reports 96 commits ahead and 17 behind its base branch, even though GitHub currently reports mergeable. Reconcile incoming base changes before any merge; do not treat the mergeable flag as approval.
+- No migration, production deployment, Unity Editor compilation/import, prefab creation, Addressables publication, or APK build was performed.
+
+**Plan 6 remains IN PROGRESS.** The late-authentication retry is source-level only; the next engineering work should continue against verified current-head tests and the real imported-asset/Addressables gates, not invent catalogue entries or prefabs.
