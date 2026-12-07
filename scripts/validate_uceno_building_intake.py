@@ -111,6 +111,20 @@ The intake gate rejects metadata-only claims and malformed binary containers.
         elif binary_chunks:
             return ["file: BIN chunk exists without a buffer declaration"]
 
+        buffer_views = document.get("bufferViews", [])
+        if not isinstance(buffer_views, list):
+            return ["file: GLB bufferViews must be an array"]
+        for view in buffer_views:
+            if not isinstance(view, dict) or view.get("buffer") != 0:
+                return ["file: every bufferView must reference the embedded GLB buffer"]
+            offset = view.get("byteOffset", 0)
+            length = view.get("byteLength")
+            if (not isinstance(offset, int) or isinstance(offset, bool) or offset < 0
+                    or not isinstance(length, int) or isinstance(length, bool) or length <= 0):
+                return ["file: bufferView has invalid byteOffset or byteLength"]
+            if not buffers or offset + length > buffers[0]["byteLength"]:
+                return ["file: bufferView extends beyond the declared embedded buffer"]
+
         meshes = document.get("meshes")
         accessors = document.get("accessors")
         if not isinstance(meshes, list) or not meshes or not isinstance(accessors, list):
@@ -126,8 +140,24 @@ The intake gate rejects metadata-only claims and malformed binary containers.
                 position_index = attributes.get("POSITION") if isinstance(attributes, dict) else None
                 if isinstance(position_index, int) and 0 <= position_index < len(accessors):
                     accessor = accessors[position_index]
-                    if isinstance(accessor, dict) and accessor.get("type") == "VEC3" and accessor.get("componentType") == 5126 and isinstance(accessor.get("count"), int) and accessor["count"] >= 3:
-                        has_triangles = True
+                    if (isinstance(accessor, dict)
+                            and accessor.get("type") == "VEC3"
+                            and accessor.get("componentType") == 5126
+                            and isinstance(accessor.get("count"), int)
+                            and not isinstance(accessor.get("count"), bool)
+                            and accessor["count"] >= 3):
+                        view_index = accessor.get("bufferView")
+                        accessor_offset = accessor.get("byteOffset", 0)
+                        if (isinstance(view_index, int) and not isinstance(view_index, bool)
+                                and 0 <= view_index < len(buffer_views)
+                                and isinstance(accessor_offset, int)
+                                and not isinstance(accessor_offset, bool)
+                                and accessor_offset >= 0):
+                            view = buffer_views[view_index]
+                            stride = view.get("byteStride", 12)
+                            required = accessor_offset + (accessor["count"] - 1) * stride + 12
+                            if isinstance(stride, int) and not isinstance(stride, bool) and stride >= 12 and required <= view["byteLength"]:
+                                has_triangles = True
         if not has_triangles:
             return ["file: GLB contains no triangle-list mesh with a valid POSITION accessor"]
     except (OSError, struct.error, ValueError):
