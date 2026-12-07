@@ -493,7 +493,7 @@ static class Tests
             new AvatarVisemeKeyframe(80.1d, AvatarViseme.A, 1f),
             new AvatarVisemeKeyframe(80.3d, AvatarViseme.O, 1f)
         };
-        Assert(scheduler.SubmitVisemeTimeline(timeline, 0.1d, generation),
+        Assert(scheduler.SubmitVisemeTimeline(timeline, 0.1d, 80.5d, generation),
             "valid coarticulation timeline is accepted by the production scheduler");
         Assert(scheduler.BufferedVisemeKeyframeCount == 2, "timeline is retained in the bounded scheduler");
         AudioSettings.dspTime = 80.3d;
@@ -504,11 +504,16 @@ static class Tests
         Assert(Math.Abs(driver.LastBlend.FirstWeight - 0.5f) < 0.001f &&
                Math.Abs(driver.LastBlend.SecondWeight - 0.5f) < 0.001f,
             "facial driver receives DSP-time crossfade weights");
-        AudioSettings.dspTime = 80.31d;
+        AudioSettings.dspTime = 80.49d;
+        TickScheduler(scheduler);
+        Assert(driver.LastBlend.FirstViseme == AvatarViseme.O &&
+               driver.LastBlend.FirstWeight == 1f,
+            "final phoneme remains active until the scheduled audio end");
+        AudioSettings.dspTime = 80.5d;
         TickScheduler(scheduler);
         Assert(driver.LastBlend.FirstViseme == AvatarViseme.Silence &&
                scheduler.BufferedVisemeKeyframeCount == 0,
-            "timeline releases viseme ownership after its final phoneme");
+            "timeline releases viseme ownership at the scheduled audio end");
         Pass(nameof(SchedulerAppliesCoarticulatedTimelineOnDspClock));
     }
 
@@ -522,10 +527,10 @@ static class Tests
             new AvatarVisemeKeyframe(90.1d, AvatarViseme.A, 1f),
             new AvatarVisemeKeyframe(90.3d, AvatarViseme.O, 1f)
         };
-        Assert(scheduler.SubmitVisemeTimeline(timeline, 0.05d, generation), "timeline accepted before reset");
+        Assert(scheduler.SubmitVisemeTimeline(timeline, 0.05d, 90.5d, generation), "timeline accepted before reset");
         scheduler.SubmitReset();
         Assert(scheduler.BufferedVisemeKeyframeCount == 0, "reset clears coarticulation timeline immediately");
-        Assert(!scheduler.SubmitVisemeTimeline(timeline, 0.05d, generation),
+        Assert(!scheduler.SubmitVisemeTimeline(timeline, 0.05d, 100.5d, generation),
             "stale utterance generation cannot restore its timeline");
         TickScheduler(scheduler);
         Assert(driver.ResetCount > 0, "main-thread reset clears facial state after timeline cancellation");
