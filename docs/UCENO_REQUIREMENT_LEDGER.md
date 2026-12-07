@@ -443,3 +443,13 @@
 - Added HTTP regression tests proving the 504 response is returned, the lease remains held during late work, and the lease is released after the work settles; invalid timeout configuration is rejected.
 - This is a bounded client wait and safe concurrency-accounting improvement, NOT a hard execution kill. A database-side statement/transaction timeout and cancellation-aware store contract are still required before production activation. Reverse-proxy deadlines and shutdown/drain handling remain separate safeguards.
 - Changes are on the dedicated draft branch feature/uceno-agent-authorization-deadline; CI has not yet run on this new head. No production migrations, secrets, deployments or provider execution were changed. Authorization remains disabled.
+
+
+### 2026-12-07 Plan 7 — renewable authorization concurrency leases
+
+- Extended the shared authorization concurrency adapter with a lease heartbeat (30-second default; configurable from 1–60 seconds). Active leases are renewed against PostgreSQL before their 120-second expiry, while a stopped process still relies on the bounded expiry for crash recovery.
+- PostgreSQL renewal updates only rows that remain unexpired and requires exactly two returned rows (global and peer scopes). A missing or partial lease is treated as definitive lease loss; the adapter stops renewing and exposes that loss to the HTTP boundary.
+- The HTTP handler now returns a generic 503 when the backing store definitively reports lease loss. It retains local release/cleanup responsibility until the authorization promise settles rather than claiming that the unfinished operation was cancelled.
+- Added tests for periodic renewal, definitive lease-loss signaling, fail-closed HTTP behavior and delayed cleanup. These tests are authored but have not yet been executed in CI.
+- Important limitation: transient renewal database errors are retried on the next heartbeat. A sufficiently long database outage can still outlast the 120-second TTL. Lease-loss signaling does not cancel PostgreSQL work; database-side statement/transaction deadlines and cancellation propagation remain required before production activation.
+- Changes are isolated on feature/uceno-agent-lease-renewal, stacked on PR #93. No production migration, secret, deployment, feature flag or AI-provider setting was changed. Authorization remains disabled.
