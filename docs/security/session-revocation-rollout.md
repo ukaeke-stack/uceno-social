@@ -44,7 +44,7 @@ Do not deploy the code before the migration: session creation would fail closed 
 
 ## Verification still required
 
-- Automated PostgreSQL integration tests are still required for insert, active lookup, logout revocation, revoke-all, expiry, user deletion cascade and moderation-state behavior. The current Node regression suite covers token parsing and retention-policy validation, not database integration.
+- An isolated PostgreSQL integration suite now exercises the migration constraints/indexes, user-bound active lookup, revocation, revoke-all, expiry, user deletion cascade, moderation-state retrieval and 1,000-row retention batches. CI runs it against a disposable PostgreSQL 16 service; it does not connect to Neon or production. These tests validate database behavior, while the application-level `readSession()` and `clearSession()` paths still require an authenticated end-to-end test environment.
 - A Node built-in regression suite tests the signed-token parsing used by logout: valid tokens, expired-but-signed tokens, tampered signatures, unexpected algorithms, malformed IDs and malformed compact tokens. `npm run build` runs this suite before Next.js builds.
 - Full application CI passed on PR head `93837274a65f5c8e819fd3c71c1d19e82abe1fb4` (run 47888855353): `npm run build`, production-server startup, public-route checks and authentication-boundary smoke checks passed. Android shell job was skipped.
 - A controlled production rollout only after approval; no production migration or deployment is included in this change.
