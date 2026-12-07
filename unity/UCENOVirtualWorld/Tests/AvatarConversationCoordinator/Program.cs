@@ -68,6 +68,7 @@ static class Tests
         SchedulerCapacityPreservesEarlierFrames();
         SpeechTimelineMapsOffsetsToScheduledAudioClock();
         SpeechTimelineRejectsMalformedChunksAtomically();
+        SpeechTimelineCapacityRejectionIsAtomic();
         Console.WriteLine($"RESULT: {passed} deterministic coordinator tests passed.");
         return 0;
     }
@@ -360,6 +361,27 @@ static class Tests
         Assert(AvatarSpeechDspTimeline.SubmitChunk(scheduler, frames, new[] { 0.1d, 0.2d }, 60d, generation + 1) == 0,
             "stale generation cannot enqueue chunk frames");
         Pass(nameof(SpeechTimelineRejectsMalformedChunksAtomically));
+    }
+
+    private static void SpeechTimelineCapacityRejectionIsAtomic()
+    {
+        var (_, scheduler, _) = CreateWithFaceDriver();
+        AudioSettings.dspTime = 70;
+        int generation = scheduler.CurrentGeneration;
+        for (int i = 1; i <= 255; i++)
+            Assert(scheduler.SubmitFrameAtDspTime(default, 70 + i, generation), "existing frame accepted");
+
+        var chunk = new[]
+        {
+            new AvatarFaceFrame { Viseme = AvatarViseme.A, VisemeWeight = 0.5f },
+            new AvatarFaceFrame { Viseme = AvatarViseme.O, VisemeWeight = 0.7f }
+        };
+        int accepted = AvatarSpeechDspTimeline.SubmitChunk(
+            scheduler, chunk, new[] { 400d, 401d }, 70d, generation);
+        Assert(accepted == 0, "chunk rejected when its tail would be trimmed by capacity");
+        Assert(scheduler.BufferedFrameCount == 255,
+            "capacity rejection leaves the pre-existing queue unchanged");
+        Pass(nameof(SpeechTimelineCapacityRejectionIsAtomic));
     }
 
     private static void TeardownIsIdempotent()
