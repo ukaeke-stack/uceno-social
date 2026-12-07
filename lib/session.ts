@@ -71,9 +71,15 @@ export async function readSession() {
 export async function pruneOldSessions(retentionDays = 30) {
   const days = normalizeSessionRetentionDays(retentionDays);
   const sql = getDb();
+  // Bound each invocation to limit lock duration and WAL growth on large registries.
   const deleted = await sql`DELETE FROM user_sessions
-    WHERE (revoked_at IS NOT NULL AND revoked_at < NOW() - make_interval(days => ${days}))
-       OR (revoked_at IS NULL AND expires_at < NOW() - make_interval(days => ${days}))
+    WHERE id IN (
+      SELECT id FROM user_sessions
+      WHERE (revoked_at IS NOT NULL AND revoked_at < NOW() - make_interval(days => ${days}))
+         OR (revoked_at IS NULL AND expires_at < NOW() - make_interval(days => ${days}))
+      ORDER BY COALESCE(revoked_at, expires_at) ASC
+      LIMIT 1000
+    )
     RETURNING id`;
   return deleted.length;
 }
