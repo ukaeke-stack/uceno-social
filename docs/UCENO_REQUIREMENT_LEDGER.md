@@ -322,3 +322,115 @@
 - Added tests for atomic insertion, duplicate replay rejection, invalid/expired inputs and database failure. Included the test in the gateway activity test command.
 - **Not yet wired:** the gateway HTTP handler does not yet call this store. The verifier and replay adapter must be composed so verification happens first and JTI consumption happens before any grant/consent/audit/provider work. Migration 043 is not applied and database-role permissions are not configured.
 - Exact-head CI is pending. No production database changes, deployment, provider activation or APK build. Plan 7 remains **IN PROGRESS — NOT COMPLETE**.
+
+
+### 2026-12-06 Plan 7 — verified assertion consumption composition
+
+- Added `consumeSocialSessionAssertion`, a gateway-side composition function that first verifies the dedicated Social assertion and then atomically consumes its JTI through the PostgreSQL replay-store interface.
+- Owner identity is returned to trusted gateway code only after both verification and successful one-time consumption. Invalid and duplicate assertions return no authenticated identity; replay-store/database failures propagate so callers fail closed.
+- Added tests proving verification precedes consumption, invalid tokens do not touch storage, duplicates are rejected, and replay-store outages prevent authentication. Included the tests in the gateway activity test command.
+- **Still not an HTTP enforcement boundary:** the function is not yet wired into `server.ts`; no route currently consumes the Social assertion. It must not be treated as live AI authentication.
+- PR #86 exact-head CI passed after correcting the replay adapter's postgres row-array generic. The new stacked PR remains subject to its own CI.
+- No production migrations, secrets, provider integrations or deployments were changed. Plan 7 remains **IN PROGRESS — NOT COMPLETE**.
+
+
+### 2026-12-06 Plan 7 — authorization audit schema alignment
+
+- Static cross-check found a schema/decision-contract mismatch: the authorization helper emits `consent_required` when explicit consent is absent, but migration 040's audit-table CHECK constraint did not permit that decision code. A valid consent denial would therefore fail its audit insert and correctly block execution, but would also prevent the intended durable denial record.
+- Added migration 044 to replace the audit decision-code constraint and include `consent_required`. The change is additive and does not alter existing audit rows or relax authorization.
+- Migration 044 is not applied. Exact-head CI for the updated PR must pass before this increment is considered validated. No production database, deployment, provider or secret was changed.
+- **Plan 7 remains IN PROGRESS — NOT COMPLETE.** The next major gap remains live gateway HTTP integration of verified Social assertion consumption, owner-scoped grants, mandatory consent, durable audit, abuse controls and provider execution.
+
+
+### 2026-12-06 Plan 7 — Social authentication and authorization composition
+
+- Added `authorizeSocialAgentAction` as a server-side composition boundary. It verifies the dedicated Social assertion and consumes its one-time JTI before it reads an owner-scoped grant, checks active consent, or writes an authorization audit record.
+- The authenticated owner ID is derived only from the verified assertion. The action's grant, agent, capability, world and optional resource are passed into the existing grant/consent authorization boundary; no client-supplied owner ID is accepted by this composition.
+- Added tests for execution order, invalid/replayed assertion short-circuiting, consent denial audit, and replay/consent/audit storage failures. Added the test to the gateway activity test command.
+- This helper performs no provider call and is not wired to the HTTP server. It does not yet provide rate limiting, HTTP request parsing, endpoint-level authorization, or a live AI response. It is a testable security composition layer only.
+- The audit schema mismatch for `consent_required` is addressed by migration 044, which remains unapplied.
+- No production migration, secret, deployment, provider activation or APK build was performed. Plan 7 remains **IN PROGRESS — NOT COMPLETE**.
+
+
+### 2026-12-06 Plan 7 — audit missing owner-scoped grant denials
+
+- Closed a source-reviewed audit gap in `authorizeAuthenticatedAgentRequest`: a missing owner-scoped grant previously returned `invalid_grant` without writing a durable denial event.
+- The denial now records the attempted grant identifier and action metadata together with the authenticated session owner identity. It does not create or imply a grant record; the existing append-only audit table has no grant foreign key and accepts the bounded identifier as an audit attribute.
+- Audit-writer failure propagates, preserving fail-closed behavior. Added regression tests for persisted `invalid_grant` events and audit-storage failure.
+- Source and tests updated on PR #88 head `070f57247ee2d9e1506734525d71a595dbff3720`. Exact-head CI evidence has not yet appeared in the workflow-run lookup; implementation is not marked CI-verified.
+- No migration was applied, no production database/secret/deployment was changed, and no HTTP endpoint or provider was enabled. Plan 7 remains **IN PROGRESS — NOT COMPLETE**.
+
+
+### 2026-12-06 Plan 7 — gateway enforcement boundary and admission control
+
+- The Social assertion authorization composition is now wired to the internal `POST /internal/agents/authorize` gateway route. The route remains disabled unless `UCENO_AGENT_AUTHORIZATION_ENABLED=true` and a valid `SESSION_SECRET` are configured.
+- The route requires JSON, caps the body at 16 KiB, rejects unknown fields and malformed/non-object JSON, and returns only authentication/authorization outcome fields. The signed assertion remains server-to-server; the route does not accept a client-supplied owner identity.
+- Added bounded per-process fixed-window admission control keyed only by the TCP peer address (not `X-Forwarded-For`), allowing at most 30 requests per peer per minute and at most 4,096 tracked peer keys. Added unit tests and included them in the gateway activity test suite.
+- This limiter is defense in depth only: it is process-local, not a distributed quota, and does not replace edge/WAF limits, global concurrency controls, usage budgets or billing controls.
+- Exact-head CI for `ae9e5d276b5819986a759277b2e171685de3bd8c` is running; no pass is claimed yet. PR #88 remains open and draft.
+- Migration 043/044, least-privilege database grants, secret provisioning and the explicit feature flag are not confirmed deployed. The endpoint must remain disabled until these prerequisites are independently verified.
+- Provider execution is not connected to this route. No AI provider call, production migration, deployment, credential change or APK build was performed. Plan 7 remains **IN PROGRESS — NOT COMPLETE**.
+
+
+### 2026-12-06 Plan 7 — exact-head HTTP enforcement verification (Run 16)
+
+- Follow-up inspection confirms the internal `POST /internal/agents/authorize` route is present in `runtime/world-gateway/src/server.ts`; this supersedes earlier ledger statements that the composition helper was not wired to the HTTP server.
+- Current PR #88 head: `c891f5d553c68c632b56a86b3755bcc3d825be0c`. Exact-head workflows `47625665096`, `47625665102`, `47625665158` and `47625665132` completed successfully: Home Interior Source Contract, World Gateway Tests, World Gateway Activity Tests, and World Gateway/Unity Client respectively.
+- The Activity Tests job `146006441044` reports **224 passed, 0 failed, 0 skipped**. Gateway build, web build and Unity source validation also passed in the combined workflow.
+- Source review confirms the route is disabled by default unless `UCENO_AGENT_AUTHORIZATION_ENABLED=true` and `SESSION_SECRET` is at least 32 characters. It rejects unknown request fields, requires JSON, enforces a 16 KiB body limit, does not accept an owner ID from the caller, and applies a bounded process-local limiter using the TCP peer address.
+- **Remaining validation gap:** the current test suite covers the authorization composition and limiter, but no dedicated end-to-end HTTP test was found proving route-level status codes, disabled-by-default behavior, body-size enforcement, and request parsing. The limiter is process-local, so production edge/global throttling remains necessary.
+- Migrations 043/044 remain unapplied; least-privilege production database grants, the dedicated secret value and feature-flag state have not been verified. Do not enable the route in production until those prerequisites and an HTTP integration test are completed.
+- No production migration, secret, deployment, provider call, payment activation or APK build was performed. Plan 7 remains **IN PROGRESS — NOT COMPLETE**.
+
+
+### 2026-12-06 Plan 7 — isolated HTTP enforcement and live request tests
+
+- Extracted the internal `POST /internal/agents/authorize` request handling into `agent-authorization-http.ts`, with injected authorization dependencies so the real HTTP handler can be exercised without booting the world gateway or opening a production database connection.
+- Rewired the gateway route to use that same handler; production authorization still uses the Social assertion verifier, one-time replay store, owner-scoped grant store, consent store and durable audit writer.
+- Added live Node HTTP tests for disabled-by-default behavior, minimum secret length, JSON content type, malformed JSON, unknown/client-supplied owner fields, body-size limits, TCP-peer rate limiting (ignoring `X-Forwarded-For`), authentication failure, authorization denial, successful authorization and bounded dependency-error responses.
+- Included the HTTP tests in the gateway activity test command. Exact-head CI for the resulting commit is running; no pass is claimed until all required checks finish.
+- This is HTTP-boundary test coverage, not proof of production readiness. Migrations 043/044, least-privilege production database grants, distributed throttling/concurrency/usage limits and provider safety controls remain outstanding. Keep the endpoint disabled in production until those prerequisites are verified.
+- No production migration, secret change, deployment, provider call, payment activation or APK build was performed. Plan 7 remains **IN PROGRESS — NOT COMPLETE**.
+
+
+### 2026-12-06 Plan 7 — enforce HTTP method at the authorization boundary
+
+- Added an explicit POST-only guard inside the isolated authorization handler itself, returning 405 with an Allow: POST header for other methods. The gateway router already dispatches only POST; this adds defense in depth for alternate mounts and direct handler use.
+- Added a live HTTP regression test proving GET requests do not invoke the authorization dependency.
+- This source change is not yet CI-verified. Endpoint remains disabled in production; migrations 043/044, least-privilege DB grants, distributed throttling/concurrency and provider safeguards remain outstanding. No production settings or data changed.
+
+
+### 2026-12-06 Plan 7 — bound HTTP authorization identifiers
+
+- Tightened the isolated gateway HTTP boundary to reject blank or over-256-character grant, agent, world and resource identifiers before invoking the authorization composition. The capability field must match the explicit supported capability set; blank assertions are rejected at the boundary.
+- Added live HTTP regression coverage for blank identifiers, overlong identifiers, unknown capabilities and blank assertions. Tests assert the authorization dependency is never invoked for these malformed requests.
+- This complements the existing 16 KiB request-body ceiling: a small body is not automatically a semantically valid request. The downstream composition retains its own independent validation.
+- Source and tests are committed on PR #88; exact-head CI is pending. Production migrations 043/044, least-privilege database grants, distributed rate/concurrency controls, edge quotas and provider execution safeguards remain outstanding. The endpoint remains disabled in production.
+
+
+### 2026-12-06 Plan 7 — bounded HTTP request-body deadline
+
+- Added a total request-body receive deadline to the isolated agent-authorization HTTP boundary (10 seconds by default, bounded to 100–60,000 ms for controlled deployments/tests). Requests that do not finish transmitting within the deadline receive HTTP 408 with a generic error and the connection is closed after the response.
+- Added a live HTTP regression test that sends a partial JSON body and verifies the timeout response is returned without invoking authorization.
+- Ensured the deadline timer is cleared on both successful body completion and stream errors. The existing 16 KiB body ceiling remains enforced independently.
+- Exact-head CI for this change is pending. This is an application-level request deadline, not a substitute for reverse-proxy header/body timeouts, connection limits or distributed abuse controls.
+- The process-local rate limiter remains non-distributed. Global concurrency controls, usage budgets, provider execution safeguards, production migrations 043/044 and least-privilege database grants remain outstanding. Endpoint remains disabled in production; no production configuration or data was changed.
+
+### 2026-12-06 Plan 7 — shared PostgreSQL authorization rate limits
+
+- Replaced the process-local HTTP admission limiter with an asynchronous shared-store adapter backed by PostgreSQL. A single atomic INSERT ... ON CONFLICT ... DO UPDATE counter enforces the 30-request/60-second fixed window across gateway processes sharing the database.
+- Only HMAC-SHA256 peer-key hashes are persisted, derived with the gateway token secret; raw TCP peer addresses are not stored. Forwarded headers remain untrusted and are not used for identity.
+- Counters saturate at 31 to avoid unbounded integer growth. A bounded cleanup task removes up to 500 stale keys per minute after the authorization feature is explicitly enabled; it is disabled otherwise.
+- Shared-store failures propagate to the HTTP boundary and return service-unavailable behavior instead of being misreported as client rate limiting. Added unit coverage for key pseudonymization, invalid inputs and store failure behavior.
+- Added migration 045 for the rate-limit table and cleanup index. The gateway now depends on migration 045 and database permissions for that table in addition to the prior authorization migrations. These migrations and grants have NOT been applied or verified in production; keep the feature flag disabled until that work is confirmed.
+- This provides shared request-rate admission control, not a complete distributed concurrency semaphore, edge/WAF quota or per-user billing budget. Those remain separate requirements. Exact-head CI is pending.
+
+### 2026-12-07 Plan 7 — shared distributed authorization concurrency control
+
+- Added a PostgreSQL lease-backed concurrency admission layer around the internal agent authorization HTTP handler. Each request must atomically reserve one global slot and one TCP-peer slot before the body is processed; both are released in the handler finally block after success, denial, malformed input, timeout or dependency failure.
+- Acquisition serializes both scope keys in deterministic order using PostgreSQL transaction-scoped advisory locks, expires stale leases before counting, then inserts both lease rows in one transaction. This prevents concurrent gateway processes from independently oversubscribing the same global or peer capacity.
+- Current limits: 100 concurrent authorization requests globally and 10 per TCP peer. Leases expire after 120 seconds to recover capacity after process loss; successful request paths release immediately. A bounded cleanup job removes up to 500 expired lease rows per minute when the feature is enabled.
+- Scope identifiers are keyed HMAC-SHA256 values; raw peer addresses are not persisted. Shared-store errors propagate to the HTTP boundary and fail closed with service-unavailable behavior; saturated scopes return HTTP 429. Added adapter and HTTP tests for saturation, pseudonymization, lease idempotence/release, and failure paths.
+- Added migration 046 for the shared lease table and indexes. The feature flag prerequisite now names migrations 043–046. None of these migrations or grants has been applied or verified in production; keep authorization disabled until schema and role permissions are confirmed.
+- The concurrency cap is lease-based rather than a database connection-pool cap. It does not replace reverse-proxy connection limits, trusted-proxy configuration, edge/WAF protections, user-level budgets or billing controls. The 120-second lease TTL is a recovery bound; an operation exceeding that duration could outlive its lease and needs a separately enforced overall request/authorization deadline before production enablement.
+- Exact-head CI is pending. PR #88 remains draft and unmerged. No production data, migration, secret, deployment or provider activation was changed.

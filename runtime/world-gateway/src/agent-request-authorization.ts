@@ -39,7 +39,29 @@ export async function authorizeAuthenticatedAgentRequest(
     throw new TypeError("A verified authenticated owner identity is required.");
   }
   const grant = await store.loadForOwner(request.grantId, request.authenticatedOwnerUserId);
-  if (!grant) return { allowed: false, decision: { allowed: false, code: "invalid_grant" } };
+  if (!grant) {
+    const decision = { allowed: false as const, code: "invalid_grant" as const };
+    // Record the attempted grant identifier, not a fabricated grant row.
+    // The owner identity is trusted session data; the other identifiers are
+    // bounded request attributes and are validated by the audit-event factory.
+    const attemptedIdentity = {
+      grantId: request.grantId,
+      agentId: request.agentId,
+      ownerUserId: request.authenticatedOwnerUserId,
+    };
+    const attemptedAction: AgentActionRequest = {
+      agentId: request.agentId,
+      ownerUserId: request.authenticatedOwnerUserId,
+      capability: request.capability,
+      worldId: request.worldId,
+      ...(request.resourceId === undefined ? {} : { resourceId: request.resourceId }),
+    };
+    const auditEvent = createAgentAuthorizationAuditEvent(
+      attemptedIdentity, attemptedAction, decision, request.now,
+    );
+    await auditWriter(auditEvent);
+    return { allowed: false, decision, auditEvent };
+  }
 
   const action: AgentActionRequest = {
     agentId: request.agentId,

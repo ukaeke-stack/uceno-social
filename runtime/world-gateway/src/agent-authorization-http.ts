@@ -1,0 +1,186 @@
+import type { IncomingMessage, ServerResponse } from "node:http";
+import type { AgentCapability } from "./agent-authorization.js";
+import type {
+  SocialAgentAuthorizationInput,
+  SocialAgentAuthorizationResult,
+} from "./social-agent-authorization.js";
+
+type HttpAuthorizationInput = Pick<
+  SocialAgentAuthorizationInput,
+  "assertion" | "sessionSecret" | "grantId" | "agentId" | "capability" | "worldId" | "resourceId"
+>;
+
+export interface AgentAuthorizationHttpOptions {
+  enabled: boolean;
+  sessionSecret: string;
+  rateLimiter: { allow(key: string): boolean | Promise<boolean> };
+  concurrencyLimiter: { acquire(key: string): Promise<null | (() => Promise<void>)> };
+  authorize(input: HttpAuthorizationInput): Promise<SocialAgentAuthorizationResult>;
+  /** Total time allowed to receive the request body; defaults to 10 seconds. */
+  bodyTimeoutMs?: number;
+}
+
+const MAX_BODY_BYTES = 16_384;
+const DEFAULT_BODY_TIMEOUT_MS = 10_000;
+const MAX_BODY_TIMEOUT_MS = 60_000;
+const ALLOWED_KEYS = new Set([
+  "assertion", "grantId", "agentId", "capability", "worldId", "resourceId",
+]);
+
+function respond(res: ServerResponse, status: number, body: Record<string, unknown>): void {
+  res.writeHead(status, {
+    "content-type": "application/json",
+    "cache-control": "no-store",
+  });
+  res.end(JSON.stringify(body));
+}
+
+/**
+ * Creates the internal Social-agent authorization HTTP boundary.
+ * Dependencies are injected so the exact HTTP behavior can be tested without
+ * opening a database connection or importing the world server's side effects.
+ */
+export function createAgentAuthorizationHttpHandler(options: AgentAuthorizationHttpOptions) {
+  return async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
+    if (!options.enabled || options.sessionSecret.length < 32) {
+      respond(res, 503, { error: "agent_authorization_not_configured" });
+      return;
+    }
+
+    if (req.method !== "POST") {
+      res.writeHead(405, {
+        "content-type": "application/json",
+        "cache-control": "no-store",
+        allow: "POST",
+      });
+      res.end(JSON.stringify({ error: "method_not_allowed" }));
+      return;
+    }
+
+    let releaseConcurrency: (() => Promise<void>) | undefined;
+    try {
+      // Use the TCP peer address, never caller-controlled forwarding headers.
+      // The limiter may use a shared store; failures are handled fail-closed below.
+      const peerAddress = req.socket.remoteAddress || "unknown";
+      if (!await options.rateLimiter.allow(peerAddress)) {
+        respond(res, 429, { error: "agent_authorization_rate_limited" });
+        return;
+      }
+
+      releaseConcurrency = await options.concurrencyLimiter.acquire(peerAddress) || undefined;
+      if (!releaseConcurrency) {
+        respond(res, 429, { error: "agent_authorization_concurrency_limited" });
+        return;
+      }
+
+      if ((req.headers["content-type"] || "").split(";")[0].trim().toLowerCase() !== "application/json")
+        throw new Error("invalid_request");
+
+      const rawContentLength = req.headers["content-length"];
+      if (rawContentLength !== undefined &&
+          (!/^\d+$/.test(rawContentLength) || !Number.isSafeInteger(Number(rawContentLength)) ||
+           Number(rawContentLength) > MAX_BODY_BYTES)) throw new Error("invalid_request");
+
+      const bodyTimeoutMs = options.bodyTimeoutMs ?? DEFAULT_BODY_TIMEOUT_MS;
+      if (!Number.isSafeInteger(bodyTimeoutMs) || bodyTimeoutMs < 100 ||
+          bodyTimeoutMs > MAX_BODY_TIMEOUT_MS) throw new Error("invalid_configuration");
+
+      const chunks: Buffer[] = [];
+      let bodySize = 0;
+      const bodyRead = (async () => {
+        for await (const chunk of req) {
+          const bytes = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+          bodySize += bytes.length;
+          if (bodySize > MAX_BODY_BYTES) throw new Error("invalid_request");
+          chunks.push(bytes);
+        }
+      })();
+      let timeoutHandle: ReturnType<typeof setTimeout> | undefined;
+      const timedOut = new Promise<boolean>(resolve => {
+        timeoutHandle = setTimeout(() => resolve(true), bodyTimeoutMs);
+      });
+      const completed = bodyRead.then(() => false);
+      let bodyTimedOut: boolean;
+      try {
+        bodyTimedOut = await Promise.race([completed, timedOut]);
+      } finally {
+        if (timeoutHandle) clearTimeout(timeoutHandle);
+      }
+      if (bodyTimedOut) {
+        res.shouldKeepAlive = false;
+        res.writeHead(408, {
+          "content-type": "application/json",
+          "cache-control": "no-store",
+          connection: "close",
+        });
+        res.end(JSON.stringify({ error: "request_body_timeout" }), () => req.destroy());
+        return;
+      }
+
+      let body: Record<string, unknown>;
+      try {
+        const parsed: unknown = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+        if (!parsed || typeof parsed !== "object" || Array.isArray(parsed))
+          throw new Error("invalid_request");
+        body = parsed as Record<string, unknown>;
+      } catch {
+        throw new Error("invalid_request");
+      }
+
+      const validIdentifier = (value: unknown): value is string =>
+        typeof value === "string" && value.trim().length > 0 && value.length <= 256;
+      const validCapability = (value: unknown): value is AgentCapability =>
+        typeof value === "string" && [
+          "conversation.respond", "avatar.animate", "world.read", "world.interact",
+          "world.navigate", "commerce.quote", "commerce.purchase", "social.message", "social.call",
+        ].includes(value);
+
+      if (Object.keys(body).some(key => !ALLOWED_KEYS.has(key)) ||
+          typeof body.assertion !== "string" || body.assertion.trim().length === 0 ||
+          body.assertion.length > 8192 ||
+          !validIdentifier(body.grantId) || !validIdentifier(body.agentId) ||
+          !validIdentifier(body.worldId) || !validCapability(body.capability) ||
+          (body.resourceId !== undefined && !validIdentifier(body.resourceId))) {
+        throw new Error("invalid_request");
+      }
+
+      const result = await options.authorize({
+        assertion: body.assertion,
+        sessionSecret: options.sessionSecret,
+        grantId: body.grantId,
+        agentId: body.agentId,
+        capability: body.capability as AgentCapability,
+        worldId: body.worldId,
+        ...(body.resourceId === undefined ? {} : { resourceId: body.resourceId as string }),
+      });
+
+      if (!result.authenticated) {
+        respond(res, 401, { error: "unauthorized" });
+        return;
+      }
+
+      const decision = result.authorization.decision;
+      respond(res, decision.allowed ? 200 : 403, {
+        authenticated: true,
+        allowed: decision.allowed,
+        decisionCode: decision.code,
+      });
+    } catch (error) {
+      const invalid = error instanceof Error &&
+        error.message.startsWith("Invalid Social agent authorization request");
+      const malformed = error instanceof Error && error.message === "invalid_request";
+      respond(res, malformed || invalid ? 400 : 503, {
+        error: malformed || invalid ? "invalid_request" : "agent_authorization_unavailable",
+      });
+    } finally {
+      if (releaseConcurrency) {
+        try {
+          await releaseConcurrency();
+        } catch {
+          // The lease expires automatically if release cannot reach PostgreSQL.
+          console.error("agent_authorization_concurrency_release_failed");
+        }
+      }
+    }
+  };
+}
