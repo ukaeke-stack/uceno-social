@@ -7,6 +7,8 @@ approves, visually reviews, or imports an asset.
 from __future__ import annotations
 
 import argparse
+import base64
+import binascii
 import hashlib
 import json
 import re
@@ -123,10 +125,19 @@ The intake gate rejects metadata-only claims, malformed containers, invalid vert
             if isinstance(image_uri, str):
                 if not image_uri.startswith("data:"):
                     return ["file: external image URIs are not accepted; embed textures in the GLB"]
+                header, separator, encoded_data = image_uri.partition(",")
+                if (not separator or ";base64" not in header.lower()
+                        or not re.fullmatch(r"data:image/(png|jpeg);base64", header, re.IGNORECASE)):
+                    return ["file: embedded image data URI must be base64 PNG or JPEG"]
+                try:
+                    base64.b64decode(encoded_data, validate=True)
+                except (binascii.Error, ValueError):
+                    return ["file: embedded image data URI contains invalid base64"]
                 continue
             image_view = image.get("bufferView")
-            if not isinstance(image_view, int) or isinstance(image_view, bool) or image_view < 0:
-                return ["file: each embedded image must reference a valid bufferView"]
+            if (not isinstance(image_view, int) or isinstance(image_view, bool)
+                    or image_view < 0 or image.get("mimeType") not in {"image/png", "image/jpeg"}):
+                return ["file: bufferView-backed images require a valid bufferView and PNG/JPEG mimeType"]
 
         buffer_views = document.get("bufferViews", [])
         if not isinstance(buffer_views, list):
@@ -137,8 +148,14 @@ The intake gate rejects metadata-only claims, malformed containers, invalid vert
             offset = view.get("byteOffset", 0)
             length = view.get("byteLength")
             if (not isinstance(offset, int) or isinstance(offset, bool) or offset < 0
+                    or offset % 4 != 0
                     or not isinstance(length, int) or isinstance(length, bool) or length <= 0):
-                return ["file: bufferView has invalid byteOffset or byteLength"]
+                return ["file: bufferView has invalid or misaligned byteOffset/byteLength"]
+            stride = view.get("byteStride")
+            if stride is not None and (
+                    not isinstance(stride, int) or isinstance(stride, bool)
+                    or stride < 4 or stride > 252 or stride % 4 != 0):
+                return ["file: bufferView byteStride must be a multiple of four from 4 through 252"]
             if not buffers or offset + length > buffers[0]["byteLength"]:
                 return ["file: bufferView extends beyond the declared embedded buffer"]
 
@@ -174,7 +191,7 @@ The intake gate rejects metadata-only claims, malformed containers, invalid vert
                                 and 0 <= view_index < len(buffer_views)
                                 and isinstance(accessor_offset, int)
                                 and not isinstance(accessor_offset, bool)
-                                and accessor_offset >= 0):
+                                and accessor_offset >= 0 and accessor_offset % 4 == 0):
                             view = buffer_views[view_index]
                             stride = view.get("byteStride", 12)
                             required = accessor_offset + (accessor["count"] - 1) * stride + 12
@@ -182,7 +199,43 @@ The intake gate rejects metadata-only claims, malformed containers, invalid vert
                                 isinstance(stride, int) and not isinstance(stride, bool)
                                 and 12 <= stride <= 252 and stride % 4 == 0
                             )
-                            if valid_stride and required <= view["byteLength"]:
+                            valid_topology = accessor["count"] % 3 == 0
+                            indices_index = primitive.get("indices")
+                            if indices_index is not None:
+                                if (not isinstance(indices_index, int) or isinstance(indices_index, bool)
+                                        or not 0 <= indices_index < len(accessors)):
+                                    valid_topology = False
+                                else:
+                                    index_accessor = accessors[indices_index]
+                                    valid_topology = (
+                                        isinstance(index_accessor, dict)
+                                        and index_accessor.get("type") == "SCALAR"
+                                        and index_accessor.get("componentType") in {5121, 5123, 5125}
+                                        and isinstance(index_accessor.get("count"), int)
+                                        and not isinstance(index_accessor.get("count"), bool)
+                                        and index_accessor["count"] >= 3
+                                        and index_accessor["count"] % 3 == 0
+                                    )
+                                    index_view_index = index_accessor.get("bufferView") if isinstance(index_accessor, dict) else None
+                                    index_offset = index_accessor.get("byteOffset", 0) if isinstance(index_accessor, dict) else None
+                                    if (valid_topology and isinstance(index_view_index, int)
+                                            and not isinstance(index_view_index, bool)
+                                            and 0 <= index_view_index < len(buffer_views)
+                                            and isinstance(index_offset, int)
+                                            and not isinstance(index_offset, bool) and index_offset >= 0):
+                                        index_view = buffer_views[index_view_index]
+                                        component_size = {5121: 1, 5123: 2, 5125: 4}[index_accessor["componentType"]]
+                                        index_stride = index_view.get("byteStride", component_size)
+                                        index_required = index_offset + index_accessor["count"] * index_stride
+                                        valid_topology = (
+                                            isinstance(index_stride, int) and not isinstance(index_stride, bool)
+                                            and index_stride >= component_size
+                                            and index_required <= index_view["byteLength"]
+                                            and (index_view["byteOffset"] + index_offset) % component_size == 0
+                                        )
+                                    else:
+                                        valid_topology = False
+                            if valid_stride and valid_topology and required <= view["byteLength"]:
                                 has_triangles = True
         if not has_triangles:
             return ["file: GLB contains no triangle-list mesh with a valid POSITION accessor"]
