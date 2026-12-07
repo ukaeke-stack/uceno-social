@@ -17,6 +17,7 @@ EXPRESSIONS = ASSETS / "Scripts/AvatarSocialExpressionDriver.cs"
 FACIAL = ASSETS / "Scripts/AvatarFacialAnimationDriver.cs"
 FACE_SCHEDULER = ASSETS / "Scripts/AvatarTimestampedFaceFrameScheduler.cs"
 SPEECH_TIMELINE = ASSETS / "Scripts/AvatarSpeechDspTimeline.cs"
+COARTICULATION = ASSETS / "Scripts/AvatarVisemeCoarticulation.cs"
 CONVERSATION = ASSETS / "Scripts/AvatarConversationSessionCoordinator.cs"
 CONVERSATION_TESTS = ROOT / "unity/UCENOVirtualWorld/Tests/AvatarConversationCoordinator/Program.cs"
 CONVERSATION_PROJECT = ROOT / "unity/UCENOVirtualWorld/Tests/AvatarConversationCoordinator/AvatarConversationCoordinator.Tests.csproj"
@@ -28,7 +29,7 @@ def require(condition: bool, message: str) -> None:
     if not condition:
         raise SystemExit("UCENO humanoid animation source contract failed: " + message)
 
-if not all(path.is_file() for path in (VALIDATOR, README, LOCOMOTION, CROWD_LOD, EXPRESSIONS, FACIAL, FACE_SCHEDULER, SPEECH_TIMELINE, CONVERSATION, CONVERSATION_TESTS, CONVERSATION_PROJECT, APPEARANCE, WARDROBE_HUD, WARDROBE_CONTROLLER, WARDROBE_CATALOG, WARDROBE_SYNC)):
+if not all(path.is_file() for path in (VALIDATOR, README, LOCOMOTION, CROWD_LOD, EXPRESSIONS, FACIAL, FACE_SCHEDULER, SPEECH_TIMELINE, COARTICULATION, CONVERSATION, CONVERSATION_TESTS, CONVERSATION_PROJECT, APPEARANCE, WARDROBE_HUD, WARDROBE_CONTROLLER, WARDROBE_CATALOG, WARDROBE_SYNC)):
     raise SystemExit("UCENO humanoid animation validator, runtime drivers or import instructions are missing.")
 
 source = VALIDATOR.read_text(encoding="utf-8")
@@ -39,6 +40,7 @@ expressions = EXPRESSIONS.read_text(encoding="utf-8")
 facial = FACIAL.read_text(encoding="utf-8")
 face_scheduler = FACE_SCHEDULER.read_text(encoding="utf-8")
 speech_timeline = SPEECH_TIMELINE.read_text(encoding="utf-8")
+coarticulation = COARTICULATION.read_text(encoding="utf-8")
 conversation_project = CONVERSATION_PROJECT.read_text(encoding="utf-8")
 conversation = CONVERSATION.read_text(encoding="utf-8")
 conversation_tests = CONVERSATION_TESTS.read_text(encoding="utf-8")
@@ -192,6 +194,13 @@ for token in (
     "AudioSource.PlayScheduled",
 ):
     require(token in speech_timeline, "audio-to-viseme DSP timeline adapter is missing: " + token)
+require("AvatarVisemeCoarticulation.cs" in conversation_project,
+        "deterministic harness must compile the production viseme coarticulation evaluator")
+for token in ("AvatarVisemeKeyframe", "AvatarVisemeBlend", "TryEvaluate(", "transitionSeconds", "dspTime", "previous.Weight * (1f - eased)", "next.Weight * eased", "double.IsNaN", "double.IsInfinity"):
+    require(token in coarticulation, "DSP viseme coarticulation evaluator is missing: " + token)
+require("VisemeCoarticulationUsesAudioDspTime" in conversation_tests and
+        "VisemeCoarticulationRejectsMalformedTimelines" in conversation_tests,
+        "deterministic coarticulation regression tests are missing")
 require("AvatarSpeechDspTimeline.cs" in conversation_project,
         "deterministic harness must compile the production speech DSP timeline adapter")
 
