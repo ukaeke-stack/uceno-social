@@ -14,7 +14,7 @@ export interface AgentAuthorizationHttpOptions {
   enabled: boolean;
   sessionSecret: string;
   rateLimiter: { allow(key: string): boolean | Promise<boolean> };
-  concurrencyLimiter: { acquire(key: string): Promise<null | (() => Promise<void>)> };
+  concurrencyLimiter: { acquire(key: string): Promise<null | (((() => Promise<void>) & { lost?: Promise<Error> }))> };
   authorize(input: HttpAuthorizationInput): Promise<SocialAgentAuthorizationResult>;
   /** Total time allowed to receive the request body; defaults to 10 seconds. */
   bodyTimeoutMs?: number;
@@ -175,11 +175,33 @@ export function createAgentAuthorizationHttpHandler(options: AgentAuthorizationH
       const authorizationDeadline = new Promise<{ kind: "timed_out" }>(resolve => {
         authorizationTimer = setTimeout(() => resolve({ kind: "timed_out" }), authorizationTimeoutMs);
       });
-      let authorizationOutcome: Awaited<typeof authorizationWork> | { kind: "timed_out" };
+      type AuthorizationOutcome =
+        | Awaited<typeof authorizationWork>
+        | { kind: "timed_out" }
+        | { kind: "lease_lost"; error: Error };
+      let authorizationOutcome: AuthorizationOutcome;
       try {
-        authorizationOutcome = await Promise.race([authorizationWork, authorizationDeadline]);
+        const leaseLost = releaseConcurrency.lost?.then(error => ({
+          kind: "lease_lost" as const, error,
+        }));
+        authorizationOutcome = leaseLost
+          ? await Promise.race([authorizationWork, authorizationDeadline, leaseLost])
+          : await Promise.race([authorizationWork, authorizationDeadline]);
       } finally {
         if (authorizationTimer) clearTimeout(authorizationTimer);
+      }
+
+      if (authorizationOutcome.kind === "lease_lost") {
+        // The DB no longer confirms both admission rows. Stop trusting this
+        // request's admission and retain local cleanup responsibility until
+        // the still-running authorization promise settles.
+        concurrencyReleaseTransferred = true;
+        void authorizationWork.then(async () => {
+          try { await releaseConcurrency?.(); }
+          catch { console.error("agent_authorization_concurrency_release_failed"); }
+        });
+        respond(res, 503, { error: "agent_authorization_capacity_lease_lost" });
+        return;
       }
 
       if (authorizationOutcome.kind === "timed_out") {
