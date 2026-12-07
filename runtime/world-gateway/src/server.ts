@@ -27,6 +27,7 @@ import { createPostgresAgentSessionAssertionReplayStore } from "./agent-session-
 import { authorizeSocialAgentAction } from "./social-agent-authorization.js";
 import type { AgentCapability } from "./agent-authorization.js";
 import { createSharedAgentAuthorizationRateLimiter } from "./agent-authorization-rate-limit.js";
+import { createSharedAgentAuthorizationConcurrencyLimiter } from "./agent-authorization-concurrency.js";
 import { createAgentAuthorizationHttpHandler } from "./agent-authorization-http.js";
 
 const PORT = Number(process.env.PORT || 8080);
@@ -323,6 +324,41 @@ const agentAuthorizationRateLimiter = createSharedAgentAuthorizationRateLimiter(
     return Number(rows[0]?.requestCount) <= 30;
   },
 });
+// Reserve both a global slot and a per-peer slot in one transaction.
+// Advisory locks serialize competing acquisitions across every gateway process.
+const agentAuthorizationConcurrencyLimiter = createSharedAgentAuthorizationConcurrencyLimiter({
+  secret: TOKEN_SECRET,
+  acquireLease: async ({ leaseId, peerKeyHash, globalKeyHash }) => {
+    return await sql.begin(async tx => {
+      const scopes = [globalKeyHash, peerKeyHash].sort();
+      for (const scopeKey of scopes) {
+        await tx`SELECT pg_advisory_xact_lock(hashtextextended(${scopeKey}, 0))`;
+      }
+      for (const scopeKey of scopes) {
+        await tx`DELETE FROM virtual_world_agent_authorization_concurrency_leases
+          WHERE scope_key = ${scopeKey} AND expires_at <= clock_timestamp()`;
+      }
+      const globalRows = await tx`SELECT count(*)::int AS count
+        FROM virtual_world_agent_authorization_concurrency_leases
+        WHERE scope_key = ${globalKeyHash} AND expires_at > clock_timestamp()`;
+      const peerRows = await tx`SELECT count(*)::int AS count
+        FROM virtual_world_agent_authorization_concurrency_leases
+        WHERE scope_key = ${peerKeyHash} AND expires_at > clock_timestamp()`;
+      if (Number(globalRows[0]?.count) >= 100 || Number(peerRows[0]?.count) >= 10)
+        return false;
+      await tx`INSERT INTO virtual_world_agent_authorization_concurrency_leases
+        (lease_id, scope_key, expires_at)
+        VALUES
+          (${leaseId}::uuid, ${globalKeyHash}, clock_timestamp() + INTERVAL '120 seconds'),
+          (${leaseId}::uuid, ${peerKeyHash}, clock_timestamp() + INTERVAL '120 seconds')`;
+      return true;
+    });
+  },
+  releaseLease: async leaseId => {
+    await sql`DELETE FROM virtual_world_agent_authorization_concurrency_leases
+      WHERE lease_id = ${leaseId}::uuid`;
+  },
+});
 const agentRateLimitCleanup = AGENT_AUTHORIZATION_ENABLED ? setInterval(() => {
   void sql`DELETE FROM virtual_world_agent_authorization_rate_limits
     WHERE peer_key_hash IN (SELECT peer_key_hash
@@ -330,6 +366,12 @@ const agentRateLimitCleanup = AGENT_AUTHORIZATION_ENABLED ? setInterval(() => {
       WHERE updated_at < clock_timestamp() - INTERVAL '10 minutes'
       ORDER BY updated_at LIMIT 500)`
     .catch(error => console.error("agent_rate_limit_cleanup_failed", error));
+  void sql`DELETE FROM virtual_world_agent_authorization_concurrency_leases
+    WHERE ctid IN (SELECT ctid
+      FROM virtual_world_agent_authorization_concurrency_leases
+      WHERE expires_at <= clock_timestamp()
+      ORDER BY expires_at LIMIT 500)`
+    .catch(error => console.error("agent_concurrency_lease_cleanup_failed", error));
 }, 60_000) : undefined;
 agentRateLimitCleanup?.unref();
 const agentReplayStore = createPostgresAgentSessionAssertionReplayStore(sql);
@@ -340,6 +382,7 @@ const agentAuthorizationHttpHandler = createAgentAuthorizationHttpHandler({
   enabled: AGENT_AUTHORIZATION_ENABLED,
   sessionSecret: SESSION_SECRET,
   rateLimiter: agentAuthorizationRateLimiter,
+  concurrencyLimiter: agentAuthorizationConcurrencyLimiter,
   authorize: input => authorizeSocialAgentAction({
     ...input,
     replayStore: agentReplayStore,
