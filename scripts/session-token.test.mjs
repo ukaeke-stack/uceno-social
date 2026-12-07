@@ -51,3 +51,22 @@ test("validates UUID version and variant bits", () => {
   assert.equal(isSessionId("00000000-0000-0000-0000-000000000000"), false);
   assert.equal(isSessionId(null), false);
 });
+
+
+import { DEFAULT_SESSION_RETENTION_DAYS, normalizeSessionRetentionDays } from "../lib/session-retention.mjs";
+
+test("defaults session retention to 30 days", () => {
+  assert.equal(normalizeSessionRetentionDays(), DEFAULT_SESSION_RETENTION_DAYS);
+  assert.equal(normalizeSessionRetentionDays(), 30);
+});
+
+test("accepts bounded integer session retention", () => {
+  assert.equal(normalizeSessionRetentionDays(1), 1);
+  assert.equal(normalizeSessionRetentionDays(3650), 3650);
+});
+
+test("rejects unsafe session retention values", () => {
+  for (const value of [0, -1, 3651, 1.5, "30", null, Number.MAX_SAFE_INTEGER + 1]) {
+    assert.throws(() => normalizeSessionRetentionDays(value), RangeError);
+  }
+});
