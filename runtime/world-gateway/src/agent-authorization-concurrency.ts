@@ -58,6 +58,7 @@ export function createSharedAgentAuthorizationConcurrencyLimiter(
       let released = false;
       let leaseLost = false;
       let renewalInFlight: Promise<void> | undefined;
+      let renewalTimer: ReturnType<typeof setInterval> | undefined;
       let resolveLost!: (error: Error) => void;
       const lost = new Promise<Error>(resolve => { resolveLost = resolve; });
 
@@ -68,7 +69,7 @@ export function createSharedAgentAuthorizationConcurrencyLimiter(
             const renewed = await options.renewLease(leaseId);
             if (!renewed && !released && !leaseLost) {
               leaseLost = true;
-              clearInterval(renewalTimer);
+              if (renewalTimer) clearInterval(renewalTimer);
               resolveLost(new Error("agent_authorization_lease_lost"));
             }
           } catch {
@@ -81,13 +82,13 @@ export function createSharedAgentAuthorizationConcurrencyLimiter(
         await renewalInFlight;
       };
 
-      const renewalTimer = setInterval(() => { void renew(); }, renewalIntervalMs);
+      renewalTimer = setInterval(() => { void renew(); }, renewalIntervalMs);
       renewalTimer.unref();
 
       const release = (async () => {
         if (released) return;
         released = true;
-        clearInterval(renewalTimer);
+        if (renewalTimer) clearInterval(renewalTimer);
         if (renewalInFlight) await renewalInFlight;
         await options.releaseLease(leaseId);
       }) as AgentAuthorizationLeaseRelease;
