@@ -94,7 +94,7 @@ class BuildingIntakeTests(unittest.TestCase):
     def test_rejects_non_glb_bytes_even_when_hash_matches(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            invalid = b"not a GLB file"
+            invalid = b"this is definitely not a GLB container"
             (root / "house.glb").write_bytes(invalid)
             item = candidate(
                 state="downloaded_verified",
