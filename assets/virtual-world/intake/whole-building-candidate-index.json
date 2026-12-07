@@ -289,8 +289,10 @@
         ]
       },
       "notes": "Standalone one-storey adobe house with walled yard; candidate only, visual and Unity checks outstanding.",
+      "download_url": "https://tevy.dev/models/adobe-house/v1/lod0.glb",
       "inventory_source": "assets/virtual-world/intake/tevy-whole-building-candidates.json",
       "canonical_source_url": "https://tevy.dev/models/adobe-house",
+      "canonical_download_url": "https://tevy.dev/models/adobe-house/v1/lod0.glb",
       "counted_as_prefab": false
     },
     {
@@ -316,8 +318,10 @@
         ]
       },
       "notes": "Steel-frame production hall with crane and open end; candidate only.",
+      "download_url": "https://tevy.dev/models/factory-hall/v1/lod0.glb",
       "inventory_source": "assets/virtual-world/intake/tevy-whole-building-candidates.json",
       "canonical_source_url": "https://tevy.dev/models/factory-hall",
+      "canonical_download_url": "https://tevy.dev/models/factory-hall/v1/lod0.glb",
       "counted_as_prefab": false
     },
     {
@@ -343,8 +347,10 @@
         ]
       },
       "notes": "Six-storey hospital block with emergency entrance and rooftop helipad; candidate only.",
+      "download_url": "https://tevy.dev/models/hospital-building/v2/lod0.glb",
       "inventory_source": "assets/virtual-world/intake/tevy-whole-building-candidates.json",
       "canonical_source_url": "https://tevy.dev/models/hospital-building",
+      "canonical_download_url": "https://tevy.dev/models/hospital-building/v2/lod0.glb",
       "counted_as_prefab": false
     },
     {
@@ -370,8 +376,10 @@
         ]
       },
       "notes": "Modern 15-storey slab office tower with glazed podium; candidate only.",
+      "download_url": "https://tevy.dev/models/office-tower/v2/lod0.glb",
       "inventory_source": "assets/virtual-world/intake/tevy-whole-building-candidates.json",
       "canonical_source_url": "https://tevy.dev/models/office-tower",
+      "canonical_download_url": "https://tevy.dev/models/office-tower/v2/lod0.glb",
       "counted_as_prefab": false
     },
     {
@@ -397,8 +405,10 @@
         ]
       },
       "notes": "Narrow multi-tenant city building with shop and lift lobby; candidate only.",
+      "download_url": "https://tevy.dev/models/pencil-building/v1/lod0.glb",
       "inventory_source": "assets/virtual-world/intake/tevy-whole-building-candidates.json",
       "canonical_source_url": "https://tevy.dev/models/pencil-building",
+      "canonical_download_url": "https://tevy.dev/models/pencil-building/v1/lod0.glb",
       "counted_as_prefab": false
     },
     {
@@ -424,8 +434,10 @@
         ]
       },
       "notes": "Single-storey supermarket with empty interior ready for fit-out; candidate only.",
+      "download_url": "https://tevy.dev/models/supermarket-shell/v2/lod0.glb",
       "inventory_source": "assets/virtual-world/intake/tevy-whole-building-candidates.json",
       "canonical_source_url": "https://tevy.dev/models/supermarket-shell",
+      "canonical_download_url": "https://tevy.dev/models/supermarket-shell/v2/lod0.glb",
       "counted_as_prefab": false
     },
     {
@@ -451,8 +463,10 @@
         ]
       },
       "notes": "Standalone village church with tower and spire; candidate only.",
+      "download_url": "https://tevy.dev/models/village-church/v2/lod0.glb",
       "inventory_source": "assets/virtual-world/intake/tevy-whole-building-candidates.json",
       "canonical_source_url": "https://tevy.dev/models/village-church",
+      "canonical_download_url": "https://tevy.dev/models/village-church/v2/lod0.glb",
       "counted_as_prefab": false
     },
     {
@@ -478,14 +492,17 @@
         ]
       },
       "notes": "Standalone two-storey timber house; candidate only.",
+      "download_url": "https://tevy.dev/models/village-house/v2/lod0.glb",
       "inventory_source": "assets/virtual-world/intake/tevy-whole-building-candidates.json",
       "canonical_source_url": "https://tevy.dev/models/village-house",
+      "canonical_download_url": "https://tevy.dev/models/village-house/v2/lod0.glb",
       "counted_as_prefab": false
     }
   ],
   "duplicate_groups": [],
   "limitations": [
     "Candidate registration is not proof of asset download, licence verification, visual quality, Unity import or prefab approval.",
+    "Pinned download URLs identify source files but do not prove that files have been retrieved or validated.",
     "No candidate is counted toward the 108-prefab requirement."
   ]
 }
