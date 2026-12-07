@@ -45,7 +45,8 @@ test("PostgreSQL terminates a session left idle inside a transaction", {
       backendPid = row.pid;
       await delay(6_500);
       await tx`SELECT 1`;
-    }), "PostgreSQL must terminate a transaction left idle beyond its server-side deadline");
+    }), error => error instanceof Error,
+    "PostgreSQL must terminate a transaction left idle beyond its server-side deadline");
 
     assert.ok(Number.isInteger(backendPid), "the transaction backend PID must be captured");
     const rows = await observer`
