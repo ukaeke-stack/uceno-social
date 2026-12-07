@@ -23,13 +23,16 @@ def candidate(**updates):
     return value
 
 
-def make_glb(buffer_view_length=36, images=None):
+def make_glb(buffer_view_length=36, images=None, primitive_updates=None):
     document = {
         "asset": {"version": "2.0"},
         "buffers": [{"byteLength": 36}],
         "bufferViews": [{"buffer": 0, "byteLength": buffer_view_length}],
         "accessors": [{"bufferView": 0, "componentType": 5126, "count": 3, "type": "VEC3"}],
-        "meshes": [{"primitives": [{"attributes": {"POSITION": 0}}]}],
+        "meshes": [{"primitives": [{
+            "attributes": {"POSITION": 0},
+            **(primitive_updates or {}),
+        }]}],
         **({"images": images} if images is not None else {}),
     }
     encoded = json.dumps(document, separators=(",", ":")).encode("utf-8")
@@ -91,6 +94,45 @@ class BuildingIntakeTests(unittest.TestCase):
                 technical={"dimensions_m": [12, 8, 6], "polygon_count": 12000},
             )
             self.assertEqual(validate_candidate(item, root), [])
+
+    def test_rejects_malformed_embedded_image_data_uri(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            invalid = make_glb(images=[{"uri": "data:image/png;base64,%%%"}])
+            (root / "house.glb").write_bytes(invalid)
+            item = candidate(
+                state="downloaded_verified",
+                file={"path": "house.glb", "bytes": len(invalid), "sha256": hashlib.sha256(invalid).hexdigest()},
+                technical={"dimensions_m": [12, 8, 6], "polygon_count": 12000},
+            )
+            errors = validate_candidate(item, root)
+            self.assertTrue(any("invalid base64" in error for error in errors))
+
+    def test_rejects_buffer_view_image_without_mime_type(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            invalid = make_glb(images=[{"bufferView": 0}])
+            (root / "house.glb").write_bytes(invalid)
+            item = candidate(
+                state="downloaded_verified",
+                file={"path": "house.glb", "bytes": len(invalid), "sha256": hashlib.sha256(invalid).hexdigest()},
+                technical={"dimensions_m": [12, 8, 6], "polygon_count": 12000},
+            )
+            errors = validate_candidate(item, root)
+            self.assertTrue(any("mimeType" in error for error in errors))
+
+    def test_rejects_invalid_triangle_index_accessor_reference(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            invalid = make_glb(primitive_updates={"indices": 99})
+            (root / "house.glb").write_bytes(invalid)
+            item = candidate(
+                state="downloaded_verified",
+                file={"path": "house.glb", "bytes": len(invalid), "sha256": hashlib.sha256(invalid).hexdigest()},
+                technical={"dimensions_m": [12, 8, 6], "polygon_count": 12000},
+            )
+            errors = validate_candidate(item, root)
+            self.assertTrue(any("no triangle-list mesh" in error for error in errors))
 
     def test_rejects_external_texture_dependency(self):
         with tempfile.TemporaryDirectory() as tmp:
