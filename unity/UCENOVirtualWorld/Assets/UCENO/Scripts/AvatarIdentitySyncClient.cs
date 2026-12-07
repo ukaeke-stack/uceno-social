@@ -66,11 +66,13 @@ namespace UCENO.VirtualWorld
         private AvatarCharacterOption[] availableCharacters = Array.Empty<AvatarCharacterOption>();
         private bool loading;
         private bool saving;
+        private bool hasLoaded;
         private long identityVersion;
         private string selectedCharacterId = string.Empty;
 
         public bool IsLoading => loading;
         public bool IsSaving => saving;
+        public bool HasLoaded => hasLoaded;
         public bool HasSaveConflict { get; private set; }
         public bool HasUnavailableSelection { get; private set; }
         public string SelectedCharacterId => selectedCharacterId;
@@ -84,6 +86,7 @@ namespace UCENO.VirtualWorld
         public void Initialize(WorldSessionClient worldSession)
         {
             session = worldSession;
+            hasLoaded = false;
             SaveStatus = session != null && session.IsAuthenticated
                 ? "Avatar identity ready to load."
                 : "Sign in to load the account avatar.";
@@ -98,6 +101,7 @@ namespace UCENO.VirtualWorld
             }
             if (!HasUsableSession())
             {
+                SaveStatus = "Sign in to load the account avatar.";
                 completed?.Invoke(false, "An authenticated world session is required.");
                 return;
             }
@@ -194,6 +198,7 @@ namespace UCENO.VirtualWorld
                 }
 
                 HasSaveConflict = false;
+                hasLoaded = true;
                 SaveStatus = HasUnavailableSelection
                     ? "The saved character is unavailable. Choose an approved replacement."
                     : string.IsNullOrEmpty(selectedCharacterId)
