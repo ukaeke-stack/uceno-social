@@ -34,7 +34,7 @@ def make_glb(buffer_view_length=36, images=None):
     }
     encoded = json.dumps(document, separators=(",", ":")).encode("utf-8")
     encoded += b" " * ((4 - len(encoded) % 4) % 4)
-    binary = b"\\0" * 36
+    binary = b"\0" * 36
     chunks = struct.pack("<II", len(encoded), 0x4E4F534A) + encoded
     chunks += struct.pack("<II", len(binary), 0x004E4942) + binary
     return struct.pack("<4sII", b"glTF", 2, 12 + len(chunks)) + chunks
