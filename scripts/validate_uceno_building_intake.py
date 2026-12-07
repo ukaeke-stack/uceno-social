@@ -130,9 +130,17 @@ The intake gate rejects metadata-only claims, malformed containers, invalid vert
                         or not re.fullmatch(r"data:image/(png|jpeg);base64", header, re.IGNORECASE)):
                     return ["file: embedded image data URI must be base64 PNG or JPEG"]
                 try:
-                    base64.b64decode(encoded_data, validate=True)
+                    image_bytes = base64.b64decode(encoded_data, validate=True)
                 except (binascii.Error, ValueError):
                     return ["file: embedded image data URI contains invalid base64"]
+                mime_type = header[5:].split(";", 1)[0].lower()
+                valid_signature = (
+                    image_bytes.startswith(b"\\x89PNG\\r\\n\\x1a\\n")
+                    if mime_type == "image/png"
+                    else image_bytes.startswith(b"\\xff\\xd8\\xff")
+                )
+                if not valid_signature:
+                    return ["file: embedded image bytes do not match their declared PNG/JPEG MIME type"]
                 continue
             image_view = image.get("bufferView")
             if (not isinstance(image_view, int) or isinstance(image_view, bool)
