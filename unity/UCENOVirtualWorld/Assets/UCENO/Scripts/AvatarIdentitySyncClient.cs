@@ -101,10 +101,13 @@ namespace UCENO.VirtualWorld
             }
             if (!HasUsableSession())
             {
+                hasLoaded = false;
                 SaveStatus = "Sign in to load the account avatar.";
                 completed?.Invoke(false, "An authenticated world session is required.");
                 return;
             }
+            hasLoaded = false;
+            SaveStatus = "Loading account avatar identity...";
             StartCoroutine(LoadRoutine(completed));
         }
 
