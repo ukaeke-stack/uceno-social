@@ -199,8 +199,28 @@ require("AvatarVisemeCoarticulation.cs" in conversation_project,
 for token in ("AvatarVisemeKeyframe", "AvatarVisemeBlend", "TryEvaluate(", "transitionSeconds", "dspTime", "previous.Weight * (1f - eased)", "next.Weight * eased", "double.IsNaN", "double.IsInfinity"):
     require(token in coarticulation, "DSP viseme coarticulation evaluator is missing: " + token)
 require("VisemeCoarticulationUsesAudioDspTime" in conversation_tests and
-        "VisemeCoarticulationRejectsMalformedTimelines" in conversation_tests,
-        "deterministic coarticulation regression tests are missing")
+        "VisemeCoarticulationRejectsMalformedTimelines" in conversation_tests and
+        "SchedulerAppliesCoarticulatedTimelineOnDspClock" in conversation_tests and
+        "SchedulerResetInvalidatesCoarticulatedTimeline" in conversation_tests and
+        "CoarticulatedTimelineOwnsVisemeSubmissionExclusively" in conversation_tests,
+        "deterministic coarticulation integration regression tests are missing")
+for token in (
+    "SubmitVisemeTimeline(",
+    "BufferedVisemeKeyframeCount",
+    "coarticulationActive || generation != currentGeneration",
+    "AvatarVisemeCoarticulation.TryEvaluate(",
+    "driver.SetVisemeBlend(visemeBlend)",
+    "visemeTimeline.Clear();",
+):
+    require(token in face_scheduler, "live DSP coarticulation scheduler integration is missing: " + token)
+for token in (
+    "SetVisemeBlend(AvatarVisemeBlend blend)",
+    "useCoarticulatedVisemes",
+    "ApplyCoarticulatedVisemes(blend)",
+    "coarticulatedVisemes.FirstWeight",
+    "coarticulatedVisemes.SecondWeight",
+):
+    require(token in facial, "two-channel facial blendshape application is missing: " + token)
 require("AvatarSpeechDspTimeline.cs" in conversation_project,
         "deterministic harness must compile the production speech DSP timeline adapter")
 
