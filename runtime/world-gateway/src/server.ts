@@ -294,6 +294,18 @@ if (!/^[0-9a-f-]{36}$/i.test(INSTANCE_ID) || !DATABASE_URL || TOKEN_SECRET.lengt
   throw new Error("WORLD_INSTANCE_ID, DATABASE_URL and a 32+ character WORLD_TOKEN_SECRET are required");
 
 const sql = postgres(DATABASE_URL, { max: 8, idle_timeout: 20, connect_timeout: 10 });
+// Authorization reads/writes use a dedicated pool with server-enforced query
+// deadlines. PostgreSQL cancels statements that exceed this limit; the gateway
+// does not rely on an HTTP Promise.race to stop database work.
+const agentAuthorizationSql = postgres(DATABASE_URL, {
+  max: 4,
+  idle_timeout: 20,
+  connect_timeout: 5,
+  connection: {
+    statement_timeout: "5000",
+    idle_in_transaction_session_timeout: "5000",
+  },
+});
 // Atomic PostgreSQL fixed-window counter shared by every gateway instance.
 // HMAC keys are derived from TOKEN_SECRET; raw peer addresses are never persisted.
 const agentAuthorizationRateLimiter = createSharedAgentAuthorizationRateLimiter({
@@ -384,10 +396,10 @@ const agentRateLimitCleanup = AGENT_AUTHORIZATION_ENABLED ? setInterval(() => {
     .catch(error => console.error("agent_concurrency_lease_cleanup_failed", error));
 }, 60_000) : undefined;
 agentRateLimitCleanup?.unref();
-const agentReplayStore = createPostgresAgentSessionAssertionReplayStore(sql);
-const agentGrantStore = createPostgresAgentPermissionGrantStore(sql);
-const agentConsentStore = createPostgresAgentConsentStore(sql);
-const agentAuditWriter = createPostgresAgentAuditWriter(sql);
+const agentReplayStore = createPostgresAgentSessionAssertionReplayStore(agentAuthorizationSql);
+const agentGrantStore = createPostgresAgentPermissionGrantStore(agentAuthorizationSql);
+const agentConsentStore = createPostgresAgentConsentStore(agentAuthorizationSql);
+const agentAuditWriter = createPostgresAgentAuditWriter(agentAuthorizationSql);
 const agentAuthorizationHttpHandler = createAgentAuthorizationHttpHandler({
   enabled: AGENT_AUTHORIZATION_ENABLED,
   sessionSecret: SESSION_SECRET,
@@ -2437,7 +2449,7 @@ void acquireProcessOwnership()
     console.error("gateway_process_ownership_or_restore_failed", error);
     processAuthority = false;
     process.exitCode = 1;
-    await sql.end({ timeout: 2 });
+    await Promise.all([sql.end({ timeout: 2 }), agentAuthorizationSql.end({ timeout: 2 })]);
     process.exit(1);
   });
 process.on("SIGTERM", async () => {
@@ -2450,6 +2462,6 @@ process.on("SIGTERM", async () => {
       WHERE id = ${INSTANCE_ID}::uuid AND owner_process_id = ${PROCESS_ID}::uuid
         AND owner_generation = ${processGeneration}`;
   } catch (error) { console.error("instance_process_release_failed", error); }
-  await sql.end({ timeout: 5 });
+  await Promise.all([sql.end({ timeout: 5 }), agentAuthorizationSql.end({ timeout: 5 })]);
   server.close();
 });
