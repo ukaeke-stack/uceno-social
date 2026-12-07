@@ -35,3 +35,7 @@ test("creator retries identity loading when the panel opens after session authen
   assert.match(identityClient, /public bool HasLoaded => hasLoaded/);
   assert.match(identityClient, /hasLoaded = true/);
 });
+
+test("identity reload clears the previous loaded flag until the new response is validated", () => {
+  assert.match(identityClient, /hasLoaded = false;\s*SaveStatus = "Loading account avatar identity\.\.\.";\s*StartCoroutine\(LoadRoutine\(completed\)\)/);
+});
