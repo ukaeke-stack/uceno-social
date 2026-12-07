@@ -302,8 +302,8 @@ const agentAuthorizationSql = postgres(DATABASE_URL, {
   idle_timeout: 20,
   connect_timeout: 5,
   connection: {
-    statement_timeout: "5000",
-    idle_in_transaction_session_timeout: "5000",
+    statement_timeout: 5000,
+    idle_in_transaction_session_timeout: 5000,
   },
 });
 // Atomic PostgreSQL fixed-window counter shared by every gateway instance.
