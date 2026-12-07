@@ -206,6 +206,8 @@ require("VisemeCoarticulationUsesAudioDspTime" in conversation_tests and
         "deterministic coarticulation integration regression tests are missing")
 for token in (
     "SubmitVisemeTimeline(",
+    "double endDspTime",
+    "visemeTimelineEndDspTime",
     "BufferedVisemeKeyframeCount",
     "coarticulationActive || generation != currentGeneration",
     "AvatarVisemeCoarticulation.TryEvaluate(",
