@@ -126,7 +126,9 @@ def download_candidate(
 
         sha256 = digest.hexdigest()
         asset_path = destination / f"{sha256}.glb"
-        os.replace(temporary, asset_path)
+        manifest_path = destination / f"{sha256}.provenance.json"
+        temporary_manifest = manifest_path.with_suffix(".json.part")
+        asset_preexisted = asset_path.exists()
         manifest = {
             "manifest_version": 1,
             "state": "downloaded_quarantined",
@@ -157,13 +159,19 @@ def download_candidate(
             },
             "warning": "Quarantine evidence only. Do not count as an approved prefab.",
         }
-        manifest_path = destination / f"{sha256}.provenance.json"
-        temporary_manifest = manifest_path.with_suffix(".json.part")
         temporary_manifest.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
-        os.replace(temporary_manifest, manifest_path)
+        os.replace(temporary, asset_path)
+        try:
+            os.replace(temporary_manifest, manifest_path)
+        except Exception:
+            if not asset_preexisted:
+                asset_path.unlink(missing_ok=True)
+            raise
         return manifest
     except Exception:
         temporary.unlink(missing_ok=True)
+        if "temporary_manifest" in locals():
+            temporary_manifest.unlink(missing_ok=True)
         raise
 
 
