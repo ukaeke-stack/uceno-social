@@ -18,11 +18,15 @@ export interface AgentAuthorizationHttpOptions {
   authorize(input: HttpAuthorizationInput): Promise<SocialAgentAuthorizationResult>;
   /** Total time allowed to receive the request body; defaults to 10 seconds. */
   bodyTimeoutMs?: number;
+  /** Maximum time the gateway waits for authorization; defaults to 15 seconds. */
+  authorizationTimeoutMs?: number;
 }
 
 const MAX_BODY_BYTES = 16_384;
 const DEFAULT_BODY_TIMEOUT_MS = 10_000;
 const MAX_BODY_TIMEOUT_MS = 60_000;
+const DEFAULT_AUTHORIZATION_TIMEOUT_MS = 15_000;
+const MAX_AUTHORIZATION_TIMEOUT_MS = 60_000;
 const ALLOWED_KEYS = new Set([
   "assertion", "grantId", "agentId", "capability", "worldId", "resourceId",
 ]);
@@ -58,6 +62,10 @@ export function createAgentAuthorizationHttpHandler(options: AgentAuthorizationH
     }
 
     let releaseConcurrency: (() => Promise<void>) | undefined;
+    // If authorization outlives the HTTP deadline, its lease must remain held
+    // until the underlying operation actually settles. A Promise.race alone
+    // must never free capacity while work is still running.
+    let concurrencyReleaseTransferred = false;
     try {
       // Use the TCP peer address, never caller-controlled forwarding headers.
       // The limiter may use a shared store; failures are handled fail-closed below.
@@ -144,7 +152,13 @@ export function createAgentAuthorizationHttpHandler(options: AgentAuthorizationH
         throw new Error("invalid_request");
       }
 
-      const result = await options.authorize({
+      const authorizationTimeoutMs = options.authorizationTimeoutMs ?? DEFAULT_AUTHORIZATION_TIMEOUT_MS;
+      if (!Number.isSafeInteger(authorizationTimeoutMs) || authorizationTimeoutMs < 100 ||
+          authorizationTimeoutMs > MAX_AUTHORIZATION_TIMEOUT_MS) throw new Error("invalid_configuration");
+
+      // Normalize rejection so a late failure after the HTTP timeout is always
+      // observed and cannot become an unhandled promise rejection.
+      const authorizationWork = options.authorize({
         assertion: body.assertion,
         sessionSecret: options.sessionSecret,
         grantId: body.grantId,
@@ -152,7 +166,38 @@ export function createAgentAuthorizationHttpHandler(options: AgentAuthorizationH
         capability: body.capability as AgentCapability,
         worldId: body.worldId,
         ...(body.resourceId === undefined ? {} : { resourceId: body.resourceId as string }),
+      }).then(
+        result => ({ kind: "completed" as const, result }),
+        error => ({ kind: "failed" as const, error }),
+      );
+
+      let authorizationTimer: ReturnType<typeof setTimeout> | undefined;
+      const authorizationDeadline = new Promise<{ kind: "timed_out" }>(resolve => {
+        authorizationTimer = setTimeout(() => resolve({ kind: "timed_out" }), authorizationTimeoutMs);
       });
+      let authorizationOutcome: Awaited<typeof authorizationWork> | { kind: "timed_out" };
+      try {
+        authorizationOutcome = await Promise.race([authorizationWork, authorizationDeadline]);
+      } finally {
+        if (authorizationTimer) clearTimeout(authorizationTimer);
+      }
+
+      if (authorizationOutcome.kind === "timed_out") {
+        // The authorization pipeline does not yet expose cancellable database
+        // operations. Keep the distributed lease until it really settles;
+        // this bounds client wait time without allowing hidden work to escape
+        // concurrency accounting. A hard execution kill requires DB-side
+        // statement/transaction deadlines and is a separate production gate.
+        concurrencyReleaseTransferred = true;
+        void authorizationWork.then(async () => {
+          try { await releaseConcurrency?.(); }
+          catch { console.error("agent_authorization_concurrency_release_failed"); }
+        });
+        respond(res, 504, { error: "agent_authorization_timeout" });
+        return;
+      }
+      if (authorizationOutcome.kind === "failed") throw authorizationOutcome.error;
+      const result = authorizationOutcome.result;
 
       if (!result.authenticated) {
         respond(res, 401, { error: "unauthorized" });
@@ -173,7 +218,7 @@ export function createAgentAuthorizationHttpHandler(options: AgentAuthorizationH
         error: malformed || invalid ? "invalid_request" : "agent_authorization_unavailable",
       });
     } finally {
-      if (releaseConcurrency) {
+      if (releaseConcurrency && !concurrencyReleaseTransferred) {
         try {
           await releaseConcurrency();
         } catch {
