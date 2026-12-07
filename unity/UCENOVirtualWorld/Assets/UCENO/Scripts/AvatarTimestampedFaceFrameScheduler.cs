@@ -23,6 +23,9 @@ namespace UCENO.VirtualWorld
 
         private readonly object gate = new object();
         private readonly List<ScheduledFrame> frames = new List<ScheduledFrame>(MaxBufferedFrames);
+        private readonly List<AvatarVisemeKeyframe> visemeTimeline = new List<AvatarVisemeKeyframe>(AvatarVisemeCoarticulation.MaxKeyframes);
+        private bool coarticulationActive;
+        private double coarticulationTransitionSeconds;
         private AvatarFacialAnimationDriver driver;
         private bool resetPending;
         private double lastAppliedDspTime = double.NegativeInfinity;
@@ -38,6 +41,11 @@ namespace UCENO.VirtualWorld
         public int BufferedFrameCount
         {
             get { lock (gate) return frames.Count; }
+        }
+
+        public int BufferedVisemeKeyframeCount
+        {
+            get { lock (gate) return visemeTimeline.Count; }
         }
 
         private void Awake()
@@ -59,7 +67,7 @@ namespace UCENO.VirtualWorld
 
             lock (gate)
             {
-                if (generation != currentGeneration ||
+                if (coarticulationActive || generation != currentGeneration ||
                     targetDspTime <= lastAppliedDspTime || targetDspTime <= latestObservedDspTime)
                     return false;
 
@@ -100,7 +108,7 @@ namespace UCENO.VirtualWorld
 
             lock (gate)
             {
-                if (generation != currentGeneration)
+                if (coarticulationActive || generation != currentGeneration)
                     return false;
 
                 double previous = double.NegativeInfinity;
@@ -154,6 +162,51 @@ namespace UCENO.VirtualWorld
             }
         }
 
+        /// <summary>
+        /// Atomically replaces discrete viseme frames with one bounded DSP-timed
+        /// coarticulation timeline. The timeline is validated once on submission;
+        /// legacy frame submissions are rejected until reset or timeline completion.
+        /// </summary>
+        public bool SubmitVisemeTimeline(
+            IReadOnlyList<AvatarVisemeKeyframe> keyframes,
+            double transitionSeconds,
+            int generation)
+        {
+            if (keyframes == null || keyframes.Count == 0 ||
+                keyframes.Count > AvatarVisemeCoarticulation.MaxKeyframes)
+                return false;
+
+            AvatarVisemeBlend validation;
+            if (!AvatarVisemeCoarticulation.TryEvaluate(
+                keyframes, keyframes[0].DspTime, transitionSeconds, out validation))
+                return false;
+
+            lock (gate)
+            {
+                if (generation != currentGeneration ||
+                    keyframes[0].DspTime <= latestObservedDspTime ||
+                    keyframes[0].DspTime <= lastAppliedDspTime)
+                    return false;
+
+                visemeTimeline.Clear();
+                for (int i = 0; i < keyframes.Count; i++)
+                {
+                    if (keyframes[i].DspTime <= latestObservedDspTime ||
+                        keyframes[i].DspTime <= lastAppliedDspTime)
+                    {
+                        visemeTimeline.Clear();
+                        return false;
+                    }
+                    visemeTimeline.Add(keyframes[i]);
+                }
+
+                frames.Clear();
+                coarticulationTransitionSeconds = transitionSeconds;
+                coarticulationActive = true;
+                return true;
+            }
+        }
+
         private struct BatchFrame
         {
             public ScheduledFrame scheduled;
@@ -166,6 +219,8 @@ namespace UCENO.VirtualWorld
             lock (gate)
             {
                 frames.Clear();
+                visemeTimeline.Clear();
+                coarticulationActive = false;
                 currentGeneration = currentGeneration == int.MaxValue ? 1 : currentGeneration + 1;
                 lastAppliedDspTime = double.NegativeInfinity;
                 resetPending = true;
@@ -179,6 +234,8 @@ namespace UCENO.VirtualWorld
             AvatarFaceFrame dueFrame = default;
             bool hasDueFrame = false;
             bool applyReset = false;
+            bool applyVisemeBlend = false;
+            AvatarVisemeBlend visemeBlend = default;
             double now = AudioSettings.dspTime;
 
             lock (gate)
@@ -189,6 +246,27 @@ namespace UCENO.VirtualWorld
                     applyReset = true;
                     resetPending = false;
                     lastAppliedDspTime = double.NegativeInfinity;
+                }
+                else if (coarticulationActive)
+                {
+                    if (now > visemeTimeline[visemeTimeline.Count - 1].DspTime)
+                    {
+                        coarticulationActive = false;
+                        visemeTimeline.Clear();
+                        visemeBlend = new AvatarVisemeBlend
+                        {
+                            FirstViseme = AvatarViseme.Silence,
+                            FirstWeight = 0f,
+                            SecondViseme = AvatarViseme.Silence,
+                            SecondWeight = 0f
+                        };
+                    }
+                    else
+                    {
+                        AvatarVisemeCoarticulation.TryEvaluate(
+                            visemeTimeline, now, coarticulationTransitionSeconds, out visemeBlend);
+                    }
+                    applyVisemeBlend = true;
                 }
                 else
                 {
@@ -203,6 +281,7 @@ namespace UCENO.VirtualWorld
             }
 
             if (applyReset) driver.ResetFrame();
+            else if (applyVisemeBlend) driver.SetVisemeBlend(visemeBlend);
             else if (hasDueFrame) driver.ApplyFrame(dueFrame);
         }
     }
