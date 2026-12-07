@@ -1,0 +1,491 @@
+{
+  "index_version": 1,
+  "status": "candidate_only",
+  "source_inventories": [
+    "assets/virtual-world/intake/tevy-whole-building-candidates.json",
+    "assets/virtual-world/intake/rail-island-whole-building-candidates.json"
+  ],
+  "source_record_count": 17,
+  "unique_candidate_count": 17,
+  "duplicate_source_group_count": 0,
+  "candidate_counts_by_provider": {
+    "rail island": 9,
+    "tevy": 8
+  },
+  "prefab_count": 0,
+  "candidates": [
+    {
+      "id": "rail-island-art-deco-tower-v1",
+      "provider": "rail island",
+      "source_url": "https://factory.railisland.com/model/proc-building-sky-art-deco/",
+      "license": "CC0-1.0",
+      "license_url": "https://factory.railisland.com/category/building/",
+      "title": "Art Deco Tower",
+      "category": "architecture/buildings/commercial",
+      "state": "candidate",
+      "source_version": "catalogue-2026-12-05",
+      "city_assignment": "unassigned",
+      "review_status": "not_reviewed",
+      "reported_technical": {
+        "triangles": 1992,
+        "vertices": 5976,
+        "materials": 6,
+        "file_size": "23.5 kB",
+        "dimensions_m": [
+          30.41,
+          29.65,
+          70.5
+        ]
+      },
+      "notes": "Standalone tower candidate; candidate only.",
+      "inventory_source": "assets/virtual-world/intake/rail-island-whole-building-candidates.json",
+      "canonical_source_url": "https://factory.railisland.com/model/proc-building-sky-art-deco",
+      "counted_as_prefab": false
+    },
+    {
+      "id": "rail-island-brick-apartment-tower-v1",
+      "provider": "rail island",
+      "source_url": "https://factory.railisland.com/model/proc-building-sky-brick-residential/",
+      "license": "CC0-1.0",
+      "license_url": "https://factory.railisland.com/category/building/",
+      "title": "Brick Apartment Tower",
+      "category": "architecture/buildings/residential",
+      "state": "candidate",
+      "source_version": "catalogue-2026-12-05",
+      "city_assignment": "unassigned",
+      "review_status": "not_reviewed",
+      "reported_technical": {
+        "triangles": 3782,
+        "vertices": 11346,
+        "materials": 10,
+        "file_size": "24.2 kB",
+        "dimensions_m": [
+          23.2,
+          22.46,
+          69
+        ]
+      },
+      "notes": "Standalone residential tower candidate; candidate only.",
+      "inventory_source": "assets/virtual-world/intake/rail-island-whole-building-candidates.json",
+      "canonical_source_url": "https://factory.railisland.com/model/proc-building-sky-brick-residential",
+      "counted_as_prefab": false
+    },
+    {
+      "id": "rail-island-commercial-office-house-v1",
+      "provider": "rail island",
+      "source_url": "https://factory.railisland.com/model/proc-building-comm-office-house/",
+      "license": "CC0-1.0",
+      "license_url": "https://factory.railisland.com/category/building/",
+      "title": "Commercial Office House",
+      "category": "architecture/buildings/commercial",
+      "state": "candidate",
+      "source_version": "catalogue-2026-12-05",
+      "city_assignment": "unassigned",
+      "review_status": "not_reviewed",
+      "reported_technical": {
+        "triangles": 5990,
+        "vertices": 17970,
+        "materials": 11,
+        "file_size": "33.0 kB",
+        "dimensions_m": [
+          7.84,
+          10.95,
+          24.45
+        ]
+      },
+      "notes": "Standalone narrow office building candidate; candidate only.",
+      "inventory_source": "assets/virtual-world/intake/rail-island-whole-building-candidates.json",
+      "canonical_source_url": "https://factory.railisland.com/model/proc-building-comm-office-house",
+      "counted_as_prefab": false
+    },
+    {
+      "id": "rail-island-glass-office-tower-v1",
+      "provider": "rail island",
+      "source_url": "https://factory.railisland.com/model/proc-building-sky-glass-office/",
+      "license": "CC0-1.0",
+      "license_url": "https://factory.railisland.com/category/building/",
+      "title": "Glass Office Tower",
+      "category": "architecture/buildings/commercial",
+      "state": "candidate",
+      "source_version": "catalogue-2026-12-05",
+      "city_assignment": "unassigned",
+      "review_status": "not_reviewed",
+      "reported_technical": {
+        "triangles": 1828,
+        "vertices": 5484,
+        "materials": 9,
+        "file_size": "26.0 kB",
+        "dimensions_m": [
+          27.5,
+          30.8,
+          70.2
+        ]
+      },
+      "notes": "Standalone glass office tower candidate; candidate only.",
+      "inventory_source": "assets/virtual-world/intake/rail-island-whole-building-candidates.json",
+      "canonical_source_url": "https://factory.railisland.com/model/proc-building-sky-glass-office",
+      "counted_as_prefab": false
+    },
+    {
+      "id": "rail-island-hospital-v1",
+      "provider": "rail island",
+      "source_url": "https://factory.railisland.com/model/proc-building-hospital/",
+      "license": "CC0-1.0",
+      "license_url": "https://factory.railisland.com/category/building/",
+      "title": "Hospital",
+      "category": "architecture/buildings/civic",
+      "state": "candidate",
+      "source_version": "catalogue-2026-12-05",
+      "city_assignment": "unassigned",
+      "review_status": "not_reviewed",
+      "reported_technical": {
+        "triangles": 3774,
+        "vertices": 11322,
+        "materials": 31,
+        "file_size": "23.3 kB",
+        "dimensions_m": [
+          68,
+          48,
+          31.2
+        ]
+      },
+      "notes": "Standalone procedural hospital building; candidate only.",
+      "inventory_source": "assets/virtual-world/intake/rail-island-whole-building-candidates.json",
+      "canonical_source_url": "https://factory.railisland.com/model/proc-building-hospital",
+      "counted_as_prefab": false
+    },
+    {
+      "id": "rail-island-market-block-v1",
+      "provider": "rail island",
+      "source_url": "https://factory.railisland.com/model/proc-building-comm-market-block/",
+      "license": "CC0-1.0",
+      "license_url": "https://factory.railisland.com/category/building/",
+      "title": "Market Block",
+      "category": "architecture/buildings/commercial",
+      "state": "candidate",
+      "source_version": "catalogue-2026-12-05",
+      "city_assignment": "unassigned",
+      "review_status": "not_reviewed",
+      "reported_technical": {
+        "triangles": 3522,
+        "vertices": 10566,
+        "materials": 11,
+        "file_size": "33.0 kB",
+        "dimensions_m": [
+          14.34,
+          9.75,
+          11.45
+        ]
+      },
+      "notes": "Standalone commercial market building candidate; candidate only.",
+      "inventory_source": "assets/virtual-world/intake/rail-island-whole-building-candidates.json",
+      "canonical_source_url": "https://factory.railisland.com/model/proc-building-comm-market-block",
+      "counted_as_prefab": false
+    },
+    {
+      "id": "rail-island-station-building-v1",
+      "provider": "rail island",
+      "source_url": "https://factory.railisland.com/model/proc-building-station-building/",
+      "license": "CC0-1.0",
+      "license_url": "https://factory.railisland.com/category/building/",
+      "title": "Station Building",
+      "category": "architecture/buildings/civic",
+      "state": "candidate",
+      "source_version": "catalogue-2026-12-05",
+      "city_assignment": "unassigned",
+      "review_status": "not_reviewed",
+      "reported_technical": {
+        "triangles": 9444,
+        "vertices": 28332,
+        "materials": 15,
+        "file_size": "59.4 kB",
+        "dimensions_m": [
+          27.78,
+          11.84,
+          8.96
+        ]
+      },
+      "notes": "Standalone railway station building candidate; candidate only.",
+      "inventory_source": "assets/virtual-world/intake/rail-island-whole-building-candidates.json",
+      "canonical_source_url": "https://factory.railisland.com/model/proc-building-station-building",
+      "counted_as_prefab": false
+    },
+    {
+      "id": "rail-island-village-cottage-v1",
+      "provider": "rail island",
+      "source_url": "https://factory.railisland.com/model/proc-building-village-cottage/",
+      "license": "CC0-1.0",
+      "license_url": "https://factory.railisland.com/category/building/",
+      "title": "Village Cottage",
+      "category": "architecture/buildings/residential",
+      "state": "candidate",
+      "source_version": "catalogue-2026-12-05",
+      "city_assignment": "unassigned",
+      "review_status": "not_reviewed",
+      "reported_technical": {
+        "triangles": 2960,
+        "vertices": 8880,
+        "materials": 8,
+        "file_size": "68.3 kB",
+        "dimensions_m": [
+          9.9,
+          8.71,
+          10.59
+        ]
+      },
+      "notes": "Standalone residential cottage candidate; candidate only.",
+      "inventory_source": "assets/virtual-world/intake/rail-island-whole-building-candidates.json",
+      "canonical_source_url": "https://factory.railisland.com/model/proc-building-village-cottage",
+      "counted_as_prefab": false
+    },
+    {
+      "id": "rail-island-village-modern-house-v1",
+      "provider": "rail island",
+      "source_url": "https://factory.railisland.com/model/proc-building-village-modern-house/",
+      "license": "CC0-1.0",
+      "license_url": "https://factory.railisland.com/category/building/",
+      "title": "Village Modern House",
+      "category": "architecture/buildings/residential",
+      "state": "candidate",
+      "source_version": "catalogue-2026-12-05",
+      "city_assignment": "unassigned",
+      "review_status": "not_reviewed",
+      "reported_technical": {
+        "triangles": 2084,
+        "vertices": 6252,
+        "materials": 7,
+        "file_size": "68.0 kB",
+        "dimensions_m": [
+          15.05,
+          9.45,
+          7.35
+        ]
+      },
+      "notes": "Standalone modern residential house candidate; candidate only.",
+      "inventory_source": "assets/virtual-world/intake/rail-island-whole-building-candidates.json",
+      "canonical_source_url": "https://factory.railisland.com/model/proc-building-village-modern-house",
+      "counted_as_prefab": false
+    },
+    {
+      "id": "tevy-adobe-house-v1",
+      "provider": "tevy",
+      "source_url": "https://tevy.dev/models/adobe-house",
+      "license": "CC0-1.0",
+      "license_url": "https://tevy.dev/models/adobe-house",
+      "title": "Adobe House",
+      "category": "architecture/buildings/residential",
+      "state": "candidate",
+      "source_version": "v1",
+      "city_assignment": "unassigned",
+      "review_status": "not_reviewed",
+      "reported_technical": {
+        "triangles": 16215,
+        "file_size": "1.5 MB",
+        "lod_count": 3,
+        "dimensions_m": [
+          17.1,
+          4.51,
+          7.9
+        ]
+      },
+      "notes": "Standalone one-storey adobe house with walled yard; candidate only, visual and Unity checks outstanding.",
+      "inventory_source": "assets/virtual-world/intake/tevy-whole-building-candidates.json",
+      "canonical_source_url": "https://tevy.dev/models/adobe-house",
+      "counted_as_prefab": false
+    },
+    {
+      "id": "tevy-factory-hall-v1",
+      "provider": "tevy",
+      "source_url": "https://tevy.dev/models/factory-hall",
+      "license": "CC0-1.0",
+      "license_url": "https://tevy.dev/models/factory-hall",
+      "title": "Factory Hall",
+      "category": "architecture/buildings/industrial",
+      "state": "candidate",
+      "source_version": "v1",
+      "city_assignment": "unassigned",
+      "review_status": "not_reviewed",
+      "reported_technical": {
+        "triangles": 58580,
+        "file_size": "2.7 MB",
+        "lod_count": 3,
+        "dimensions_m": [
+          25.3,
+          12.4,
+          46.35
+        ]
+      },
+      "notes": "Steel-frame production hall with crane and open end; candidate only.",
+      "inventory_source": "assets/virtual-world/intake/tevy-whole-building-candidates.json",
+      "canonical_source_url": "https://tevy.dev/models/factory-hall",
+      "counted_as_prefab": false
+    },
+    {
+      "id": "tevy-hospital-building-v2",
+      "provider": "tevy",
+      "source_url": "https://tevy.dev/models/hospital-building",
+      "license": "CC0-1.0",
+      "license_url": "https://tevy.dev/models/hospital-building",
+      "title": "Hospital Building",
+      "category": "architecture/buildings/civic",
+      "state": "candidate",
+      "source_version": "v2",
+      "city_assignment": "unassigned",
+      "review_status": "not_reviewed",
+      "reported_technical": {
+        "triangles": 54078,
+        "file_size": "2.8 MB",
+        "lod_count": 3,
+        "dimensions_m": [
+          54,
+          32.34,
+          38.5
+        ]
+      },
+      "notes": "Six-storey hospital block with emergency entrance and rooftop helipad; candidate only.",
+      "inventory_source": "assets/virtual-world/intake/tevy-whole-building-candidates.json",
+      "canonical_source_url": "https://tevy.dev/models/hospital-building",
+      "counted_as_prefab": false
+    },
+    {
+      "id": "tevy-office-tower-v2",
+      "provider": "tevy",
+      "source_url": "https://tevy.dev/models/office-tower",
+      "license": "CC0-1.0",
+      "license_url": "https://tevy.dev/models/office-tower",
+      "title": "Office Tower",
+      "category": "architecture/buildings/commercial",
+      "state": "candidate",
+      "source_version": "v2",
+      "city_assignment": "unassigned",
+      "review_status": "not_reviewed",
+      "reported_technical": {
+        "triangles": 55936,
+        "file_size": "1.0 MB",
+        "lod_count": 3,
+        "dimensions_m": [
+          46.6,
+          70.9,
+          29.3
+        ]
+      },
+      "notes": "Modern 15-storey slab office tower with glazed podium; candidate only.",
+      "inventory_source": "assets/virtual-world/intake/tevy-whole-building-candidates.json",
+      "canonical_source_url": "https://tevy.dev/models/office-tower",
+      "counted_as_prefab": false
+    },
+    {
+      "id": "tevy-pencil-building-v1",
+      "provider": "tevy",
+      "source_url": "https://tevy.dev/models/pencil-building",
+      "license": "CC0-1.0",
+      "license_url": "https://tevy.dev/models/pencil-building",
+      "title": "Pencil Building",
+      "category": "architecture/buildings/commercial",
+      "state": "candidate",
+      "source_version": "v1",
+      "city_assignment": "unassigned",
+      "review_status": "not_reviewed",
+      "reported_technical": {
+        "triangles": 25028,
+        "file_size": "885 KB",
+        "lod_count": 3,
+        "dimensions_m": [
+          8.24,
+          36.45,
+          13.81
+        ]
+      },
+      "notes": "Narrow multi-tenant city building with shop and lift lobby; candidate only.",
+      "inventory_source": "assets/virtual-world/intake/tevy-whole-building-candidates.json",
+      "canonical_source_url": "https://tevy.dev/models/pencil-building",
+      "counted_as_prefab": false
+    },
+    {
+      "id": "tevy-supermarket-shell-v2",
+      "provider": "tevy",
+      "source_url": "https://tevy.dev/models/supermarket-shell",
+      "license": "CC0-1.0",
+      "license_url": "https://tevy.dev/models/supermarket-shell",
+      "title": "Supermarket Building",
+      "category": "architecture/buildings/commercial",
+      "state": "candidate",
+      "source_version": "v2",
+      "city_assignment": "unassigned",
+      "review_status": "not_reviewed",
+      "reported_technical": {
+        "triangles": 13304,
+        "file_size": "746 KB",
+        "lod_count": 3,
+        "dimensions_m": [
+          30.54,
+          5.16,
+          21.93
+        ]
+      },
+      "notes": "Single-storey supermarket with empty interior ready for fit-out; candidate only.",
+      "inventory_source": "assets/virtual-world/intake/tevy-whole-building-candidates.json",
+      "canonical_source_url": "https://tevy.dev/models/supermarket-shell",
+      "counted_as_prefab": false
+    },
+    {
+      "id": "tevy-village-church-v2",
+      "provider": "tevy",
+      "source_url": "https://tevy.dev/models/village-church",
+      "license": "CC0-1.0",
+      "license_url": "https://tevy.dev/models/village-church",
+      "title": "White Village Church",
+      "category": "architecture/buildings/civic",
+      "state": "candidate",
+      "source_version": "v2",
+      "city_assignment": "unassigned",
+      "review_status": "not_reviewed",
+      "reported_technical": {
+        "triangles": 3492,
+        "file_size": "607 KB",
+        "lod_count": 3,
+        "dimensions_m": [
+          25.3,
+          30.3,
+          12
+        ]
+      },
+      "notes": "Standalone village church with tower and spire; candidate only.",
+      "inventory_source": "assets/virtual-world/intake/tevy-whole-building-candidates.json",
+      "canonical_source_url": "https://tevy.dev/models/village-church",
+      "counted_as_prefab": false
+    },
+    {
+      "id": "tevy-village-house-v2",
+      "provider": "tevy",
+      "source_url": "https://tevy.dev/models/village-house",
+      "license": "CC0-1.0",
+      "license_url": "https://tevy.dev/models/village-house",
+      "title": "Two-Storey Wooden House",
+      "category": "architecture/buildings/residential",
+      "state": "candidate",
+      "source_version": "v2",
+      "city_assignment": "unassigned",
+      "review_status": "not_reviewed",
+      "reported_technical": {
+        "triangles": 10098,
+        "file_size": "823 KB",
+        "lod_count": 3,
+        "dimensions_m": [
+          10.76,
+          11.65,
+          11.61
+        ]
+      },
+      "notes": "Standalone two-storey timber house; candidate only.",
+      "inventory_source": "assets/virtual-world/intake/tevy-whole-building-candidates.json",
+      "canonical_source_url": "https://tevy.dev/models/village-house",
+      "counted_as_prefab": false
+    }
+  ],
+  "duplicate_groups": [],
+  "limitations": [
+    "Candidate registration is not proof of asset download, licence verification, visual quality, Unity import or prefab approval.",
+    "No candidate is counted toward the 108-prefab requirement."
+  ]
+}
