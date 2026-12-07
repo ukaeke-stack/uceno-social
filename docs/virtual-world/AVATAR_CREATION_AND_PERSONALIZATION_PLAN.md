@@ -362,3 +362,16 @@ The account identity GET now preserves the stored character ID even if that cata
 - Added a source-contract regression test for both failure paths.
 - Commit: `d8a093cedca5a782333f492f2391108828477bb8` (client); `7902b710b1217e1de67bd3b767dd69c0d63cf744` (test).
 - CI for these commits is pending. This is source-level hardening only; it does not establish Unity compilation or runtime behavior.
+
+
+## 2026-12-07 — fresh current-head CI and blocker isolation
+
+- Rechecked PR #74 at exact head `3031ae44e3e3c097afa563bc497d11ceb693b7dd`. PR #74 remains open, draft and unmerged. Its compare against `feature/uceno-unity-foundation` is diverged: 106 commits ahead and 17 behind; merge base `f62e183ebe05d97c8477483fed12bf81461d9627`. GitHub's mergeable flag is not a substitute for reviewing and reconciling the incoming commits.
+- Fresh workflow results attached to this exact head: World Gateway Activity Tests, Humanoid Animation Source Contract, World Entry Gateway Source Contract and World Gateway Tests passed. In the World Gateway and Unity Client workflow, gateway build, PostgreSQL fencing/failover tests and Unity source validation passed, but the web-app build failed. In UCENO CI, Android shell debug APK compilation and artifact upload passed, but the general web build failed. The Android shell artifact is not a Unity virtual-world APK and does not validate avatar runtime behavior.
+- Retrieved the failing build logs. They identify 34 ESLint errors in existing Social UI source: explicit `any` usages in moderation-related pages, `app/calls/page.tsx` and `app/page.tsx`; a `prefer-const` error in `app/page.tsx`; invalid root-navigation anchors in calls and world-entry pages; and an unescaped apostrophe in `app/world-entry/page.tsx`. Avatar-scoped lint and identity client-contract tests passed before the full build step failed.
+- Scope decision: do not suppress repository lint rules or refactor unrelated Social pages merely to make this avatar PR green. Track the full build failure as a shared repository release blocker and resolve it through a separately reviewed CI/technical-debt change, while retaining the strict avatar-specific checks.
+- The current Plan 6 source does provide an account-level selection API/client, but it still has no verified imported character prefab or stable Addressables entry; therefore no selection-to-spawn wiring can be safely completed yet. Do not create a fake catalogue entry or fallback prefab.
+- The current PR comparison still shows 17 incoming base commits. PR #90 remains the synchronization path to inspect; no merge/rebase was attempted in this update.
+- Migrations 040 and 041 remain source-only and unapplied. No production database mutation, deployment, Unity Editor compilation/import, rig manifest generation, Addressables publication, or production APK build occurred.
+
+**Plan 6 remains IN PROGRESS.** Current avatar-specific checks and Unity source validation pass, but the full web build is blocked by existing Social UI lint errors; branch synchronization and genuine character asset/import/spawn/runtime acceptance remain open.
