@@ -48,6 +48,12 @@ test("PostgreSQL session registry integration", { skip: !databaseUrl && "UCENO_T
       assert.ok(indexes.rows.some((row) => row.indexname === "user_sessions_expiry_idx"));
       const metadata = await client.query("SELECT column_name FROM information_schema.columns WHERE table_schema = $1 AND table_name = 'user_sessions' AND column_name = 'device_label'", [schema]);
       assert.equal(metadata.rowCount, 1);
+      const rawMetadata = await client.query("SELECT column_name FROM information_schema.columns WHERE table_schema = $1 AND table_name = 'user_sessions' AND column_name = 'user_agent'", [schema]);
+      assert.equal(rawMetadata.rowCount, 0, "raw User-Agent must not be persisted");
+      await assert.rejects(
+        client.query("INSERT INTO user_sessions (id, user_id, expires_at, device_label) VALUES ($1, $2, NOW() + INTERVAL '1 day', $3)", [randomUUID(), userA, "Mozilla/5.0"]),
+        /user_sessions_device_label_allowed/
+      );
       await assert.rejects(
         client.query("INSERT INTO user_sessions (id, user_id, expires_at) VALUES ($1, $2, NOW())", [randomUUID(), userA]),
         /user_sessions_expiry_after_creation/
