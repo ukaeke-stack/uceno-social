@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getDb } from "@/lib/db";
 import { readSession } from "@/lib/session";
+import { isSessionId } from "@/lib/session-token.mjs";
+import { serializeSessionInventoryRow } from "@/lib/session-inventory.mjs";
 
 export const runtime = "nodejs";
 
@@ -17,15 +19,7 @@ export async function GET() {
       ORDER BY created_at DESC
       LIMIT 50`;
     return NextResponse.json({
-      sessions: rows.map((row) => ({
-        id: row.id,
-        createdAt: row.createdAt,
-        expiresAt: row.expiresAt,
-        revokedAt: row.revokedAt,
-        device: row.deviceLabel || "unknown",
-        current: row.id === session.sessionId,
-        active: !row.revokedAt && new Date(row.expiresAt).getTime() > Date.now(),
-      })),
+      sessions: rows.map((row) => serializeSessionInventoryRow(row, session.sessionId)),
     });
   } catch (error) {
     console.error("UCENO session inventory error", error);
@@ -47,7 +41,7 @@ export async function DELETE(request: NextRequest) {
   const sessionId = body && typeof body === "object" && "sessionId" in body
     ? (body as { sessionId?: unknown }).sessionId
     : null;
-  if (typeof sessionId !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(sessionId)) {
+  if (!isSessionId(sessionId)) {
     return NextResponse.json({ error: "A valid sessionId is required" }, { status: 400 });
   }
   if (sessionId === session.sessionId) {
