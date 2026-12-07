@@ -388,3 +388,14 @@ The account identity GET now preserves the stored character ID even if that cata
 - No production database migration, deployment, Addressables publication, or Unity Virtual World APK build occurred.
 
 **Decision:** retain the strict avatar-specific checks; do not weaken lint rules or fold unrelated Social UI refactors into Plan 6. Keep the PR draft. The next safe code task is the independently reviewed repository lint remediation, while Plan 6's actual character-instantiation work remains asset/Unity-workstation blocked.
+
+
+## 2026-12-07 — shared build-fix follow-up and latest avatar head
+
+- Rechecked PR #74 at head `62927b0f4e4315f300a8f64f8fcfde5ac80bcd43`. It remains open, draft and unmerged. The live comparison against `feature/uceno-unity-foundation` is 108 commits ahead and 17 behind, with merge base `f62e183ebe05d97c8477483fed12bf81461d9627`. Do not merge based only on GitHub's mergeable flag.
+- Exact-head workflow results: Humanoid Animation Source Contract, World Entry Gateway Source Contract, World Gateway Tests and World Gateway Activity Tests passed. Gateway build and Unity source validation passed. The full web-app build failed at `npm run build`; UCENO CI's Android Social shell job compiled and uploaded a debug APK, but the web build failed and production smoke checks did not run. This is not a Unity Virtual World APK or runtime validation.
+- The full-build log still reports explicit `any` errors and a `prefer-const` error in `app/page.tsx`. The log also reports a root-navigation anchor and unescaped JSX apostrophe in `app/world-entry/page.tsx`; these were addressed on separate PR #96, not in the avatar branch.
+- PR #96 is open and draft, targeting `feature/uceno-unity-foundation`. Its latest commit `e02614de76f70110fe346f972e33a187f535ef0e` escapes the JSX apostrophe in addition to the earlier typed call-audio and Next.js Link fixes. No workflow run is attached to that latest commit, so the change is not yet fully validated. Keep PR #96 unmerged until fresh CI runs and review are complete.
+- No merge, rebase, production database mutation, production deployment, Unity Editor compilation/import, genuine rig manifest generation, Addressables publication or Unity Android runtime test occurred.
+
+**Plan 6 remains IN PROGRESS.** The immediate code gate is fresh validation of the separate shared lint fix and safe resolution of remaining `app/page.tsx` type/lint errors. Avatar runtime acceptance remains blocked by the missing verified imported character prefab/Addressables entry and Unity Editor workstation.
