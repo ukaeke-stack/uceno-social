@@ -1,6 +1,6 @@
 # UCENO full-roadmap coordinator ledger
 
-**Last verified:** 2026-11-29  
+**Last verified:** 2026-12-07  
 **Scope:** Preserve the complete UCENO Social and persistent Virtual World roadmap. This ledger changes execution order only; it does not reduce scope.
 
 ## Status key
@@ -53,3 +53,18 @@ No PR merge, deployment, production migration, secret change, APK build, payment
 - Tevy catalogue diagnostics show a large rejection funnel: 1,311 non-building-category entries, 296 undersized/thin, 49 non-occupiable infrastructure and 35 unwanted-theme entries, plus city-specific relevance/theme filters. This is evidence that simply relaxing category/scale/theme checks would admit unsuitable assets; do not weaken them to inflate counts.
 - PR #51 current head ed3bb80deb051d962a99a4bfccdb7a90eac92266 has successful UCENO CI run 46282375025 (web production build and route/auth smoke checks passed; Android-shell job skipped).
 - Next asset action: investigate additional legal, texture-complete, full-building catalogues and improve city-specific query coverage for the five empty 3DAssets.dev cities. Preserve CC0, complete-building, scale, texture, LOD and city-theme gates. No model is promoted to a prefab until Unity import and visual review.
+
+
+## Work Plan 18 — production reliability and release readiness (2026-12-07)
+
+| Requirement | Status | Evidence / next action |
+|---|---|---|
+| Android release web regression gate | **MERGED; CI VERIFIED** | PR #94 merged as `8b1b8863657893b014c2fd05fd3ceff6ce82d373`. The PR-head UCENO CI run `47888826887` passed production build, production-server startup and route/authentication smoke checks. The Android-shell job was skipped by design; no APK was built. |
+| Production recovery procedure | **DOCUMENTED; NOT REHEARSED** | `docs/PRODUCTION_RECOVERY_RUNBOOK.md` created on branch `work-plan-18/recovery-runbook`. It separates Neon database recovery, Render rollback, Cloudinary media, provider credentials, Android signing and Unity Addressables. It requires restore to an isolated branch before any production cutover. |
+| Backup recoverability | **BLOCKED / UNVERIFIED** | Read-only Neon inspection on 2026-12-07 reports only 21,600 seconds (6 hours) of point-in-time history and the default/primary branch named `production` as archived. No restore was executed. Confirm the intended active data source, retention suitability and recoverable state in Neon before launch. |
+| Recovery objectives | **NOT APPROVED / NOT MEASURED** | RPO/RTO must be approved and measured in a timed rehearsal; no targets are claimed. The currently reported six-hour history window is a provider configuration observation, not a demonstrated RPO. |
+| Production monitoring and alerting | **PENDING** | Inventory current Render/Neon/provider alerts, define actionable thresholds and verify alert delivery. |
+| Database migration integrity | **PENDING** | Reconcile repository migrations against the actual UCENO production branch using read-only inspection; do not apply unverified migrations. |
+| Load and resilience testing | **PENDING** | Add representative API/database load tests and document capacity, saturation and failure behavior. |
+
+**Neon operational warning (read-only inspection, 2026-12-07):** Project `uceno` (`empty-river-03798156`) reports 6-hour point-in-time history retention; its default/primary `production` branch (`br-holy-cloud-b4klj78e`) is archived. This is a critical launch blocker. Confirm the intended data source and restore/activation path in Neon before reconnecting or changing Render configuration. No production data was modified.\n\n**Release boundary:** PR #94 improves the web regression gate only. It does not prove Android device behavior, Unity readiness, backup restoration, database integrity, media recoverability, load capacity or penetration-test completion. Production release remains unauthorized until those gates have evidence.
