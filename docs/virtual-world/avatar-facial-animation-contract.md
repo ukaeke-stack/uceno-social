@@ -35,7 +35,7 @@ The mailbox is latest-frame-wins and intentionally coalesces intermediate frames
 
 `SubmitReset()` clears queued frames, increments `CurrentGeneration`, and schedules a face reset. The provider must capture the new generation for the next utterance. A delayed callback carrying the prior generation is rejected even if its DSP timestamp is in the future; a frame carrying the current generation is accepted if it is otherwise valid. This closes the race where a late callback from an interrupted utterance arrives after the reset.
 
-The provider must map its audio playback timeline into the same DSP clock. Do not pass wall-clock timestamps or raw network arrival times. The scheduler selects due frames but does not synthesize visemes, resample audio, or interpolate a phoneme timeline; the facial driver's blend smoothing handles visual transitions. The 256-frame bound is a safety cap, not a recommended look-ahead duration.
+The provider must map its audio playback timeline into the same DSP clock. Do not pass wall-clock timestamps or raw network arrival times. The scheduler selects due frames but does not resample audio. `AvatarVisemeCoarticulation.TryEvaluate` is a separate pure evaluator for an ordered, bounded phoneme keyframe timeline. It evaluates against the supplied DSP time and returns at most two simultaneous viseme contributions, crossfading neighbouring phonemes with a smoothstep transition window. It rejects non-finite or non-monotonic timestamps, invalid visemes, and weights outside 0–1. It performs no allocations during evaluation and does not read Unity or wall-clock time. The 256-frame scheduler bound remains a safety cap, not a recommended look-ahead duration. **Integration limitation:** the evaluator is currently compiled and covered by the deterministic harness, but the timestamp scheduler and `AvatarFacialAnimationDriver` do not yet feed its two-channel output into live blendshape updates. Therefore production coarticulation is not yet complete.
 
 ## Asset naming
 
@@ -57,8 +57,15 @@ The imported face must contain dedicated, non-conflicting channels. Do not reuse
 - This is a facial animation input sink, not a conversational AI implementation.
 - No live AI provider, speech recognition, speech synthesis, streaming audio, barge-in or viseme source is connected yet.
 - Blendshape names are best-effort aliases; production assets need explicit rig validation and visual tuning.
-- Coarticulation and overlapping phoneme blending are not implemented yet. The timestamp scheduler applies due frames but does not interpolate a timestamped phoneme curve; the latest-state mailbox remains intentionally coalescing.
+- The pure DSP-time coarticulation evaluator and deterministic tests now exist, but its two-channel output is not yet wired through the timestamp scheduler into the facial driver. Live overlapping phoneme blending remains unimplemented; the latest-state mailbox remains intentionally coalescing.
 - The current code has not been compiled in Unity or profiled on a physical Android device.
+
+## Coarticulation implementation status
+
+- Added `AvatarVisemeKeyframe`, `AvatarVisemeBlend` and `AvatarVisemeCoarticulation.TryEvaluate`.
+- Deterministic coverage verifies DSP-time alignment, two-viseme overlap, completed transitions, duplicate timestamp rejection, invalid weights, non-finite time and negative transition windows.
+- The .NET harness compiles the production evaluator source. These tests validate the mathematical helper, not Unity blendshape output or actual speech playback.
+- Next integration step: have the scheduler expose the current bounded utterance keyframe window and have the facial driver apply both returned channel weights while preserving exclusive channel ownership. Interruption/generation reset must discard that window atomically.
 
 ## Acceptance
 
