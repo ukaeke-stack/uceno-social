@@ -210,7 +210,9 @@ The intake gate rejects metadata-only claims, malformed containers, invalid vert
                                     valid_topology = (
                                         isinstance(index_accessor, dict)
                                         and index_accessor.get("type") == "SCALAR"
-                                        and isinstance(index_accessor.get("componentType"), int)\n                                        and not isinstance(index_accessor.get("componentType"), bool)\n                                        and index_accessor.get("componentType") in (5121, 5123, 5125)
+                                        and isinstance(index_accessor.get("componentType"), int)
+                                        and not isinstance(index_accessor.get("componentType"), bool)
+                                        and index_accessor.get("componentType") in (5121, 5123, 5125)
                                         and isinstance(index_accessor.get("count"), int)
                                         and not isinstance(index_accessor.get("count"), bool)
                                         and index_accessor["count"] >= 3
