@@ -94,6 +94,8 @@ namespace UCENO.VirtualWorld
         {
             if (show)
             {
+                if (identitySync != null && !identitySync.HasLoaded && !identitySync.IsLoading)
+                    identitySync.Load();
                 if (creatorSession != null && !creatorSession.IsActive)
                     creatorSession.Begin(profile, this);
                 if (profile != null) palette = profile.CurrentPalette;
@@ -142,7 +144,9 @@ namespace UCENO.VirtualWorld
             float y = panel.y + 42f * scale;
             if (identitySync != null)
             {
-                string identityLabel = identitySync.IsLoading
+                string identityLabel = !identitySync.HasLoaded
+                    ? "ACCOUNT AVATAR: " + identitySync.SaveStatus
+                    : identitySync.IsLoading
                     ? "ACCOUNT AVATAR: Loading..."
                     : identitySync.HasUnavailableSelection
                         ? "ACCOUNT AVATAR: Saved character unavailable; replacement required."
