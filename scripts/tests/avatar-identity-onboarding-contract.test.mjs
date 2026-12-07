@@ -39,3 +39,10 @@ test("creator retries identity loading when the panel opens after session authen
 test("identity reload clears the previous loaded flag until the new response is validated", () => {
   assert.match(identityClient, /hasLoaded = false;\s*SaveStatus = "Loading account avatar identity\.\.\.";\s*StartCoroutine\(LoadRoutine\(completed\)\)/);
 });
+
+test("malformed identity API JSON cannot leave the Unity client stuck loading or saving", () => {
+  assert.match(identityClient, /AvatarIdentityLoadResponse response = null;\s*try\s*\{\s*response = JsonUtility\.FromJson<AvatarIdentityLoadResponse>/);
+  assert.match(identityClient, /Avatar identity service returned an unreadable response\.";\s*loading = false/);
+  assert.match(identityClient, /AvatarIdentitySaveResponse response = null;\s*try\s*\{\s*response = JsonUtility\.FromJson<AvatarIdentitySaveResponse>/);
+  assert.match(identityClient, /Avatar identity service returned an unreadable save response\.";\s*saving = false/);
+});
