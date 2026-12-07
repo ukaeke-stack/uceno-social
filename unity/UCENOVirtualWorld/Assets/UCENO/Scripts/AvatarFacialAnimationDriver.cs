@@ -99,6 +99,7 @@ namespace UCENO.VirtualWorld
         {
             if (!Enum.IsDefined(typeof(AvatarViseme), viseme))
             {
+                useCoarticulatedVisemes = false;
                 activeViseme = AvatarViseme.Silence;
                 visemeWeight = 0f;
                 return;
