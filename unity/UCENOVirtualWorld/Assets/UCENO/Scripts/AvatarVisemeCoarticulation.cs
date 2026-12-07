@@ -81,7 +81,10 @@ namespace UCENO.VirtualWorld
             AvatarVisemeKeyframe next = keyframes[nextIndex];
             if (transitionSeconds == 0d)
             {
-                SetSingle(previous, out blend);
+                // With an instantaneous transition, the boundary belongs to the
+                // incoming phoneme rather than leaving the previous one active
+                // for an extra DSP tick.
+                SetSingle(dspTime >= next.DspTime ? next : previous, out blend);
                 return true;
             }
 
