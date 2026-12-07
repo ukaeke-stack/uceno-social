@@ -15,6 +15,9 @@ on:
     paths:
       - 'scripts/validate_uceno_building_intake.py'
       - 'scripts/tests/test_validate_uceno_building_intake.py'
+      - 'scripts/build_uceno_whole_building_candidate_index.py'
+      - 'scripts/tests/test_build_uceno_whole_building_candidate_index.py'
+      - 'assets/virtual-world/intake/whole-building-candidate-index.json'
       - '.github/workflows/uceno-building-intake.yml'
       - 'assets/virtual-world/intake/**'
   workflow_dispatch:
