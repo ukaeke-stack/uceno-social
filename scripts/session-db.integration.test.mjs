@@ -26,6 +26,8 @@ test("PostgreSQL session registry integration", { skip: !databaseUrl && "UCENO_T
     `);
     const migration = await readFile(new URL("../db/migrations/046_user_sessions.sql", import.meta.url), "utf8");
     await client.query(migration);
+    const deviceMetadataMigration = await readFile(new URL("../db/migrations/047_session_device_metadata.sql", import.meta.url), "utf8");
+    await client.query(deviceMetadataMigration);
 
     const userA = randomUUID();
     const userB = randomUUID();
@@ -42,6 +44,8 @@ test("PostgreSQL session registry integration", { skip: !databaseUrl && "UCENO_T
       );
       assert.ok(indexes.rows.some((row) => row.indexname === "user_sessions_active_user_idx"));
       assert.ok(indexes.rows.some((row) => row.indexname === "user_sessions_expiry_idx"));
+      const metadata = await client.query("SELECT column_name FROM information_schema.columns WHERE table_schema = $1 AND table_name = 'user_sessions' AND column_name = 'user_agent'", [schema]);
+      assert.equal(metadata.rowCount, 1);
       await assert.rejects(
         client.query("INSERT INTO user_sessions (id, user_id, expires_at) VALUES ($1, $2, NOW())", [randomUUID(), userA]),
         /user_sessions_expiry_after_creation/
@@ -84,6 +88,16 @@ test("PostgreSQL session registry integration", { skip: !databaseUrl && "UCENO_T
       const own = await client.query("SELECT id FROM user_sessions WHERE user_id = $1 AND revoked_at IS NULL", [userA]);
       const unrelated = await client.query("SELECT id FROM user_sessions WHERE id = $1 AND revoked_at IS NULL", [other]);
       assert.equal(own.rowCount, 0);
+      assert.equal(unrelated.rowCount, 1);
+    });
+
+    await t.test("session revocation is scoped to the authenticated account", async () => {
+      const ownSession = randomUUID();
+      const otherSession = randomUUID();
+      await client.query("INSERT INTO user_sessions (id, user_id, expires_at, user_agent) VALUES ($1, $2, NOW() + INTERVAL '1 day', $3), ($4, $5, NOW() + INTERVAL '1 day', $3)", [ownSession, userA, "Mozilla/5.0", otherSession, userB]);
+      const revoked = await client.query("UPDATE user_sessions SET revoked_at = NOW() WHERE id = $1 AND user_id = $2 AND revoked_at IS NULL RETURNING id", [ownSession, userA]);
+      const unrelated = await client.query("SELECT id FROM user_sessions WHERE id = $1 AND revoked_at IS NULL", [otherSession]);
+      assert.equal(revoked.rowCount, 1);
       assert.equal(unrelated.rowCount, 1);
     });
 
