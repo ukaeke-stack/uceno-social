@@ -35,7 +35,7 @@ const INSTANCE_ID = process.env.WORLD_INSTANCE_ID || "";
 const DATABASE_URL = process.env.DATABASE_URL || "";
 const TOKEN_SECRET = process.env.WORLD_TOKEN_SECRET || "";
 const SESSION_SECRET = process.env.SESSION_SECRET || "";
-// Explicit opt-in only: migrations 043–045 and least-privilege DB grants must be deployed first.
+// Explicit opt-in only: migrations 043–046 and least-privilege DB grants must be deployed first.
 const AGENT_AUTHORIZATION_ENABLED = process.env.UCENO_AGENT_AUTHORIZATION_ENABLED === "true";
 const LIVEKIT_URL = process.env.LIVEKIT_URL || "";
 const LIVEKIT_API_KEY = process.env.LIVEKIT_API_KEY || "";
