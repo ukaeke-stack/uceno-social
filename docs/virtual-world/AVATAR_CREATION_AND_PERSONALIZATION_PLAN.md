@@ -342,3 +342,16 @@ The account identity GET now preserves the stored character ID even if that cata
 - No migration, production deployment, Unity Editor compilation/import, prefab creation, Addressables publication, or APK build was performed.
 
 **Plan 6 remains IN PROGRESS.** The late-authentication retry is source-level only; the next engineering work should continue against verified current-head tests and the real imported-asset/Addressables gates, not invent catalogue entries or prefabs.
+
+
+## 2026-12-07 — stale identity state and current CI gate
+
+- Rechecked PR #74 at head `3864886f09f58a66a1e2f26f603c1a191ff76dc6`. The focused avatar lint and avatar identity client-contract test steps passed on that head.
+- The full web build failed because repository-wide lint still reports existing errors across unrelated Social pages, including many explicit `any` violations and two errors in `app/world-entry/page.tsx`. The avatar-scoped lint/test steps passed before the build failure. This is a repository build blocker, not evidence that avatar Unity code compiles.
+- Gateway build plus PostgreSQL fencing/failover tests passed. Unity source validation passed. The Android shell job was still compiling its debug APK at the time of inspection; no APK result is claimed.
+- Code review found that a repeat identity load could leave `HasLoaded` true from a previous successful response while the next refresh was in progress or failed. Updated `Load` to clear that flag and show loading status before starting the request; added a source-contract assertion.
+- The new stale-state correction and its test are commits `c11e0de6c7fbdad13d2962eaccd4f0f7b75c58a9` and `60978b592e0f4392608eb0bc2098b569f7a549e9`. They have not yet received fresh CI validation.
+- PR #74 is open, draft and unmerged. It currently reports mergeable, but the branch comparison is still diverged: 100 commits ahead and 17 behind, with the base branch advanced to `bcb987729dd4dff73b79c27156199740b17fd537`. PR #90, intended to synchronize the 17 incoming commits, is open and currently not mergeable. Do not merge either PR until the synchronization conflict is resolved and reviewed.
+- No production migration, deployment, Unity Editor compilation/import, prefab creation, Addressables publication, or production APK build occurred.
+
+**Plan 6 remains IN PROGRESS.** The next code gate is fresh CI on the latest avatar head; the independent integration gate is resolving PR #90's branch conflict. The Unity asset gate remains blocked by the absence of a verified imported prefab and Addressables entry.
