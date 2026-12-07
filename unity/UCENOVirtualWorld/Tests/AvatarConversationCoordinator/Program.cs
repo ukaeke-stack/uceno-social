@@ -71,6 +71,7 @@ static class Tests
         SpeechTimelineCapacityRejectionIsAtomic();
         VisemeCoarticulationUsesAudioDspTime();
         VisemeCoarticulationRejectsMalformedTimelines();
+        VisemeCoarticulationRejectsOversizedTimelines();
         Console.WriteLine($"RESULT: {passed} deterministic coordinator tests passed.");
         return 0;
     }
@@ -448,6 +449,17 @@ static class Tests
         Assert(!AvatarVisemeCoarticulation.TryEvaluate(invalidWeight, 1d, -0.01d, out _),
             "negative transition window rejected");
         Pass(nameof(VisemeCoarticulationRejectsMalformedTimelines));
+    }
+
+
+    private static void VisemeCoarticulationRejectsOversizedTimelines()
+    {
+        var keys = new AvatarVisemeKeyframe[AvatarVisemeCoarticulation.MaxKeyframes + 1];
+        for (int i = 0; i < keys.Length; i++)
+            keys[i] = new AvatarVisemeKeyframe(i * 0.02d, AvatarViseme.A, 1f);
+        Assert(!AvatarVisemeCoarticulation.TryEvaluate(keys, 1d, 0.05d, out _),
+            "oversized timelines are rejected before per-frame evaluation work");
+        Pass(nameof(VisemeCoarticulationRejectsOversizedTimelines));
     }
 
     private static void TeardownIsIdempotent()
