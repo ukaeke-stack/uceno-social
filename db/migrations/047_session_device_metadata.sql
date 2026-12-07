@@ -1,7 +1,14 @@
--- Add privacy-minimized device metadata for authenticated session inventory.
--- Apply after 046_user_sessions.sql and before deploying the session inventory endpoint.
+-- Persist only coarse device/browser categories; never store raw User-Agent strings.
 ALTER TABLE user_sessions
-  ADD COLUMN IF NOT EXISTS user_agent TEXT;
+  ADD COLUMN IF NOT EXISTS device_label VARCHAR(40);
 
-COMMENT ON COLUMN user_sessions.user_agent IS
-  'Browser-provided User-Agent captured at session creation; do not use as an authentication factor.';
+ALTER TABLE user_sessions
+  ADD CONSTRAINT user_sessions_device_label_allowed
+  CHECK (device_label IS NULL OR device_label IN (
+    'mobile_chrome', 'mobile_edge', 'mobile_firefox', 'mobile_safari', 'mobile_other',
+    'desktop_chrome', 'desktop_edge', 'desktop_firefox', 'desktop_safari', 'desktop_other',
+    'unknown'
+  ));
+
+COMMENT ON COLUMN user_sessions.device_label IS
+  'Coarse browser/device category derived from an untrusted User-Agent; not an authentication factor.';
