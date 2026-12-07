@@ -117,8 +117,13 @@ The intake gate rejects metadata-only claims, malformed containers, invalid vert
         if not isinstance(images, list):
             return ["file: GLB images must be an array"]
         for image in images:
-            if not isinstance(image, dict) or "uri" in image:
-                return ["file: external image URIs are not accepted; embed textures in the GLB"]
+            if not isinstance(image, dict):
+                return ["file: GLB image entry must be an object"]
+            image_uri = image.get("uri")
+            if isinstance(image_uri, str):
+                if not image_uri.startswith("data:"):
+                    return ["file: external image URIs are not accepted; embed textures in the GLB"]
+                continue
             image_view = image.get("bufferView")
             if not isinstance(image_view, int) or isinstance(image_view, bool) or image_view < 0:
                 return ["file: each embedded image must reference a valid bufferView"]
@@ -136,6 +141,11 @@ The intake gate rejects metadata-only claims, malformed containers, invalid vert
                 return ["file: bufferView has invalid byteOffset or byteLength"]
             if not buffers or offset + length > buffers[0]["byteLength"]:
                 return ["file: bufferView extends beyond the declared embedded buffer"]
+
+        for image in images:
+            image_view = image.get("bufferView")
+            if image_view is not None and image_view >= len(buffer_views):
+                return ["file: embedded image references a missing bufferView"]
 
         meshes = document.get("meshes")
         accessors = document.get("accessors")
