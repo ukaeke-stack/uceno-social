@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import Link from "next/link";
 import { ArrowLeft, Monitor, RefreshCw, ShieldCheck, Smartphone, Trash2 } from "lucide-react";
 
 type SessionItem = { id: string; createdAt: string; expiresAt: string; revokedAt: string | null; device: string; current: boolean; active: boolean };
