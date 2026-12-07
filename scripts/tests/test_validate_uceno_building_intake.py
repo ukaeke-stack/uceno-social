@@ -1,5 +1,6 @@
 import hashlib
 import json
+import struct
 import tempfile
 import unittest
 from pathlib import Path
@@ -20,6 +21,22 @@ def candidate(**updates):
     }
     value.update(updates)
     return value
+
+
+def make_glb():
+    document = {
+        "asset": {"version": "2.0"},
+        "buffers": [{"byteLength": 12}],
+        "bufferViews": [{"buffer": 0, "byteLength": 12}],
+        "accessors": [{"bufferView": 0, "componentType": 5126, "count": 3, "type": "VEC3"}],
+        "meshes": [{"primitives": [{"attributes": {"POSITION": 0}}]}],
+    }
+    encoded = json.dumps(document, separators=(",", ":")).encode("utf-8")
+    encoded += b" " * ((4 - len(encoded) % 4) % 4)
+    binary = b"\\0" * 12
+    chunks = struct.pack("<II", len(encoded), 0x4E4F534A) + encoded
+    chunks += struct.pack("<II", len(binary), 0x004E4942) + binary
+    return struct.pack("<4sII", b"glTF", 2, 12 + len(chunks)) + chunks
 
 
 class BuildingIntakeTests(unittest.TestCase):
@@ -61,17 +78,30 @@ class BuildingIntakeTests(unittest.TestCase):
     def test_downloaded_state_requires_real_file_and_integrity(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            (root / "house.glb").write_bytes(b"verified model")
+            blob = make_glb()\n            (root / "house.glb").write_bytes(blob)
             item = candidate(
                 state="downloaded_verified",
                 file={
                     "path": "house.glb",
-                    "bytes": len(b"verified model"),
-                    "sha256": hashlib.sha256(b"verified model").hexdigest(),
+                    "bytes": len(blob),
+                    "sha256": hashlib.sha256(blob).hexdigest(),
                 },
                 technical={"dimensions_m": [12, 8, 6], "polygon_count": 12000},
             )
             self.assertEqual(validate_candidate(item, root), [])
+
+    def test_rejects_non_glb_bytes_even_when_hash_matches(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            invalid = b"not a GLB file"
+            (root / "house.glb").write_bytes(invalid)
+            item = candidate(
+                state="downloaded_verified",
+                file={"path": "house.glb", "bytes": len(invalid), "sha256": hashlib.sha256(invalid).hexdigest()},
+                technical={"dimensions_m": [12, 8, 6], "polygon_count": 12000},
+            )
+            errors = validate_candidate(item, root)
+            self.assertTrue(any("not a GLB container" in error for error in errors))
 
     def test_rejects_false_download_claim(self):
         with tempfile.TemporaryDirectory() as tmp:
