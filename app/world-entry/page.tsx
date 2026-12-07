@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import type { CSSProperties } from "react";
 import { ArrowLeft, ArrowRight, CalendarDays, Check, Copy, Globe2, House, MapPin, Users } from "lucide-react";
 
@@ -67,7 +68,7 @@ export default function WorldEntryPage() {
   return <main style={{minHeight:"100dvh",background:"radial-gradient(ellipse at 15% 0%,#294d78 0%,#111a2c 48%,#090e18 100%)",color:"#f6f8ff",padding:"max(22px,env(safe-area-inset-top)) 18px max(28px,env(safe-area-inset-bottom))",fontFamily:"Arial,sans-serif"}}>
     <div style={{maxWidth:1000,margin:"0 auto"}}>
       <header style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:12,marginBottom:30}}>
-        <a href="/" style={{color:"#dcecff",display:"inline-flex",alignItems:"center",gap:8,textDecoration:"none"}}><ArrowLeft size={18}/> UCENO Social</a>
+        <Link href="/" style={{color:"#dcecff",display:"inline-flex",alignItems:"center",gap:8,textDecoration:"none"}}><ArrowLeft size={18}/> UCENO Social</Link>
         <span style={{fontSize:12,letterSpacing:2,color:"#9fb9d9"}}>VIRTUAL WORLD</span>
       </header>
       <section style={{marginBottom:24}}>
