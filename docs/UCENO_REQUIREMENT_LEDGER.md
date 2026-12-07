@@ -463,3 +463,12 @@
 - This is per-statement enforcement, not a single end-to-end transaction deadline: the authorization flow still makes multiple sequential statements, and a request may consume more than five seconds in total. The existing 15-second HTTP response deadline remains separate. Cancellation does not roll back an earlier one-time assertion consumption or other already-committed statements; the flow remains fail-closed on subsequent errors.
 - Exact-head CI is running for the preceding type correction; the new pool/deadline change itself has not yet been validated. A PostgreSQL integration test proving server cancellation, timeout error handling, lease release and shutdown behavior is still required before this work can be considered complete.
 - No production migrations, database roles, secrets, feature flags, deployments or provider settings were changed. Authorization remains disabled. Plan 7 remains **IN PROGRESS — NOT COMPLETE**.
+
+
+## 2026-12-07 Work Plan 7 authorization checkpoint
+
+- PR [#97](https://github.com/ukaeke-stack/uceno-social/pull/97) remains draft/unmerged and depends on PR #93, which depends on PR #88. No production authorization enablement or migration/deployment was performed.
+- Exact head `01178a1867528cd45637095ee5aa54d54d860dc5` passed all four associated GitHub Actions workflows after replacing string timeout values with numeric PostgreSQL client options. This validates compilation and existing tests, but did not yet prove server-side cancellation.
+- The authorization-specific PostgreSQL pool configuration has been extracted to `runtime/world-gateway/src/agent-authorization-sql.ts`. Its integration test checks both session timeout settings and expects PostgreSQL to cancel `pg_sleep(8)` with SQLSTATE `57014` at approximately five seconds. The test is wired into `test:activity`; it is skipped when `TEST_DATABASE_URL` is absent.
+- The new integration test has not yet run in CI. Therefore actual server-side cancellation, idle-in-transaction termination, and shutdown with active authorization requests remain unverified. The configured statement timeout is per statement, not a total multi-statement transaction deadline.
+- Authorization remains disabled. Do not merge or enable production until the integration test and lease-release/failure-path tests pass on the latest head and the full PR dependency chain is reviewed.
