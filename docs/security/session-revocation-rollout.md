@@ -48,3 +48,12 @@ Do not deploy the code before the migration: session creation would fail closed 
 - A Node built-in regression suite tests the signed-token parsing used by logout: valid tokens, expired-but-signed tokens, tampered signatures, unexpected algorithms, malformed IDs and malformed compact tokens. `npm run build` runs this suite before Next.js builds.
 - Full application CI passed on PR head `93837274a65f5c8e819fd3c71c1d19e82abe1fb4` (run 47888855353): `npm run build`, production-server startup, public-route checks and authentication-boundary smoke checks passed. Android shell job was skipped.
 - A controlled production rollout only after approval; no production migration or deployment is included in this change.
+
+
+## Session inventory and individual revocation
+
+Migration 047 adds a bounded User-Agent metadata field to session records. It is descriptive only and must never be treated as an authentication factor. Apply migration 047 after 046 before deploying the inventory endpoint.
+
+The authenticated `/api/auth/sessions` endpoint lists at most 50 recent sessions for the signed-in account. It returns a coarse device/browser label, timestamps, active/revoked state, and marks the current session. DELETE accepts a session UUID and revokes only an active session belonging to the authenticated account. It rejects attempts to revoke the current session; use the normal logout endpoint for that session. No IP addresses or location data are stored.
+
+The endpoint is not production-ready until migration 047 is applied and the CI build plus PostgreSQL integration job pass on the latest PR head. The UI for session inventory remains a separate task.
