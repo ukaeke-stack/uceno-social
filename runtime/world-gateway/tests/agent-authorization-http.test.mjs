@@ -278,3 +278,29 @@ test("rejects invalid authorization deadline configuration without invoking auth
     assert.equal(calls, 0);
   });
 });
+
+
+test("fails closed on definitive lease loss and retains cleanup until authorization settles", async () => {
+  let releaseCount = 0;
+  let finishAuthorization;
+  const authorization = new Promise(resolve => { finishAuthorization = resolve; });
+  await withHttpHandler(baseOptions({
+    concurrencyLimiter: {
+      acquire: async () => {
+        const release = async () => { releaseCount += 1; };
+        release.lost = Promise.resolve(new Error("agent_authorization_lease_lost"));
+        return release;
+      },
+    },
+    authorize: async () => authorization,
+  }), async url => {
+    const response = await post(url);
+    assert.equal(response.status, 503);
+    assert.deepEqual(await response.json(), { error: "agent_authorization_capacity_lease_lost" });
+    assert.equal(releaseCount, 0, "unfinished work must retain its local cleanup responsibility");
+    finishAuthorization({ authenticated: false, decision: null });
+    for (let attempt = 0; attempt < 20 && releaseCount === 0; attempt += 1)
+      await new Promise(resolve => setTimeout(resolve, 5));
+    assert.equal(releaseCount, 1);
+  });
+});
