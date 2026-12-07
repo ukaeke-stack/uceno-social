@@ -10,7 +10,9 @@
     "test:smoke": "node scripts/smoke-test.mjs",
     "android:sync": "cap sync android",
     "android:open": "cap open android",
-    "test:security": "node --test scripts/*.test.mjs"
+    "test:security": "node --test scripts/*.test.mjs",
+    "test:security:db": "node --test scripts/session-db.integration.test.mjs",
+    "test:security:all": "npm run test:security && npm run test:security:db"
   },
   "dependencies": {
     "@capacitor/android": "^7.4.3",
@@ -38,6 +40,7 @@
     "eslint": "^9.19.0",
     "eslint-config-next": "^15.2.0",
     "tailwindcss": "^4.0.6",
-    "typescript": "^5.7.3"
+    "typescript": "^5.7.3",
+    "pg": "^8.16.3"
   }
 }
