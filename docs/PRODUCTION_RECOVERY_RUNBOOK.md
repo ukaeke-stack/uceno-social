@@ -84,3 +84,22 @@ Record the following during each rehearsal:
 - **Limitations:** media, credentials, notifications, calls and remote Unity content verified separately.
 
 A successful backup indicator is not proof of a recoverable application. Run a restore rehearsal on an isolated branch before launch and repeat it on a defined schedule.
+
+## UCENO Neon project inspection — 2026-12-07
+
+A read-only provider inspection of the project named `uceno` returned the following operational warnings:
+
+- Project ID: `empty-river-03798156`.
+- Reported point-in-time history retention: `21600` seconds (6 hours).
+- The default/primary branch named `production` (`br-holy-cloud-b4klj78e`) was reported as **archived**.
+- The project owner metadata reported the `free_v3` subscription tier.
+- Several prior validation/development branches were also archived.
+
+These are provider-reported settings at inspection time, not proof of backup restore success. The six-hour history window is a narrow recovery window and may be insufficient for a production social platform. The archived default branch is a launch blocker until the owner confirms the intended active production database and safely restores/activates the correct branch through Neon. Do not create a new empty production database or switch Render's `DATABASE_URL` based only on this finding.
+
+Before any database change:
+1. Confirm in the Neon console that this is the intended UCENO project and inspect its current branch state.
+2. Confirm whether the archived `production` branch is the intended data source and whether a recoverable state exists.
+3. Confirm whether Render still points to this project's branch; inspect the variable name/status only, never reveal its value.
+4. Decide on a retention target and plan only after checking cost and availability. Do not assume a higher retention tier is enabled.
+5. Restore/activate a candidate branch only with explicit production-change authorization, then verify its data before any application connection switch.
