@@ -188,7 +188,7 @@ for token in (
     "MaxFramesPerChunk = 256",
     "double.IsNaN(offset)",
     "offset <= previousOffset",
-    "scheduler.SubmitFrameAtDspTime(",
+    "scheduler.SubmitFramesAtDspTimes(frames, targetDspTimes, generation)",
     "AudioSource.PlayScheduled",
 ):
     require(token in speech_timeline, "audio-to-viseme DSP timeline adapter is missing: " + token)
@@ -308,6 +308,7 @@ for token in (
     "SchedulerCapacityPreservesEarlierFrames",
     "SpeechTimelineMapsOffsetsToScheduledAudioClock",
     "SpeechTimelineRejectsMalformedChunksAtomically",
+    "SpeechTimelineCapacityRejectionIsAtomic",
 ):
     require(token in conversation_tests, "deterministic conversation test case is missing: " + token)
 print("- Deterministic conversation lifecycle test cases are present.")
