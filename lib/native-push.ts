@@ -1,10 +1,8 @@
 'use client';
 
-import { Capacitor, registerPlugin } from '@capacitor/core';
+import { Capacitor } from '@capacitor/core';
 import { PushNotifications } from '@capacitor/push-notifications';
-
-type CallAudioRoutePlugin = { createIncomingCallChannel(): Promise<void> };
-const CallAudioRoute = registerPlugin<CallAudioRoutePlugin>('CallAudioRoute');
+import { CallAudioRoute } from './native-call-audio-plugin';
 
 let initialized = false;
 

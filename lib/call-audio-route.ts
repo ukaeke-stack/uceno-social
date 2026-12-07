@@ -1,16 +1,7 @@
 'use client';
 
-import { Capacitor, registerPlugin } from '@capacitor/core';
-
-type CallAudioRoutePlugin = {
-  requestMediaPermissions(options: { mode: 'audio' | 'video' }): Promise<void>;
-  startRingtone(): Promise<void>;
-  stopRingtone(): Promise<void>;
-  setSpeakerphone(options: { enabled: boolean }): Promise<{ speakerOn: boolean }>;
-  resetCallAudio(): Promise<void>;
-};
-
-const CallAudioRoute = registerPlugin<CallAudioRoutePlugin>('CallAudioRoute');
+import { Capacitor } from '@capacitor/core';
+import { CallAudioRoute } from './native-call-audio-plugin';
 
 export async function requestNativeMediaPermissions(mode: 'audio' | 'video'): Promise<boolean> {
   if (!Capacitor.isNativePlatform()) return true;
