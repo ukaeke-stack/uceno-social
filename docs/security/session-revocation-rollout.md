@@ -36,11 +36,16 @@ Do not deploy the code before the migration: session creation would fail closed 
 - Rows cascade-delete when their user is deleted.
 - Revoked rows are retained for 30 days after revocation; expired, never-revoked rows are retained for 30 days after expiry. The retention helper accepts only integer values from 1 to 3,650 days.
 - `pruneOldSessions()` deletes at most 1,000 eligible rows per invocation to bound lock duration and WAL growth. A trusted maintenance worker must call it repeatedly until it returns 0; no scheduler or worker is included yet. Never expose this cleanup function through a public request.
-- The table stores no IP address, device fingerprint, user agent or raw token.
+- Session inventory stores a truncated browser-provided User-Agent for a coarse device/browser label only. It does not collect IP addresses, location or a stable device fingerprint; User-Agent is untrusted descriptive metadata, never an authentication factor.
 - The session UUID is not a bearer credential by itself; possession of the signed JWT remains required.
-- This change does not yet implement a user-facing session inventory, revoke-one-other-device endpoint, MFA, password-reset flow or login throttling.
+- The authenticated `/api/auth/sessions` endpoint lists up to 50 recent sessions for the current account and permits revoking another active session only when it belongs to that same account. The current session must use logout. A user-facing session-management screen is still outstanding.
+- Login requests are throttled per normalized account identifier using a keyed HMAC digest (derived from `SESSION_SECRET`), not raw email/phone values. The current policy allows 9 attempts in a rolling 15-minute window and blocks further attempts for 15 minutes. Successful sign-in clears the bucket. This is account-targeted brute-force throttling, not a complete IP/global volumetric rate limiter; edge-level rate limiting remains required.
 - Database availability is now part of session validation. If the database is unavailable, readSession() returns unauthenticated (fail closed).
 - A request that passed validation immediately before a concurrent revocation may finish; revocation prevents subsequent validations, not already-authorized in-flight work.
+
+## Login throttling
+
+Migration `048_login_attempt_throttling.sql` creates the keyed-digest bucket table. The login handler consumes an atomic PostgreSQL upsert bucket before checking credentials and returns HTTP 429 with `Retry-After` when blocked. `SESSION_SECRET` must be configured and at least 32 characters; rotating it invalidates existing throttle digests (and also affects session JWT verification). The isolated PostgreSQL suite exercises concurrent bucket updates and verifies the block threshold without connecting to production.
 
 ## Verification still required
 
