@@ -5,6 +5,9 @@ on:
     paths:
       - 'scripts/validate_uceno_building_intake.py'
       - 'scripts/tests/test_validate_uceno_building_intake.py'
+      - 'scripts/build_uceno_whole_building_candidate_index.py'
+      - 'scripts/tests/test_build_uceno_whole_building_candidate_index.py'
+      - 'assets/virtual-world/intake/whole-building-candidate-index.json'
       - '.github/workflows/uceno-building-intake.yml'
       - 'assets/virtual-world/intake/**'
   push:
@@ -30,6 +33,14 @@ jobs:
         run: python -m compileall -q scripts/validate_uceno_building_intake.py scripts/tests/test_validate_uceno_building_intake.py
       - name: Test provider-neutral building intake rules
         run: python -m unittest scripts.tests.test_validate_uceno_building_intake -v
+      - name: Test consolidated candidate inventory index
+        run: |
+          python -m compileall -q scripts/build_uceno_whole_building_candidate_index.py scripts/tests/test_build_uceno_whole_building_candidate_index.py
+          python -m unittest scripts.tests.test_build_uceno_whole_building_candidate_index -v
+      - name: Rebuild and compare candidate-only index
+        run: |
+          python scripts/build_uceno_whole_building_candidate_index.py --source-root . --output "$RUNNER_TEMP/whole-building-candidate-index.json"
+          diff -u assets/virtual-world/intake/whole-building-candidate-index.json "$RUNNER_TEMP/whole-building-candidate-index.json"
       - name: Validate registered Tevy whole-building candidates
         run: python scripts/validate_uceno_building_intake.py --source-root . assets/virtual-world/intake/tevy-whole-building-candidates.json
       - name: Validate registered Rail Island whole-building candidates
