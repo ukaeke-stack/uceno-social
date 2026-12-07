@@ -24,6 +24,7 @@ import { createPostgresAgentPermissionGrantStore } from "./agent-grants-postgres
 import { createPostgresAgentConsentStore } from "./agent-consent-postgres.js";
 import { createPostgresAgentAuditWriter } from "./agent-audit-postgres.js";
 import { createPostgresAgentSessionAssertionReplayStore } from "./agent-session-assertion-replay-postgres.js";
+import { createAgentAuthorizationSqlPool } from "./agent-authorization-sql.js";
 import { authorizeSocialAgentAction } from "./social-agent-authorization.js";
 import type { AgentCapability } from "./agent-authorization.js";
 import { createSharedAgentAuthorizationRateLimiter } from "./agent-authorization-rate-limit.js";
@@ -295,17 +296,8 @@ if (!/^[0-9a-f-]{36}$/i.test(INSTANCE_ID) || !DATABASE_URL || TOKEN_SECRET.lengt
 
 const sql = postgres(DATABASE_URL, { max: 8, idle_timeout: 20, connect_timeout: 10 });
 // Authorization reads/writes use a dedicated pool with server-enforced query
-// deadlines. PostgreSQL cancels statements that exceed this limit; the gateway
-// does not rely on an HTTP Promise.race to stop database work.
-const agentAuthorizationSql = postgres(DATABASE_URL, {
-  max: 4,
-  idle_timeout: 20,
-  connect_timeout: 5,
-  connection: {
-    statement_timeout: 5000,
-    idle_in_transaction_session_timeout: 5000,
-  },
-});
+// deadlines. The pool configuration is integration-tested against PostgreSQL.
+const agentAuthorizationSql = createAgentAuthorizationSqlPool(DATABASE_URL);
 // Atomic PostgreSQL fixed-window counter shared by every gateway instance.
 // HMAC keys are derived from TOKEN_SECRET; raw peer addresses are never persisted.
 const agentAuthorizationRateLimiter = createSharedAgentAuthorizationRateLimiter({
