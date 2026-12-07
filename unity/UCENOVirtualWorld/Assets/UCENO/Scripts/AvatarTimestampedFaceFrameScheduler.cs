@@ -26,6 +26,7 @@ namespace UCENO.VirtualWorld
         private readonly List<AvatarVisemeKeyframe> visemeTimeline = new List<AvatarVisemeKeyframe>(AvatarVisemeCoarticulation.MaxKeyframes);
         private bool coarticulationActive;
         private double coarticulationTransitionSeconds;
+        private double visemeTimelineEndDspTime;
         private AvatarFacialAnimationDriver driver;
         private bool resetPending;
         private double lastAppliedDspTime = double.NegativeInfinity;
@@ -170,10 +171,12 @@ namespace UCENO.VirtualWorld
         public bool SubmitVisemeTimeline(
             IReadOnlyList<AvatarVisemeKeyframe> keyframes,
             double transitionSeconds,
+            double endDspTime,
             int generation)
         {
             if (keyframes == null || keyframes.Count == 0 ||
-                keyframes.Count > AvatarVisemeCoarticulation.MaxKeyframes)
+                keyframes.Count > AvatarVisemeCoarticulation.MaxKeyframes ||
+                double.IsNaN(endDspTime) || double.IsInfinity(endDspTime))
                 return false;
 
             // Snapshot caller-owned input once so validation and scheduling operate
@@ -182,15 +185,17 @@ namespace UCENO.VirtualWorld
             for (int i = 0; i < keyframes.Count; i++) snapshot[i] = keyframes[i];
 
             AvatarVisemeBlend validation;
-            if (!AvatarVisemeCoarticulation.TryEvaluate(
-                snapshot, snapshot[0].DspTime, transitionSeconds, out validation))
+            if (endDspTime <= snapshot[snapshot.Length - 1].DspTime ||
+                !AvatarVisemeCoarticulation.TryEvaluate(
+                    snapshot, snapshot[0].DspTime, transitionSeconds, out validation))
                 return false;
 
             lock (gate)
             {
                 if (generation != currentGeneration ||
                     snapshot[0].DspTime <= latestObservedDspTime ||
-                    snapshot[0].DspTime <= lastAppliedDspTime)
+                    snapshot[0].DspTime <= lastAppliedDspTime ||
+                    endDspTime <= latestObservedDspTime || endDspTime <= lastAppliedDspTime)
                     return false;
 
                 visemeTimeline.Clear();
@@ -207,6 +212,7 @@ namespace UCENO.VirtualWorld
 
                 frames.Clear();
                 coarticulationTransitionSeconds = transitionSeconds;
+                visemeTimelineEndDspTime = endDspTime;
                 coarticulationActive = true;
                 return true;
             }
@@ -254,7 +260,7 @@ namespace UCENO.VirtualWorld
                 }
                 else if (coarticulationActive)
                 {
-                    if (now > visemeTimeline[visemeTimeline.Count - 1].DspTime)
+                    if (now >= visemeTimelineEndDspTime)
                     {
                         coarticulationActive = false;
                         visemeTimeline.Clear();
