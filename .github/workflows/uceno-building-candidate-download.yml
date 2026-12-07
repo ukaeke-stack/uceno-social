@@ -44,8 +44,8 @@ jobs:
       - name: Preserve quarantined GLB and provenance as a workflow artifact
         uses: actions/upload-artifact@v4
         with:
-          name: uceno-building-quarantine-${{ inputs.candidate_id }}-${{ github.run_id }}
-          path: assets/virtual-world/quarantine/${{ inputs.candidate_id }}/
+          name: uceno-building-quarantine-${{ github.run_id }}
+          path: assets/virtual-world/quarantine/
           if-no-files-found: error
           retention-days: 14
           compression-level: 0
