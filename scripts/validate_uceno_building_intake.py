@@ -123,7 +123,7 @@ def validate_glb_structure(path: Path) -> list[str]:
                 position_index = attributes.get("POSITION") if isinstance(attributes, dict) else None
                 if isinstance(position_index, int) and 0 <= position_index < len(accessors):
                     accessor = accessors[position_index]
-                    if isinstance(accessor, dict) and accessor.get("type") == "VEC3" and accessor.get("componentType") in {5126, 5123, 5125} and isinstance(accessor.get("count"), int) and accessor["count"] >= 3:
+                    if isinstance(accessor, dict) and accessor.get("type") == "VEC3" and accessor.get("componentType") == 5126 and isinstance(accessor.get("count"), int) and accessor["count"] >= 3:
                         has_triangles = True
         if not has_triangles:
             return ["file: GLB contains no triangle-list mesh with a valid POSITION accessor"]
