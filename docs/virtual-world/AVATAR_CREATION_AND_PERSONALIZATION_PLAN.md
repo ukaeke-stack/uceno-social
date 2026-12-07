@@ -355,3 +355,10 @@ The account identity GET now preserves the stored character ID even if that cata
 - No production migration, deployment, Unity Editor compilation/import, prefab creation, Addressables publication, or production APK build occurred.
 
 **Plan 6 remains IN PROGRESS.** The next code gate is fresh CI on the latest avatar head; the independent integration gate is resolving PR #90's branch conflict. The Unity asset gate remains blocked by the absence of a verified imported prefab and Addressables entry.
+
+## 2026-12-07 — malformed identity response recovery
+- The Unity identity client now catches JSON deserialization failures for both identity GET and selection PUT responses.
+- Failed deserialization returns a visible error state and clears the corresponding loading/saving flag, preventing a malformed or unexpected API response from leaving the creator permanently busy.
+- Added a source-contract regression test for both failure paths.
+- Commit: `d8a093cedca5a782333f492f2391108828477bb8` (client); `7902b710b1217e1de67bd3b767dd69c0d63cf744` (test).
+- CI for these commits is pending. This is source-level hardening only; it does not establish Unity compilation or runtime behavior.
