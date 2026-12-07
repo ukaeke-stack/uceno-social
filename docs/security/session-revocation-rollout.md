@@ -16,9 +16,11 @@
 
 **Existing sessions will be invalidated when this code is deployed.** Previously issued tokens have no jti and no corresponding registry row. The new verifier rejects them; users must sign in again. This is intentional rather than silently retaining an unrevocable compatibility path.
 
+Migration numbering was reconciled against the active UCENO feature branches: the Virtual World branch already uses 015–039, avatar work uses 040–041, and agent authorization uses 040–045. The session registry therefore uses **046_user_sessions.sql** to avoid a migration-number collision.
+
 Required order:
-1. Review and approve migration 015.
-2. Apply migration 015 to the intended database using the established migration procedure.
+1. Review and approve migration 046 after the preceding shared migration history has been reconciled.
+2. Apply migration 046 to the intended database using the established migration procedure.
 3. Deploy the application code only after the table exists.
 4. Verify a new login creates one row and sets a cookie containing a jti.
 5. Verify authenticated requests succeed while the row is active.
@@ -42,6 +44,6 @@ Do not deploy the code before the migration: session creation would fail closed 
 ## Verification still required
 
 - Automated PostgreSQL integration tests are still required for insert, active lookup, logout revocation, revoke-all, expiry, user deletion cascade and moderation-state behavior.
-- A Node built-in regression suite now tests the signed-token parsing used by logout: valid tokens, expired-but-signed tokens, tampered signatures, unexpected algorithms, malformed IDs and malformed compact tokens. `npm run build` runs this suite before Next.js builds.
+- A Node built-in regression suite tests the signed-token parsing used by logout: valid tokens, expired-but-signed tokens, tampered signatures, unexpected algorithms, malformed IDs and malformed compact tokens. `npm run build` runs this suite before Next.js builds.
 - Full application CI on the exact PR head.
 - A controlled production rollout only after approval; no production migration or deployment is included in this change.
