@@ -9,6 +9,7 @@ const MAX_AGE = 60 * 60 * 24 * 7;
 
 function classifyDevice(userAgent: string) {
   const value = userAgent.toLowerCase();
+  if (!value) return "unknown";
   const mobile = /android|iphone|ipad|mobile/.test(value);
   const browser = value.includes("edg/") ? "edge"
     : value.includes("firefox/") ? "firefox"
