@@ -108,6 +108,19 @@ class BuildingIntakeTests(unittest.TestCase):
             errors = validate_candidate(item, root)
             self.assertTrue(any("invalid base64" in error for error in errors))
 
+    def test_rejects_embedded_image_with_mismatched_mime_signature(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            invalid = make_glb(images=[{"uri": "data:image/png;base64,dGVzdA=="}])
+            (root / "house.glb").write_bytes(invalid)
+            item = candidate(
+                state="downloaded_verified",
+                file={"path": "house.glb", "bytes": len(invalid), "sha256": hashlib.sha256(invalid).hexdigest()},
+                technical={"dimensions_m": [12, 8, 6], "polygon_count": 12000},
+            )
+            errors = validate_candidate(item, root)
+            self.assertTrue(any("do not match" in error for error in errors))
+
     def test_rejects_buffer_view_image_without_mime_type(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
