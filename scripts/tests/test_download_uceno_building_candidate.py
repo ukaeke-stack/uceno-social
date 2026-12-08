@@ -139,6 +139,18 @@ class DownloadQuarantineTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "allowlist"):
                 download_candidate(item, Path(tmp), fake_factory(valid_glb()))
 
+    def test_rejects_missing_license_evidence_url(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            item = candidate(license_url=None)
+            with self.assertRaisesRegex(ValueError, "source URL must be a string"):
+                download_candidate(item, Path(tmp), fake_factory(valid_glb()))
+
+    def test_rejects_license_evidence_on_different_host(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            item = candidate(license_url="https://unrelated.example/license")
+            with self.assertRaisesRegex(ValueError, "allowlist"):
+                download_candidate(item, Path(tmp), fake_factory(valid_glb()))
+
     def test_rejects_candidate_without_cc0_claim(self):
         with tempfile.TemporaryDirectory() as tmp:
             item = candidate(license="CC-BY-4.0")
