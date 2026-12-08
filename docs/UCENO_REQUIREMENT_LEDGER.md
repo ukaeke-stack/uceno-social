@@ -498,3 +498,13 @@
 - Extended the shutdown drain to asynchronous WebSocket upgrade handlers. New upgrades are rejected once shutdown begins; already-started upgrade handlers are tracked and awaited alongside the HTTP server close callback before SQL pools are closed.
 - This closes the gap where upgraded sockets are detached from ordinary HTTP connection tracking and an upgrade handler could still be using PostgreSQL during pool shutdown.
 - The drain remains bounded only by the configured database/network operation timeouts; a separate hard shutdown deadline and forced socket termination policy are not yet implemented. Exact-head CI and targeted shutdown tests are still required.
+
+
+### 2026-12-08 Plan 7 — cooperative authorization cancellation
+
+- The HTTP authorization boundary now creates an AbortController for each authorization attempt and aborts it when the distributed concurrency lease is lost or the HTTP authorization deadline expires.
+- The cancellation signal is propagated through the Social assertion/grant/consent authorization composition. The pipeline checks cancellation before starting and after completing each database-backed stage, preventing later consent reads or audit writes from proceeding after a cancellation is observed.
+- Added regression coverage proving deadline/lease-loss signals are aborted and that cancellation after grant lookup prevents subsequent consent lookup and audit persistence.
+- Important limitation: postgres.js queries already in flight are not forcibly cancelled by this signal. The dedicated authorization pool's PostgreSQL statement and idle-transaction timeouts remain the bound on those operations. A native query-cancellation mechanism and live integration proof remain outstanding; this is cooperative stage cancellation, not immediate database interruption.
+- The shutdown promise type-check issue reported by CI was corrected with an explicit `Promise<void>` type. The new exact head must pass all workflows before this work is considered validated.
+- Authorization remains disabled; no production deployment, migration, secret, or APK change was made.
