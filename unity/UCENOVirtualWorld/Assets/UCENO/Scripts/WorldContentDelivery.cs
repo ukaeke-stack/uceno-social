@@ -58,6 +58,7 @@ namespace UCENO.VirtualWorld
         private readonly Dictionary<string, AsyncOperationHandle<SceneInstance>> pendingSceneHandles =
             new Dictionary<string, AsyncOperationHandle<SceneInstance>>(StringComparer.Ordinal);
         private readonly HashSet<string> sceneUnloads = new HashSet<string>(StringComparer.Ordinal);
+        private static readonly HashSet<string> loadedRemoteCatalogs = new HashSet<string>(StringComparer.Ordinal);
         private bool initialized;
         private bool initializing;
 
@@ -405,22 +406,27 @@ namespace UCENO.VirtualWorld
                     yield break;
                 }
 
-                AsyncOperationHandle<IResourceLocator> catalog =
-                    Addressables.LoadContentCatalogAsync(catalogUrl, false);
-                pendingCatalogHandles[catalogUrl] = catalog;
-                yield return catalog;
-                pendingCatalogHandles.Remove(catalogUrl);
-                bool catalogLoaded = catalog.Status == AsyncOperationStatus.Succeeded;
-                // The locator remains registered with Addressables after the
-                // operation handle is released; retaining this handle leaks one
-                // reference on every initialization/retry cycle.
-                if (catalog.IsValid()) Addressables.Release(catalog);
-                if (!catalogLoaded)
+                // Secondary catalogs are additive and cannot be unloaded. A
+                // failed update-check may cause InitializeRoutine to run again;
+                // do not register the same catalog a second time in this process.
+                if (!loadedRemoteCatalogs.Contains(catalogUrl))
                 {
-                    initializing = false;
-                    StatusChanged?.Invoke("World content catalog could not be reached.");
-                    completed?.Invoke(false, "Remote catalog load failed.");
-                    yield break;
+                    AsyncOperationHandle<IResourceLocator> catalog =
+                        Addressables.LoadContentCatalogAsync(catalogUrl, false);
+                    pendingCatalogHandles[catalogUrl] = catalog;
+                    yield return catalog;
+                    pendingCatalogHandles.Remove(catalogUrl);
+                    bool catalogLoaded = catalog.Status == AsyncOperationStatus.Succeeded;
+                    if (catalogLoaded) loadedRemoteCatalogs.Add(catalogUrl);
+                    // Releasing the operation handle does not unload its locator.
+                    if (catalog.IsValid()) Addressables.Release(catalog);
+                    if (!catalogLoaded)
+                    {
+                        initializing = false;
+                        StatusChanged?.Invoke("World content catalog could not be reached.");
+                        completed?.Invoke(false, "Remote catalog load failed.");
+                        yield break;
+                    }
                 }
             }
 
