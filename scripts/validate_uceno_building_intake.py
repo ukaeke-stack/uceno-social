@@ -169,8 +169,21 @@ The intake gate rejects metadata-only claims, malformed containers, invalid vert
 
         for image in images:
             image_view = image.get("bufferView")
-            if image_view is not None and image_view >= len(buffer_views):
-                return ["file: embedded image references a missing bufferView"]
+            if image_view is not None:
+                if image_view >= len(buffer_views):
+                    return ["file: embedded image references a missing bufferView"]
+                view = buffer_views[image_view]
+                image_start = view.get("byteOffset", 0)
+                image_end = image_start + view["byteLength"]
+                image_bytes = binary_chunks[0][image_start:image_end]
+                mime_type = image["mimeType"]
+                valid_signature = (
+                    image_bytes.startswith(bytes((0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A)))
+                    if mime_type == "image/png"
+                    else image_bytes.startswith(bytes((0xFF, 0xD8, 0xFF)))
+                )
+                if not valid_signature:
+                    return ["file: embedded image bytes do not match their declared PNG/JPEG MIME type"]
 
         meshes = document.get("meshes")
         accessors = document.get("accessors")
