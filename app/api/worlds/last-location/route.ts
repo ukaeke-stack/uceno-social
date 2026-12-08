@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getDb } from "@/lib/db";
 import { readSession } from "@/lib/session";
+import cityCatalog from "../../../../runtime/world-gateway/config/world-cities.json";
 
 export const runtime = "nodejs";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -19,6 +20,11 @@ function validVector(v: unknown, quaternion = false) {
 function bounded(value: unknown, maxBytes: number) {
   try { return Buffer.byteLength(JSON.stringify(value), "utf8") <= maxBytes; }
   catch { return false; }
+}
+function validDistrict(cityId: string, districtId: unknown) {
+  if (districtId === null || districtId === undefined) return true;
+  const city = cityCatalog.cities.find(candidate => candidate.id === cityId);
+  return !!city?.districts.some(district => district.id === districtId);
 }
 async function accessibleWorld(worldId: string, userId: string) {
   const sql = getDb();
@@ -54,6 +60,10 @@ export async function GET() {
     if (!rows.length) return NextResponse.json({ location: null, canContinue: false });
     const location = rows[0];
     const world = await accessibleWorld(location.worldId, session.id);
+    if (!validVector(location.position) || !validVector(location.rotation, true) ||
+        !bounded(location.activityProgress, 4000) || !validDistrict(location.cityId, location.districtId)) {
+      return NextResponse.json({ location: null, canContinue: false, fallback: "gateway" });
+    }
     if (!world || world.cityId !== location.cityId)
       return NextResponse.json({ location: null, canContinue: false, fallback: "gateway" });
     if (!["world","home","event","social"].includes(location.locationKind) ||
@@ -104,6 +114,8 @@ export async function PUT(request: NextRequest) {
     const world = await accessibleWorld(body.worldId, session.id);
     if (!world || !CITY_IDS.has(world.cityId))
       return NextResponse.json({ error: "World is unavailable" }, { status: 404 });
+    if (!validDistrict(world.cityId, body.districtId))
+      return NextResponse.json({ error: "District is not part of the selected city" }, { status: 400 });
     const checkpoint = await sql`
       SELECT position, rotation, updated_at AS "updatedAt"
       FROM virtual_world_player_state
