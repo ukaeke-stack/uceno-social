@@ -26,6 +26,25 @@ function validDistrict(cityId: string, districtId: unknown) {
   const city = cityCatalog.cities.find(candidate => candidate.id === cityId);
   return !!city?.districts.some(district => district.id === districtId);
 }
+function validSavedPosition(cityId: string, value: unknown) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+  const position = value as Record<string, unknown>;
+  const city = cityCatalog.cities.find(candidate => candidate.id === cityId);
+  return !!city && typeof position.x === "number" && Number.isFinite(position.x) &&
+    typeof position.y === "number" && Number.isFinite(position.y) &&
+    typeof position.z === "number" && Number.isFinite(position.z) &&
+    position.x >= city.bounds.minX && position.x <= city.bounds.maxX &&
+    position.z >= city.bounds.minZ && position.z <= city.bounds.maxZ &&
+    position.y >= -100 && position.y <= 5000;
+}
+function validSavedRotation(value: unknown) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+  const rotation = value as Record<string, unknown>;
+  if (!["x", "y", "z", "w"].every(key => typeof rotation[key] === "number" &&
+      Number.isFinite(rotation[key]) && Math.abs(rotation[key] as number) <= 1.01)) return false;
+  const length = Math.hypot(rotation.x as number, rotation.y as number, rotation.z as number, rotation.w as number);
+  return length > 0.9 && length < 1.1;
+}
 async function accessibleWorld(worldId: string, userId: string) {
   const sql = getDb();
   const rows = await sql`
@@ -60,7 +79,7 @@ export async function GET() {
     if (!rows.length) return NextResponse.json({ location: null, canContinue: false });
     const location = rows[0];
     const world = await accessibleWorld(location.worldId, session.id);
-    if (!validVector(location.position) || !validVector(location.rotation, true) ||
+    if (!validSavedPosition(location.cityId, location.position) || !validSavedRotation(location.rotation) ||
         !bounded(location.activityProgress, 4000) || !validDistrict(location.cityId, location.districtId)) {
       return NextResponse.json({ location: null, canContinue: false, fallback: "gateway" });
     }
