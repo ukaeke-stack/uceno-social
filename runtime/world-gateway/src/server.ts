@@ -1261,8 +1261,15 @@ const server = createServer(async (req, res) => {
 });
 const wss = new WebSocketServer({ noServer: true, maxPayload: 16384, perMessageDeflate: false });
 const upgradeIdentity = new WeakMap<WebSocket, { userId: string; worldId: string; cityId: string; token: string; sessionId: string; sessionGeneration: number; clientType: string; isTransfer: boolean }>();
+let gatewayShuttingDown = false;
+const pendingUpgradeHandlers = new Set<Promise<void>>();
 
-server.on("upgrade", async (req, socket, head) => {
+server.on("upgrade", (req, socket, head) => {
+  if (gatewayShuttingDown) {
+    socket.destroy();
+    return;
+  }
+  const upgradeTask = (async () => {
   try {
     assertProcessAuthority();
     if (req.url !== "/world" || !req.headers.authorization?.startsWith("Bearer "))
@@ -1359,6 +1366,9 @@ server.on("upgrade", async (req, socket, head) => {
     socket.write("HTTP/1.1 401 Unauthorized\r\nConnection: close\r\n\r\n");
     socket.destroy();
   }
+  })();
+  pendingUpgradeHandlers.add(upgradeTask);
+  void upgradeTask.finally(() => pendingUpgradeHandlers.delete(upgradeTask));
 });
 
 wss.on("connection", async (socket: WebSocket) => {
@@ -2448,6 +2458,7 @@ let shutdownInProgress = false;
 process.on("SIGTERM", async () => {
   if (shutdownInProgress) return;
   shutdownInProgress = true;
+  gatewayShuttingDown = true;
   if (agentRateLimitCleanup) clearInterval(agentRateLimitCleanup);
   processAuthority = false;
 
@@ -2461,6 +2472,7 @@ process.on("SIGTERM", async () => {
 
   try {
     await serverClosed;
+    await Promise.all([...pendingUpgradeHandlers]);
   } catch (error) {
     console.error("gateway_http_drain_failed", error);
   }
