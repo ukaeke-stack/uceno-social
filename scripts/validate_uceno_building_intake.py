@@ -135,9 +135,9 @@ The intake gate rejects metadata-only claims, malformed containers, invalid vert
                     return ["file: embedded image data URI contains invalid base64"]
                 mime_type = header[5:].split(";", 1)[0].lower()
                 valid_signature = (
-                    image_bytes.startswith(b"\\x89PNG\\r\\n\\x1a\\n")
+                    image_bytes.startswith(bytes((0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A)))
                     if mime_type == "image/png"
-                    else image_bytes.startswith(b"\\xff\\xd8\\xff")
+                    else image_bytes.startswith(bytes((0xFF, 0xD8, 0xFF)))
                 )
                 if not valid_signature:
                     return ["file: embedded image bytes do not match their declared PNG/JPEG MIME type"]
