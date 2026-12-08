@@ -56,3 +56,12 @@
 - [ ] Build Android and WebGL Addressables catalogs separately and verify each uses platform-compatible bundles and matching gateway labels.
 - [ ] Run the canonical `config/world-districts.json` fixture test and confirm all four gateway rectangles and labels match the Unity scene builder partitions.
 - [ ] Destroy/recreate the world content manager while an additive district scene is loading; confirm a successfully completed pending load is unloaded and no incomplete SceneInstance is passed to UnloadSceneAsync.
+
+## Offline bootstrap and remote-content isolation
+
+- [ ] Start a clean Android install with airplane mode enabled; confirm the login/bootstrap scene and locally bundled essential UI remain usable without waiting for the remote world catalog.
+- [ ] Start the app with airplane mode enabled after a successful online install; confirm app startup remains available even when remote catalog initialization fails.
+- [ ] Confirm offline startup failure is reported as a world-content availability state, not as a fatal application/bootstrap error.
+- [ ] Attempt to enter a remote-only city or district while offline; confirm travel is blocked, no gateway admission/ district acknowledgement is sent, and the current usable scene remains visible.
+- [ ] Restore connectivity and retry; confirm remote catalog initialization can be retried and the requested content is resolved before admission.
+- [ ] Do not claim previously downloaded remote bundles are usable offline unless the corresponding catalog/resource locations can also be resolved in that offline run.
