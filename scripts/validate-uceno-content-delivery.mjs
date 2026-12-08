@@ -27,7 +27,7 @@ const architecture = read("docs/virtual-world/REMOTE_CONTENT_DELIVERY.md");
 const tests = read("docs/virtual-world/REMOTE_CONTENT_DELIVERY_TESTS.md");
 
 const checks = [
-  ["Remote catalog initialization is deferred until a content request", !/private\\s+IEnumerator\\s+Start\\s*\\(/.test(delivery) && /public\\s+void\\s+EnsureContent\\s*\\([\\s\\S]*?StartCoroutine\\(EnsureContentSharedRoutine/.test(delivery) && /private\\s+IEnumerator\\s+EnsureContentRoutine\\s*\\([\\s\\S]*?yield return InitializeRoutine/.test(delivery)],
+  ["Remote catalog initialization is deferred until a content request", !/private\s+IEnumerator\s+Start\s*\(/.test(delivery) && /public\s+void\s+EnsureContent\s*\([\s\S]*?StartCoroutine\(EnsureContentSharedRoutine/.test(delivery) && /private\s+IEnumerator\s+EnsureContentRoutine\s*\([\s\S]*?yield return InitializeRoutine/.test(delivery)],
   ["Ten distinct city catalogue entries are defined (not counted from districts)", Array.isArray(cityCatalog.cities) && cityCatalog.cities.length >= 10 && new Set(cityCatalog.cities.map(city => city.id)).size === cityCatalog.cities.length],
   ["Each city has its own root and four distinct district content labels", cityCatalog.cities?.every(city => city.contentLabel === "world-city-" + city.id && city.districts?.length >= 4 && new Set(city.districts.map(district => district.contentLabel)).size === city.districts.length && city.landmarks?.length >= 3)],
   ["City catalogue policy enforces minimum count and city-specific labels", cityPolicy.includes("minimumCities") && cityPolicy.includes("world-city-${id}")],
