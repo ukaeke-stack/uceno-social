@@ -23,6 +23,10 @@ test("avatar identity saves use optimistic concurrency and stop on conflicts", (
   assert.match(source, /ReloadAfterConflict/);
 });
 
+test("character selection is blocked until the account identity has loaded", () => {
+  assert.match(source, /if \(!hasLoaded\)[\s\S]*?Load the account avatar identity before selecting a character\./);
+});
+
 test("only server-catalogued characters with versioned asset metadata can be selected", () => {
   assert.match(source, /FindCharacter\(characterId\)/);
   assert.match(source, /option\.assetVersion <= 0/);
