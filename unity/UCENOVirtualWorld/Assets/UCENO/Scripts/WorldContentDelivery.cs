@@ -45,6 +45,10 @@ namespace UCENO.VirtualWorld
             new Dictionary<string, AsyncOperationHandle<IResourceLocator>>(StringComparer.Ordinal);
         private readonly Dictionary<string, AsyncOperationHandle> pendingInitializationHandles =
             new Dictionary<string, AsyncOperationHandle>(StringComparer.Ordinal);
+        private readonly Dictionary<string, AsyncOperationHandle<List<string>>> pendingCatalogCheckHandles =
+            new Dictionary<string, AsyncOperationHandle<List<string>>>(StringComparer.Ordinal);
+        private readonly Dictionary<string, AsyncOperationHandle<List<IResourceLocator>>> pendingCatalogUpdateHandles =
+            new Dictionary<string, AsyncOperationHandle<List<IResourceLocator>>>(StringComparer.Ordinal);
         private readonly Dictionary<string, AsyncOperationHandle<IList<IResourceLocation>>> pendingLocationHandles =
             new Dictionary<string, AsyncOperationHandle<IList<IResourceLocation>>>(StringComparer.Ordinal);
         private readonly Dictionary<string, AsyncOperationHandle> pendingDependencyHandles =
@@ -273,6 +277,10 @@ namespace UCENO.VirtualWorld
                 ReleaseHandleAfterCompletion(handle);
             foreach (AsyncOperationHandle handle in pendingInitializationHandles.Values)
                 ReleaseHandleAfterCompletion(handle);
+            foreach (AsyncOperationHandle<List<string>> handle in pendingCatalogCheckHandles.Values)
+                ReleaseHandleAfterCompletion(handle);
+            foreach (AsyncOperationHandle<List<IResourceLocator>> handle in pendingCatalogUpdateHandles.Values)
+                ReleaseHandleAfterCompletion(handle);
             foreach (AsyncOperationHandle<IList<IResourceLocation>> handle in pendingLocationHandles.Values)
                 ReleaseHandleAfterCompletion(handle);
             foreach (AsyncOperationHandle handle in pendingDependencyHandles.Values)
@@ -308,6 +316,9 @@ namespace UCENO.VirtualWorld
             pendingLoadHandles.Clear();
             pendingSizeHandles.Clear();
             pendingCatalogHandles.Clear();
+            pendingCatalogCheckHandles.Clear();
+            pendingCatalogUpdateHandles.Clear();
+            pendingInitializationHandles.Clear();
             pendingDependencyHandles.Clear();
             residentHandles.Clear();
             residentSceneHandles.Clear();
@@ -421,8 +432,10 @@ namespace UCENO.VirtualWorld
             // Refresh the loaded remote catalog before resolving any city/district
             // labels. Addressables caches downloaded bundles; catalog updates let
             // existing installs discover newly published or versioned content.
-            var catalogCheck = Addressables.CheckForCatalogUpdates(false);
+            AsyncOperationHandle<List<string>> catalogCheck = Addressables.CheckForCatalogUpdates(false);
+            pendingCatalogCheckHandles["catalog-check"] = catalogCheck;
             yield return catalogCheck;
+            pendingCatalogCheckHandles.Remove("catalog-check");
             if (catalogCheck.Status != AsyncOperationStatus.Succeeded)
             {
                 if (catalogCheck.IsValid()) Addressables.Release(catalogCheck);
@@ -433,8 +446,11 @@ namespace UCENO.VirtualWorld
             }
             if (catalogCheck.Result != null && catalogCheck.Result.Count > 0)
             {
-                var catalogUpdate = Addressables.UpdateCatalogs(catalogCheck.Result, false);
+                AsyncOperationHandle<List<IResourceLocator>> catalogUpdate =
+                    Addressables.UpdateCatalogs(catalogCheck.Result, false);
+                pendingCatalogUpdateHandles["catalog-update"] = catalogUpdate;
                 yield return catalogUpdate;
+                pendingCatalogUpdateHandles.Remove("catalog-update");
                 Addressables.Release(catalogCheck);
                 if (catalogUpdate.Status != AsyncOperationStatus.Succeeded)
                 {
