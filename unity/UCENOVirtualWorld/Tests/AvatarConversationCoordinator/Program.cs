@@ -67,6 +67,8 @@ static class Tests
         SchedulerCapacityIsBounded();
         SchedulerCapacityPreservesEarlierFrames();
         SpeechTimelineMapsOffsetsToScheduledAudioClock();
+        SpeechTimelineMapsVisemeCuesToCoarticulationScheduler();
+        SpeechTimelineRejectsMalformedVisemeCuesAtomically();
         SpeechTimelineRejectsMalformedChunksAtomically();
         SpeechTimelineCapacityRejectionIsAtomic();
         VisemeCoarticulationUsesAudioDspTime();
@@ -353,6 +355,53 @@ static class Tests
         TickScheduler(scheduler);
         Assert(driver.LastFrame.Viseme == AvatarViseme.O, "second viseme aligns to its audio-relative offset");
         Pass(nameof(SpeechTimelineMapsOffsetsToScheduledAudioClock));
+    }
+
+    private static void SpeechTimelineMapsVisemeCuesToCoarticulationScheduler()
+    {
+        var (_, scheduler, driver) = CreateWithFaceDriver();
+        AudioSettings.dspTime = 130d;
+        int generation = scheduler.CurrentGeneration;
+        var cues = new[]
+        {
+            new AvatarSpeechVisemeCue(0.1d, AvatarViseme.A, 1f),
+            new AvatarSpeechVisemeCue(0.3d, AvatarViseme.O, 1f)
+        };
+        Assert(AvatarSpeechDspTimeline.SubmitVisemeChunk(
+            scheduler, cues, 130d, 0.5d, 0.1d, generation) == 2,
+            "provider-relative viseme cues map to the scheduled audio DSP clock");
+        AudioSettings.dspTime = 130.3d;
+        TickScheduler(scheduler);
+        Assert(driver.LastBlend.FirstViseme == AvatarViseme.A &&
+               driver.LastBlend.SecondViseme == AvatarViseme.O,
+            "provider cue adapter reaches live two-channel scheduler output");
+        Pass(nameof(SpeechTimelineMapsVisemeCuesToCoarticulationScheduler));
+    }
+
+    private static void SpeechTimelineRejectsMalformedVisemeCuesAtomically()
+    {
+        var (_, scheduler, _) = CreateWithFaceDriver();
+        AudioSettings.dspTime = 140d;
+        int generation = scheduler.CurrentGeneration;
+        var duplicateOffsets = new[]
+        {
+            new AvatarSpeechVisemeCue(0.1d, AvatarViseme.A, 1f),
+            new AvatarSpeechVisemeCue(0.1d, AvatarViseme.O, 1f)
+        };
+        Assert(AvatarSpeechDspTimeline.SubmitVisemeChunk(
+            scheduler, duplicateOffsets, 140d, 0.5d, 0.05d, generation) == 0,
+            "duplicate provider cue offsets are rejected");
+        var audioEndsBeforeLastCue = new[]
+        {
+            new AvatarSpeechVisemeCue(0.1d, AvatarViseme.A, 1f),
+            new AvatarSpeechVisemeCue(0.3d, AvatarViseme.O, 1f)
+        };
+        Assert(AvatarSpeechDspTimeline.SubmitVisemeChunk(
+            scheduler, audioEndsBeforeLastCue, 140d, 0.3d, 0.05d, generation) == 0,
+            "audio end must follow the final provider cue");
+        Assert(scheduler.BufferedVisemeKeyframeCount == 0,
+            "malformed provider cue chunks do not partially reach the scheduler");
+        Pass(nameof(SpeechTimelineRejectsMalformedVisemeCuesAtomically));
     }
 
     private static void SpeechTimelineRejectsMalformedChunksAtomically()
