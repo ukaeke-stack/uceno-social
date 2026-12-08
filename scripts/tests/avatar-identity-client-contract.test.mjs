@@ -7,6 +7,17 @@ const source = await readFile(
   "utf8"
 );
 
+test("replacing the authenticated session clears all cached account identity state", () => {
+  const initialize = source.match(/public void Initialize\(WorldSessionClient worldSession\)[\s\S]*?\n        }/);
+  assert.ok(initialize, "Initialize method must exist");
+  assert.match(initialize[0], /availableCharacters = Array\.Empty<AvatarCharacterOption>\(\)/);
+  assert.match(initialize[0], /selectedCharacterId = string\.Empty/);
+  assert.match(initialize[0], /identityVersion = 0/);
+  assert.match(initialize[0], /HasSaveConflict = false/);
+  assert.match(initialize[0], /HasUnavailableSelection = false/);
+  assert.match(initialize[0], /IdentityChanged\?\.Invoke\(\)/);
+});
+
 test("avatar identity client uses the authenticated account identity endpoint", () => {
   assert.match(source, /"\/api\/worlds\/"/);
   assert.match(source, /"\/avatar-identity"/);
