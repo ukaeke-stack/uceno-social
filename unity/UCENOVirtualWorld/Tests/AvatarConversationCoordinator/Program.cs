@@ -755,6 +755,8 @@ static class Tests
         Assert(queue.SequenceGapCount == 2, "missing sequence count recorded without renumbering");
         Assert(!queue.TryEnqueue(MakeAudioPacket(2)), "regressing sequence rejected");
         queue.ForgetStream("session-A", "stream-A");
+        Assert(queue.Count == 1 && queue.BufferedBytes == 640,
+            "disposing a stream flushes only its queued packets and preserves other streams");
         Assert(queue.TryEnqueue(MakeAudioPacket(0)), "disposed stream identity can be explicitly reset");
         Pass(nameof(AudioPacketQueueTracksGapsAndRejectsReplay));
     }
