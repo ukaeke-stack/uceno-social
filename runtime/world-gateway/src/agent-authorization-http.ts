@@ -10,7 +10,9 @@ type ConcurrencyLeaseRelease = (() => Promise<void>) & { lost?: Promise<Error> }
 type HttpAuthorizationInput = Pick<
   SocialAgentAuthorizationInput,
   "assertion" | "sessionSecret" | "grantId" | "agentId" | "capability" | "worldId" | "resourceId"
->;
+> & { signal: AbortSignal };
+
+*/
 
 export interface AgentAuthorizationHttpOptions {
   enabled: boolean;
