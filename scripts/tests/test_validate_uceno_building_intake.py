@@ -51,6 +51,10 @@ class BuildingIntakeTests(unittest.TestCase):
         item = candidate(title="Village Cottage")
         self.assertEqual(validate_candidate(item, Path.cwd()), [])
 
+    def test_accepts_lighthouse_as_complete_civic_building(self):
+        item = candidate(title="Lighthouse", category="architecture/buildings/civic")
+        self.assertEqual(validate_candidate(item, Path.cwd()), [])
+
     def test_accepts_rail_island_provider(self):
         item = candidate(provider="rail island", source_url="https://factory.railisland.com/model/proc-building-hospital/", license_url="https://factory.railisland.com/category/building/")
         self.assertEqual(validate_candidate(item, Path.cwd()), [])
