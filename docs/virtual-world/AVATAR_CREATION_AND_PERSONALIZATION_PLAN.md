@@ -399,3 +399,16 @@ The account identity GET now preserves the stored character ID even if that cata
 - No merge, rebase, production database mutation, production deployment, Unity Editor compilation/import, genuine rig manifest generation, Addressables publication or Unity Android runtime test occurred.
 
 **Plan 6 remains IN PROGRESS.** The immediate code gate is fresh validation of the separate shared lint fix and safe resolution of remaining `app/page.tsx` type/lint errors. Avatar runtime acceptance remains blocked by the missing verified imported character prefab/Addressables entry and Unity Editor workstation.
+
+
+## 2026-12-08 — block selection before account identity load
+
+- Review of the current Unity identity client found that `Select` could submit a character choice before the account identity GET had completed. In that state, the client still held its default local version value (0), so an existing account identity would produce an avoidable optimistic-concurrency conflict.
+- Added a fail-closed `hasLoaded` guard before character selection. The client now requires a validated identity/catalogue response before it can issue a selection PUT.
+- Added a focused source-contract regression test for this ordering requirement.
+- Commits: `d3be987c2c26d2d69f19361602cd350b591355a5` (Unity client) and `ceb9d65a1fb6c3df742a909a8f74783b5525d04f` (test).
+- No workflow run is attached to the latest head yet. This change is not yet CI-verified or Unity-compiled.
+- PR #74 remains open, draft and unmerged. Its comparison against `feature/uceno-unity-foundation` is diverged (111 commits ahead, 17 behind); synchronization PR #90 remains open and non-mergeable. Do not merge either PR until the incoming base commits are reconciled and current-head checks pass.
+- No migration, production deployment, Addressables publication, Unity Editor import/compile, or APK build was performed.
+
+**Plan 6 remains IN PROGRESS.** The next code check is the new focused test and current-head CI. The main functional blockers remain a verified imported humanoid prefab and rig report, stable Addressables content, selection-to-spawn integration, and cross-world/device runtime evidence.
