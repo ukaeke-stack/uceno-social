@@ -61,7 +61,21 @@ namespace UCENO.VirtualWorld
                 previousTime = key.DspTime;
             }
 
-            if (dspTime <= keyframes[0].DspTime)
+            if (dspTime < keyframes[0].DspTime)
+            {
+                // A scheduled utterance must remain silent before its first
+                // phoneme; starting early causes visible mouth motion before audio.
+                blend = new AvatarVisemeBlend
+                {
+                    FirstViseme = AvatarViseme.Silence,
+                    FirstWeight = 0f,
+                    SecondViseme = AvatarViseme.Silence,
+                    SecondWeight = 0f
+                };
+                return true;
+            }
+
+            if (dspTime == keyframes[0].DspTime)
             {
                 SetSingle(keyframes[0], out blend);
                 return true;
