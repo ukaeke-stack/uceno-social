@@ -122,8 +122,6 @@ const checks = [
   ["Offline bootstrap and remote-only travel have explicit Android acceptance gates", tests.includes("Start a clean Android install with airplane mode enabled") && tests.includes("app startup remains available even when remote catalog initialization fails") && tests.includes("no gateway admission/ district acknowledgement is sent") && tests.includes("Do not claim previously downloaded remote bundles are usable offline")],
 ];
 
-  ["Offline bootstrap and remote-only travel have explicit Android acceptance gates", tests.includes("Start a clean Android install with airplane mode enabled") && tests.includes("app startup remains available even when remote catalog initialization fails") && tests.includes("no gateway admission/ district acknowledgement is sent") && tests.includes("Do not claim previously downloaded remote bundles are usable offline")],
-
 let failed = false;
 for (const [name, passed] of checks) {
   console.log((passed ? "PASS " : "FAIL ") + name);
