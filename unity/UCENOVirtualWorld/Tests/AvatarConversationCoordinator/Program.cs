@@ -70,11 +70,13 @@ static class Tests
         SpeechTimelineRejectsMalformedChunksAtomically();
         SpeechTimelineCapacityRejectionIsAtomic();
         VisemeCoarticulationUsesAudioDspTime();
+        VisemeCoarticulationRemainsSilentBeforeScheduledStart();
         ZeroWindowCoarticulationSwitchesAtBoundary();
         VisemeCoarticulationRejectsMalformedTimelines();
         VisemeCoarticulationRejectsOversizedTimelines();
         SchedulerAppliesCoarticulatedTimelineOnDspClock();
         SchedulerResetInvalidatesCoarticulatedTimeline();
+        SchedulerSnapshotsSubmittedVisemeTimeline();
         CoarticulatedTimelineOwnsVisemeSubmissionExclusively();
         Console.WriteLine($"RESULT: {passed} deterministic coordinator tests passed.");
         return 0;
@@ -434,6 +436,24 @@ static class Tests
     }
 
 
+    private static void VisemeCoarticulationRemainsSilentBeforeScheduledStart()
+    {
+        var keys = new[]
+        {
+            new AvatarVisemeKeyframe(120.1d, AvatarViseme.A, 1f),
+            new AvatarVisemeKeyframe(120.3d, AvatarViseme.O, 1f)
+        };
+        Assert(AvatarVisemeCoarticulation.TryEvaluate(keys, 120.099d, 0.05d, out var before),
+            "pre-start DSP time is a valid evaluation point");
+        Assert(before.FirstViseme == AvatarViseme.Silence && before.FirstWeight == 0f,
+            "scheduled viseme timeline stays silent before first phoneme");
+        Assert(AvatarVisemeCoarticulation.TryEvaluate(keys, 120.1d, 0.05d, out var atStart),
+            "exact start DSP time is valid");
+        Assert(atStart.FirstViseme == AvatarViseme.A && atStart.FirstWeight == 1f,
+            "first phoneme starts exactly at its scheduled DSP time");
+        Pass(nameof(VisemeCoarticulationRemainsSilentBeforeScheduledStart));
+    }
+
     private static void ZeroWindowCoarticulationSwitchesAtBoundary()
     {
         var keys = new[]
@@ -535,6 +555,26 @@ static class Tests
         TickScheduler(scheduler);
         Assert(driver.ResetCount > 0, "main-thread reset clears facial state after timeline cancellation");
         Pass(nameof(SchedulerResetInvalidatesCoarticulatedTimeline));
+    }
+
+    private static void SchedulerSnapshotsSubmittedVisemeTimeline()
+    {
+        var (_, scheduler, driver) = CreateWithFaceDriver();
+        AudioSettings.dspTime = 110d;
+        int generation = scheduler.CurrentGeneration;
+        var timeline = new[]
+        {
+            new AvatarVisemeKeyframe(110.1d, AvatarViseme.A, 1f),
+            new AvatarVisemeKeyframe(110.3d, AvatarViseme.O, 1f)
+        };
+        Assert(scheduler.SubmitVisemeTimeline(timeline, 0.1d, 110.5d, generation),
+            "timeline accepted before caller reuses its array");
+        timeline[1] = new AvatarVisemeKeyframe(110.3d, AvatarViseme.E, 1f);
+        AudioSettings.dspTime = 110.3d;
+        TickScheduler(scheduler);
+        Assert(driver.LastBlend.SecondViseme == AvatarViseme.O,
+            "scheduler evaluates its private snapshot rather than caller-mutated memory");
+        Pass(nameof(SchedulerSnapshotsSubmittedVisemeTimeline));
     }
 
     private static void CoarticulatedTimelineOwnsVisemeSubmissionExclusively()
