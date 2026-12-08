@@ -115,7 +115,10 @@ const checks = [
   ["Invalid remote catalog configuration resets the in-flight state before returning failure", /parsedCatalogUrl\.Scheme != Uri\.UriSchemeHttps\)[\s\S]*?initializing = false;[\s\S]*?completed\?\.Invoke\(false, "Remote catalog URL must be an absolute HTTPS URL\."\)/.test(delivery)],
   ["Remote catalog load failures reset initialization state and remain retryable", /if \(!catalogLoaded\)[\s\S]*?initializing = false;[\s\S]*?completed\?\.Invoke\(false, "Remote catalog load failed\."\)/.test(delivery)],
   ["Catalog check and update failures reset initialization state before notifying callers", /if \(catalogCheck\.Status != AsyncOperationStatus\.Succeeded\)[\s\S]*?initializing = false;[\s\S]*?completed\?\.Invoke\(false, "Remote catalog update check failed\."\)/.test(delivery) && /if \(catalogUpdate\.Status != AsyncOperationStatus\.Succeeded\)[\s\S]*?initializing = false;[\s\S]*?completed\?\.Invoke\(false, "Remote catalog update failed\."\)/.test(delivery)],
-  ["Initialization is marked ready only after catalog loading and refresh have completed", /initialized = true;[\s\S]*?initializing = false;[\s\S]*?StatusChanged\?\.Invoke\("Content service ready\."\)/.test(delivery)]
+  ["Initialization is marked ready only after catalog loading and refresh have completed", /initialized = true;[\s\S]*?initializing = false;[\s\S]*?StatusChanged\?\.Invoke\("Content service ready\."\)/.test(delivery)],
+  ["Every download retry recalculates required bytes so resumed/cache state is re-evaluated", /for \(int attempt = 1; attempt <= attempts; attempt\+\+\)[\s\S]*?GetDownloadSizeAsync\(label\)[\s\S]*?DownloadDependenciesAsync\(label, false\)/.test(delivery)],
+  ["A failed dependency download is released and never added to the ready-label cache", /if \(download\.Status == AsyncOperationStatus\.Succeeded\)[\s\S]*?readyLabels\.Add\(label\)[\s\S]*?Addressables\.Release\(download\)[\s\S]*?lastError = "Download failed\.[\s\S]*?Addressables\.Release\(download\)/.test(delivery) && /if \(download\.Status == AsyncOperationStatus\.Succeeded\)[\s\S]*?readyLabels\.Add\(label\)/.test(delivery)],
+  ["A zero-byte size result is accepted only after a non-empty resource-location check", /locations\.Result\.Count > 0/.test(delivery) && /if \(bytes <= 0\)[\s\S]*?readyLabels\.Add\(label\)/.test(delivery)]
 ];
 
 let failed = false;
