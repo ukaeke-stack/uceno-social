@@ -30,6 +30,7 @@ import type { AgentCapability } from "./agent-authorization.js";
 import { createSharedAgentAuthorizationRateLimiter } from "./agent-authorization-rate-limit.js";
 import { createSharedAgentAuthorizationConcurrencyLimiter } from "./agent-authorization-concurrency.js";
 import { createAgentAuthorizationHttpHandler } from "./agent-authorization-http.js";
+import { drainGatewayWithDeadline } from "./agent-authorization-shutdown.js";
 
 const PORT = Number(process.env.PORT || 8080);
 const INSTANCE_ID = process.env.WORLD_INSTANCE_ID || "";
@@ -2468,13 +2469,35 @@ process.on("SIGTERM", async () => {
   const serverClosed = new Promise<void>((resolve, reject) => {
     server.close(error => error ? reject(error) : resolve());
   });
-  for (const p of players.values()) p.socket.close(1001, "server_shutdown");
+  for (const socket of wss.clients) socket.close(1001, "server_shutdown");
 
+  let drained = false;
   try {
-    await serverClosed;
-    await Promise.all([...pendingUpgradeHandlers]);
+    drained = await drainGatewayWithDeadline(async () => {
+      await serverClosed;
+      while (pendingUpgradeHandlers.size > 0)
+        await Promise.all([...pendingUpgradeHandlers]);
+      await Promise.all([...wss.clients].map(socket =>
+        socket.readyState === WebSocket.CLOSED
+          ? Promise.resolve()
+          : new Promise<void>(resolve => socket.once("close", () => resolve()))
+      ));
+    }, () => {
+      for (const socket of wss.clients) socket.terminate();
+      server.closeAllConnections();
+    }, 30_000);
   } catch (error) {
     console.error("gateway_http_drain_failed", error);
+    process.exit(1);
+    return;
+  }
+
+  if (!drained) {
+    // Do not close either SQL pool under handlers that failed to drain. Forced
+    // process termination lets the OS release sockets and database connections.
+    console.error("gateway_shutdown_drain_deadline_exceeded");
+    process.exit(1);
+    return;
   }
 
   try {
