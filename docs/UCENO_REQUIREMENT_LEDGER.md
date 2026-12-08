@@ -472,3 +472,13 @@
 - The authorization-specific PostgreSQL pool configuration has been extracted to `runtime/world-gateway/src/agent-authorization-sql.ts`. Its integration test checks both session timeout settings and expects PostgreSQL to cancel `pg_sleep(8)` with SQLSTATE `57014` at approximately five seconds. The test is wired into `test:activity`; it is skipped when `TEST_DATABASE_URL` is absent.
 - The new integration test has not yet run in CI. Therefore actual server-side cancellation, idle-in-transaction termination, and shutdown with active authorization requests remain unverified. The configured statement timeout is per statement, not a total multi-statement transaction deadline.
 - Authorization remains disabled. Do not merge or enable production until the integration test and lease-release/failure-path tests pass on the latest head and the full PR dependency chain is reviewed.
+
+
+### 2026-12-08 Plan 7 — fail-closed lease expiry during renewal outages
+
+- Closed a concurrency-accounting gap: transient PostgreSQL renewal errors previously retried indefinitely, even though the 120-second backing lease could expire. The adapter now tracks the last successful renewal and emits lease loss once a full configured TTL passes without confirmation.
+- Added explicit lease TTL configuration (120-second default, bounded to 2 seconds–10 minutes) and validation that the renewal interval is shorter than the TTL. The production adapter's existing PostgreSQL lease remains 120 seconds; its 30-second heartbeat is therefore within the safety window.
+- Added a regression test that simulates repeated database renewal failures and verifies the lease-loss signal arrives before an additional wait deadline. Existing tests continue to cover successful renewal and definitive missing-row loss.
+- Source and test updates are committed to the existing draft PR #97 branch. GitHub Actions must validate the new exact head; no local test execution or database-backed integration run is claimed.
+- Remaining limitation: lease loss does not cancel already-running authorization work. PostgreSQL statement/idle-transaction deadlines bound individual operations, but cancellation propagation, graceful draining of active authorization requests, and full end-to-end outage testing remain open.
+- Authorization remains disabled. No production migrations, secrets, deployment settings, provider activation, or APK build were changed.
