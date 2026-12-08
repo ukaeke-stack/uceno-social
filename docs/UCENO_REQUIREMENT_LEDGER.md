@@ -482,3 +482,12 @@
 - Source and test updates are committed to the existing draft PR #97 branch. GitHub Actions must validate the new exact head; no local test execution or database-backed integration run is claimed.
 - Remaining limitation: lease loss does not cancel already-running authorization work. PostgreSQL statement/idle-transaction deadlines bound individual operations, but cancellation propagation, graceful draining of active authorization requests, and full end-to-end outage testing remain open.
 - Authorization remains disabled. No production migrations, secrets, deployment settings, provider activation, or APK build were changed.
+
+
+### 2026-12-08 Plan 7 — graceful HTTP drain before database pool shutdown
+
+- Corrected SIGTERM ordering in the world gateway. The listener now stops accepting new HTTP requests and WebSocket upgrades immediately; existing player WebSockets receive the shutdown close code.
+- The process waits for the HTTP server close callback before releasing instance ownership and closing either SQL pool. This keeps the authorization pool available while in-flight authorization handlers drain, avoiding the previous race where pools could close while the listener was still accepting requests.
+- Shutdown is idempotent against repeated SIGTERM delivery. This change does not claim to drain asynchronous WebSocket upgrade handlers already in progress, nor does it add a forced-drain deadline; those remain explicit follow-up risks to test and address.
+- The code change is committed to draft PR #97. Exact-head CI is required before considering it validated; no local test run or live PostgreSQL shutdown test is claimed.
+- Authorization remains disabled. No production migration, secret, deployment, or APK change was made.
