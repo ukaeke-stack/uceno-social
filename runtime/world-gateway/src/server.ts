@@ -2465,7 +2465,7 @@ process.on("SIGTERM", async () => {
   // Stop accepting HTTP and WebSocket upgrades before draining. The close callback
   // waits for active HTTP handlers (including agent authorization) to finish, so
   // neither database pool is closed while an in-flight handler may still use it.
-  const serverClosed = new Promise((resolve, reject) => {
+  const serverClosed = new Promise<void>((resolve, reject) => {
     server.close(error => error ? reject(error) : resolve());
   });
   for (const p of players.values()) p.socket.close(1001, "server_shutdown");
