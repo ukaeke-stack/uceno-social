@@ -14,9 +14,12 @@ services; it does not reuse an Android APK.
 
 ## Runtime behavior
 
+- Remote Addressables catalog initialization is demand-driven: the delivery component has no startup `Start` hook that contacts the catalog. The first valid `EnsureContent` or `AcquireContent` request enters the shared content path and initializes Addressables/catalog before resolving the requested label. Local login and bootstrap must not depend on remote catalog availability.
+
 - `WorldAreaContentBinding` installs itself beside the active `WorldGatewayClient` after scene load and creates `WorldContentDelivery` when one is not already present. The delivery component survives with the gateway object.
 - Configure `remoteCatalogUrl` to the versioned HTTPS Addressables catalog URL.
   Do not commit signed URLs, credentials, or storage secrets.
+- Secondary catalog loading is additive: a loaded catalog locator cannot be unloaded. The delivery service records successfully loaded catalog URLs for the current process and skips a second registration if a later catalog-update check fails and initialization is retried. The catalog update check still runs against the already-loaded catalog. Validate this behavior against the pinned Addressables 2.7.6 package in Unity before release.
 - Mark content groups with stable labels such as `world-city-core`,
   `world-city-district-west`, `home-interiors`, `activity-sports`,
   `activity-racing`, and `avatar-cosmetics`.

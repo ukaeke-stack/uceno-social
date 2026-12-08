@@ -59,9 +59,22 @@
 
 ## Offline bootstrap and remote-content isolation
 
+- [ ] Launch the app without opening a world-content destination; confirm no remote catalog request starts during local login/bootstrap. Trigger a city/district/home/event content request and confirm catalog initialization begins on demand.
 - [ ] Start a clean Android install with airplane mode enabled; confirm the login/bootstrap scene and locally bundled essential UI remain usable without waiting for the remote world catalog.
 - [ ] Start the app with airplane mode enabled after a successful online install; confirm app startup remains available even when remote catalog initialization fails.
 - [ ] Confirm offline startup failure is reported as a world-content availability state, not as a fatal application/bootstrap error.
 - [ ] Attempt to enter a remote-only city or district while offline; confirm travel is blocked, no gateway admission/ district acknowledgement is sent, and the current usable scene remains visible.
 - [ ] Restore connectivity and retry; confirm remote catalog initialization can be retried and the requested content is resolved before admission.
 - [ ] Do not claim previously downloaded remote bundles are usable offline unless the corresponding catalog/resource locations can also be resolved in that offline run.
+
+ 
+## Remote catalog lifecycle and retry tests
+
+- [ ] Start two independent WorldContentDelivery instances in the same Unity process and request content concurrently; confirm the configured secondary catalog is registered once and both callers receive a final initialization result.
+- [ ] Start a catalog load, destroy the instance that initiated it before completion, and confirm the Addressables completion callback clears the process-wide in-flight marker; a second instance must not remain blocked.
+- [ ] Force the first catalog load to fail; confirm the in-flight marker is cleared, the caller receives failure, and a later request can attempt the catalog again.
+- [ ] Simulate a synchronous exception or invalid operation handle from the catalog-load start call; confirm initialization fails cleanly, the in-flight marker is cleared, and another instance can retry.
+- [ ] Load the secondary catalog successfully, then force the catalog-update check to fail; retry initialization and confirm the already-loaded secondary catalog is not additively registered again.
+- [ ] Repeat the retry test after a successful catalog update and confirm only one locator for the configured catalog is registered in the process.
+- [ ] Destroy the content manager while catalog loading, catalog update checking, and catalog update application are each pending; confirm operation handles are released only when safe and no duplicate locator is created on retry.
+- [ ] Record the Unity version, Addressables package version, operation status, catalog URL (without credentials), locator count, and device/network conditions for each run.
