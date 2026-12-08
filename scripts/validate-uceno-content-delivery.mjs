@@ -109,7 +109,13 @@ const checks = [
   ["Canonical gateway district config has four matching Unity scene labels", districtConfig.districts?.length === 4 && ["civic-core", "exchange-quarter", "garden-ring", "old-port"].every(id => districtConfig.districts.some(d => d.id === id && d.contentLabel === "world-city-meridian-" + id))],
   ["Gateway tests exercise canonical district geometry fixture", /canonical gateway config matches Meridian catalogue geometry and streamed scene labels/.test(districtTests)],
   ["Architecture documents automatic loading and persistent cache", /automatically|on demand|preflight/i.test(architecture) && /persistent.*cache/i.test(architecture)],
-  ["Acceptance tests cover interrupted downloads and district boundary gates", /Interrupt the connection mid-download/.test(tests) && /district boundary/.test(tests)]
+  ["Acceptance tests cover interrupted downloads and district boundary gates", /Interrupt the connection mid-download/.test(tests) && /district boundary/.test(tests)],
+  ["Concurrent initialization callers wait for the active attempt and receive its final result", /if \(initializing\)[\\s\\S]*?while \(initializing\) yield return null;[\\s\\S]*?completed\?\.Invoke\(initialized, initialized \? null :/.test(delivery)],
+  ["Failed Addressables initialization resets the in-flight state so a later call can retry", /if \(init\.Status != AsyncOperationStatus\.Succeeded\)[\\s\\S]*?initializing = false;[\\s\\S]*?completed\?\.Invoke\(false, "Addressables initialization failed\."\)/.test(delivery)],
+  ["Invalid remote catalog configuration resets the in-flight state before returning failure", /parsedCatalogUrl\.Scheme != Uri\.UriSchemeHttps\)[\\s\\S]*?initializing = false;[\\s\\S]*?completed\?\.Invoke\(false, "Remote catalog URL must be an absolute HTTPS URL\."\)/.test(delivery)],
+  ["Remote catalog load failures reset initialization state and remain retryable", /if \(!catalogLoaded\)[\\s\\S]*?initializing = false;[\\s\\S]*?completed\?\.Invoke\(false, "Remote catalog load failed\."\)/.test(delivery)],
+  ["Catalog check and update failures reset initialization state before notifying callers", /if \(catalogCheck\.Status != AsyncOperationStatus\.Succeeded\)[\\s\\S]*?initializing = false;[\\s\\S]*?completed\?\.Invoke\(false, "Remote catalog update check failed\."\)/.test(delivery) && /if \(catalogUpdate\.Status != AsyncOperationStatus\.Succeeded\)[\\s\\S]*?initializing = false;[\\s\\S]*?completed\?\.Invoke\(false, "Remote catalog update failed\."\)/.test(delivery)],
+  ["Initialization is marked ready only after catalog loading and refresh have completed", /initialized = true;[\\s\\S]*?initializing = false;[\\s\\S]*?StatusChanged\?\.Invoke\("Content service ready\."\)/.test(delivery)]
 ];
 
 let failed = false;
