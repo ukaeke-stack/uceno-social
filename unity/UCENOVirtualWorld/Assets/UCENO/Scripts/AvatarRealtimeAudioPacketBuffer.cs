@@ -107,20 +107,25 @@ namespace UCENO.VirtualWorld
             new Dictionary<string, long>(StringComparer.Ordinal);
         private readonly int maxPackets;
         private readonly int maxBytes;
+        private readonly int maxBufferedDurationMilliseconds;
         private int bufferedBytes;
+        private int bufferedDurationMilliseconds;
         private long sequenceGapCount;
 
-        public AvatarRealtimeAudioPacketBuffer(int maxPackets, int maxBytes)
+        public AvatarRealtimeAudioPacketBuffer(int maxPackets, int maxBytes, int maxBufferedDurationMilliseconds = 1000)
         {
             if (maxPackets < 1) throw new ArgumentOutOfRangeException(nameof(maxPackets));
             if (maxBytes < 1) throw new ArgumentOutOfRangeException(nameof(maxBytes));
+            if (maxBufferedDurationMilliseconds < 1) throw new ArgumentOutOfRangeException(nameof(maxBufferedDurationMilliseconds));
             this.maxPackets = maxPackets;
             this.maxBytes = maxBytes;
+            this.maxBufferedDurationMilliseconds = maxBufferedDurationMilliseconds;
             packets = new Queue<AvatarRealtimeAudioPacket>(maxPackets);
         }
 
         public int Count { get { lock (gate) return packets.Count; } }
         public int BufferedBytes { get { lock (gate) return bufferedBytes; } }
+        public int BufferedDurationMilliseconds { get { lock (gate) return bufferedDurationMilliseconds; } }
         public long SequenceGapCount { get { lock (gate) return sequenceGapCount; } }
 
         public bool TryEnqueue(AvatarRealtimeAudioPacket packet)
@@ -129,11 +134,13 @@ namespace UCENO.VirtualWorld
             lock (gate)
             {
                 if (packet.PayloadLength > maxBytes ||
+                    packet.DurationMilliseconds > maxBufferedDurationMilliseconds ||
                     packets.Count >= maxPackets ||
-                    bufferedBytes > maxBytes - packet.PayloadLength)
+                    bufferedBytes > maxBytes - packet.PayloadLength ||
+                    bufferedDurationMilliseconds > maxBufferedDurationMilliseconds - packet.DurationMilliseconds)
                     return false;
 
-                string streamKey = packet.SessionId + "\n" + packet.StreamId;
+                string streamKey = packet.SessionId.Length + ":" + packet.SessionId + packet.StreamId;
                 long previous;
                 if (lastSequenceByStream.TryGetValue(streamKey, out previous))
                 {
@@ -148,6 +155,7 @@ namespace UCENO.VirtualWorld
                 lastSequenceByStream[streamKey] = packet.Sequence;
                 packets.Enqueue(packet);
                 bufferedBytes += packet.PayloadLength;
+                bufferedDurationMilliseconds += packet.DurationMilliseconds;
                 return true;
             }
         }
@@ -164,6 +172,7 @@ namespace UCENO.VirtualWorld
 
                 packet = packets.Dequeue();
                 bufferedBytes -= packet.PayloadLength;
+                bufferedDurationMilliseconds -= packet.DurationMilliseconds;
                 return true;
             }
         }
@@ -173,7 +182,7 @@ namespace UCENO.VirtualWorld
         {
             if (string.IsNullOrWhiteSpace(sessionId) || string.IsNullOrWhiteSpace(streamId))
                 return;
-            lock (gate) lastSequenceByStream.Remove(sessionId + "\n" + streamId);
+            lock (gate) lastSequenceByStream.Remove(sessionId.Length + ":" + sessionId + streamId);
         }
     }
 }
