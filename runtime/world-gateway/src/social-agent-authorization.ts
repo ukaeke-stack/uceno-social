@@ -25,6 +25,7 @@ export interface SocialAgentAuthorizationInput {
   resourceId?: string;
   now?: Date;
   signal?: AbortSignal;
+  transactionalAuthorize?: (request: import("./agent-request-authorization.js").AuthenticatedAgentRequest, signal?: AbortSignal) => Promise<AuthenticatedAgentDecision>;
 }
 
 export type SocialAgentAuthorizationResult =
@@ -90,20 +91,20 @@ export async function authorizeSocialAgentAction(
   input.signal?.throwIfAborted();
   if (!session) return { authenticated: false, decision: null };
 
-  const authorization = await authorizeAuthenticatedAgentRequest(
-    input.grantStore,
-    input.consentStore,
-    input.auditWriter,
-    {
-      authenticatedOwnerUserId: session.ownerUserId,
-      grantId: input.grantId,
-      agentId: input.agentId,
-      capability: input.capability,
-      worldId: input.worldId,
-      ...(input.resourceId === undefined ? {} : { resourceId: input.resourceId }),
-      now: now.getTime(),
-    },
-    input.signal,
-  );
+  const authorizationRequest = {
+    authenticatedOwnerUserId: session.ownerUserId,
+    grantId: input.grantId,
+    agentId: input.agentId,
+    capability: input.capability,
+    worldId: input.worldId,
+    ...(input.resourceId === undefined ? {} : { resourceId: input.resourceId }),
+    now: now.getTime(),
+  };
+  const authorization = input.transactionalAuthorize
+    ? await input.transactionalAuthorize(authorizationRequest, input.signal)
+    : await authorizeAuthenticatedAgentRequest(
+        input.grantStore, input.consentStore, input.auditWriter,
+        authorizationRequest, input.signal,
+      );
   return { authenticated: true, session, authorization };
 }
