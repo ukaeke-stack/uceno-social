@@ -734,6 +734,13 @@ static class Tests
         Assert(!tooSmall.TryEnqueue(MakeAudioPacket(0)), "single packet larger than total byte budget is rejected");
         Assert(tooSmall.Count == 0 && tooSmall.BufferedBytes == 0,
             "oversized packet leaves an empty queue unchanged");
+        var durationBounded = new AvatarRealtimeAudioPacketBuffer(10, 8192, 30);
+        Assert(durationBounded.TryEnqueue(MakeAudioPacket(0)), "packet fits media-duration budget");
+        Assert(!durationBounded.TryEnqueue(MakeAudioPacket(1)), "queue rejects packets beyond media-duration budget");
+        Assert(durationBounded.BufferedDurationMilliseconds == 20,
+            "duration accounting remains within configured latency budget");
+        Assert(durationBounded.TryDequeue(out _), "duration-bounded queue drains");
+        Assert(durationBounded.BufferedDurationMilliseconds == 0, "dequeue releases duration budget");
         Pass(nameof(AudioPacketQueueEnforcesPacketAndByteBounds));
     }
 
