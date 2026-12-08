@@ -2444,16 +2444,33 @@ void acquireProcessOwnership()
     await Promise.all([sql.end({ timeout: 2 }), agentAuthorizationSql.end({ timeout: 2 })]);
     process.exit(1);
   });
+let shutdownInProgress = false;
 process.on("SIGTERM", async () => {
+  if (shutdownInProgress) return;
+  shutdownInProgress = true;
   if (agentRateLimitCleanup) clearInterval(agentRateLimitCleanup);
   processAuthority = false;
+
+  // Stop accepting HTTP and WebSocket upgrades before draining. The close callback
+  // waits for active HTTP handlers (including agent authorization) to finish, so
+  // neither database pool is closed while an in-flight handler may still use it.
+  const serverClosed = new Promise((resolve, reject) => {
+    server.close(error => error ? reject(error) : resolve());
+  });
   for (const p of players.values()) p.socket.close(1001, "server_shutdown");
+
+  try {
+    await serverClosed;
+  } catch (error) {
+    console.error("gateway_http_drain_failed", error);
+  }
+
   try {
     await sql`UPDATE virtual_world_instances SET owner_process_id = NULL,
       owner_lease_expires_at = NULL, heartbeat_at = NOW(), current_players = 0
       WHERE id = ${INSTANCE_ID}::uuid AND owner_process_id = ${PROCESS_ID}::uuid
         AND owner_generation = ${processGeneration}`;
   } catch (error) { console.error("instance_process_release_failed", error); }
+
   await Promise.all([sql.end({ timeout: 5 }), agentAuthorizationSql.end({ timeout: 5 })]);
-  server.close();
 });
