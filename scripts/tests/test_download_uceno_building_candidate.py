@@ -98,6 +98,31 @@ class DownloadQuarantineTests(unittest.TestCase):
             self.assertEqual(list(candidate_dir.glob("*.glb")), [])
             self.assertEqual(list(candidate_dir.glob("*.part")), [])
 
+    def test_reuses_existing_content_addressed_asset_only_when_hash_matches(self):
+        blob = valid_glb()
+        digest = hashlib.sha256(blob).hexdigest()
+        with tempfile.TemporaryDirectory() as tmp:
+            candidate_dir = Path(tmp) / "tevy-house-v1"
+            candidate_dir.mkdir()
+            existing = candidate_dir / f"{digest}.glb"
+            existing.write_bytes(blob)
+            result = download_candidate(candidate(), Path(tmp), fake_factory(blob))
+            self.assertEqual(Path(result["file"]["path"]).read_bytes(), blob)
+            self.assertTrue(Path(result["file"]["path"]).with_suffix(".provenance.json").is_file())
+
+    def test_refuses_to_overwrite_corrupt_content_addressed_asset(self):
+        blob = valid_glb()
+        digest = hashlib.sha256(blob).hexdigest()
+        with tempfile.TemporaryDirectory() as tmp:
+            candidate_dir = Path(tmp) / "tevy-house-v1"
+            candidate_dir.mkdir()
+            existing = candidate_dir / f"{digest}.glb"
+            existing.write_bytes(b"corrupt pre-existing content")
+            with self.assertRaisesRegex(ValueError, "existing content-addressed"):
+                download_candidate(candidate(), Path(tmp), fake_factory(blob))
+            self.assertEqual(existing.read_bytes(), b"corrupt pre-existing content")
+            self.assertEqual(list(candidate_dir.glob("*.part")), [])
+
     def test_rejects_non_glb_response(self):
         with tempfile.TemporaryDirectory() as tmp:
             with self.assertRaisesRegex(ValueError, "failed structural validation"):
