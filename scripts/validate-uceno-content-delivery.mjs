@@ -121,6 +121,8 @@ const checks = [
   ["A zero-byte size result is accepted only after a non-empty resource-location check", /locations\.Result\.Count > 0/.test(delivery) && /if \(bytes <= 0\)[\s\S]*?readyLabels\.Add\(label\)/.test(delivery)]
 ];
 
+  ["Offline bootstrap and remote-only travel have explicit Android acceptance gates", tests.includes("Start a clean Android install with airplane mode enabled") && tests.includes("app startup remains available even when remote catalog initialization fails") && tests.includes("no gateway admission/ district acknowledgement is sent") && tests.includes("Do not claim previously downloaded remote bundles are usable offline")],
+
 let failed = false;
 for (const [name, passed] of checks) {
   console.log((passed ? "PASS " : "FAIL ") + name);
