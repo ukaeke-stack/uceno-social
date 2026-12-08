@@ -37,8 +37,13 @@ class SameHostHTTPSRedirectHandler(HTTPRedirectHandler):
 
     def redirect_request(self, req, fp, code, msg, headers, newurl):
         parsed = urlsplit(newurl)
+        try:
+            port = parsed.port
+        except ValueError as exc:
+            raise ValueError("download redirect has an invalid port") from exc
         if (parsed.scheme.lower() != "https" or parsed.hostname is None
                 or parsed.hostname.lower() != self.allowed_host
+                or port not in (None, 443)
                 or parsed.username is not None or parsed.password is not None):
             raise ValueError("download redirect left the trusted HTTPS source host")
         return super().redirect_request(req, fp, code, msg, headers, newurl)
@@ -52,6 +57,12 @@ def _checked_url(value: Any, expected_host: str | None = None) -> str:
             or parsed.username is not None or parsed.password is not None
             or parsed.fragment):
         raise ValueError("only credential-free HTTPS URLs without fragments are accepted")
+    try:
+        port = parsed.port
+    except ValueError as exc:
+        raise ValueError("source URL has an invalid port") from exc
+    if port not in (None, 443):
+        raise ValueError("only the standard HTTPS port is accepted")
     host = parsed.hostname.lower()
     if host not in TRUSTED_HOSTS:
         raise ValueError("source host is not on the approved provider allowlist")
