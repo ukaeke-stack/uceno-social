@@ -5,12 +5,12 @@
     "assets/virtual-world/intake/tevy-whole-building-candidates.json",
     "assets/virtual-world/intake/rail-island-whole-building-candidates.json"
   ],
-  "source_record_count": 17,
-  "unique_candidate_count": 17,
+  "source_record_count": 21,
+  "unique_candidate_count": 21,
   "duplicate_source_group_count": 0,
   "candidate_counts_by_provider": {
     "rail island": 9,
-    "tevy": 8
+    "tevy": 12
   },
   "prefab_count": 0,
   "candidates": [
@@ -296,6 +296,35 @@
       "counted_as_prefab": false
     },
     {
+      "id": "tevy-apartment-block-v2",
+      "provider": "tevy",
+      "source_url": "https://tevy.dev/models/apartment-block",
+      "license": "CC0-1.0",
+      "license_url": "https://tevy.dev/models/apartment-block",
+      "title": "Apartment Block",
+      "category": "architecture/buildings/residential",
+      "state": "candidate",
+      "source_version": "v2",
+      "city_assignment": "unassigned",
+      "review_status": "not_reviewed",
+      "reported_technical": {
+        "triangles": 53690,
+        "file_size": "1.2 MB",
+        "lod_count": 3,
+        "dimensions_m": [
+          30.24,
+          22.32,
+          17.3
+        ]
+      },
+      "notes": "Six-storey residential block with three ground-floor shops; source describes detailed facade and night-lit windows. Candidate only; visual, licence and Unity checks outstanding.",
+      "download_url": "https://tevy.dev/models/apartment-block/v2/lod0.glb",
+      "inventory_source": "assets/virtual-world/intake/tevy-whole-building-candidates.json",
+      "canonical_source_url": "https://tevy.dev/models/apartment-block",
+      "canonical_download_url": "https://tevy.dev/models/apartment-block/v2/lod0.glb",
+      "counted_as_prefab": false
+    },
+    {
       "id": "tevy-factory-hall-v1",
       "provider": "tevy",
       "source_url": "https://tevy.dev/models/factory-hall",
@@ -351,6 +380,35 @@
       "inventory_source": "assets/virtual-world/intake/tevy-whole-building-candidates.json",
       "canonical_source_url": "https://tevy.dev/models/hospital-building",
       "canonical_download_url": "https://tevy.dev/models/hospital-building/v2/lod0.glb",
+      "counted_as_prefab": false
+    },
+    {
+      "id": "tevy-lighthouse-v2",
+      "provider": "tevy",
+      "source_url": "https://tevy.dev/models/lighthouse",
+      "license": "CC0-1.0",
+      "license_url": "https://tevy.dev/models/lighthouse",
+      "title": "Lighthouse",
+      "category": "architecture/buildings/civic",
+      "state": "candidate",
+      "source_version": "v2",
+      "city_assignment": "unassigned",
+      "review_status": "not_reviewed",
+      "reported_technical": {
+        "triangles": 19140,
+        "file_size": "2.7 MB",
+        "lod_count": 3,
+        "dimensions_m": [
+          25.03,
+          29.67,
+          17.11
+        ]
+      },
+      "notes": "Coastal lighthouse with attached keeper's cottage and moving lens; candidate only; visual, licence and Unity checks outstanding.",
+      "download_url": "https://tevy.dev/models/lighthouse/v2/lod0.glb",
+      "inventory_source": "assets/virtual-world/intake/tevy-whole-building-candidates.json",
+      "canonical_source_url": "https://tevy.dev/models/lighthouse",
+      "canonical_download_url": "https://tevy.dev/models/lighthouse/v2/lod0.glb",
       "counted_as_prefab": false
     },
     {
@@ -412,6 +470,35 @@
       "counted_as_prefab": false
     },
     {
+      "id": "tevy-school-building-v1",
+      "provider": "tevy",
+      "source_url": "https://tevy.dev/models/school-building",
+      "license": "CC0-1.0",
+      "license_url": "https://tevy.dev/models/school-building",
+      "title": "School Building",
+      "category": "architecture/buildings/civic",
+      "state": "candidate",
+      "source_version": "v1",
+      "city_assignment": "unassigned",
+      "review_status": "not_reviewed",
+      "reported_technical": {
+        "triangles": 17178,
+        "file_size": "2.8 MB",
+        "lod_count": 3,
+        "dimensions_m": [
+          42.6,
+          10.13,
+          24.34
+        ]
+      },
+      "notes": "Two-storey school with sports-hall wing and fenced yard; candidate only; visual, licence and Unity checks outstanding.",
+      "download_url": "https://tevy.dev/models/school-building/v1/lod0.glb",
+      "inventory_source": "assets/virtual-world/intake/tevy-whole-building-candidates.json",
+      "canonical_source_url": "https://tevy.dev/models/school-building",
+      "canonical_download_url": "https://tevy.dev/models/school-building/v1/lod0.glb",
+      "counted_as_prefab": false
+    },
+    {
       "id": "tevy-supermarket-shell-v2",
       "provider": "tevy",
       "source_url": "https://tevy.dev/models/supermarket-shell",
@@ -438,6 +525,35 @@
       "inventory_source": "assets/virtual-world/intake/tevy-whole-building-candidates.json",
       "canonical_source_url": "https://tevy.dev/models/supermarket-shell",
       "canonical_download_url": "https://tevy.dev/models/supermarket-shell/v2/lod0.glb",
+      "counted_as_prefab": false
+    },
+    {
+      "id": "tevy-timber-frame-house-v1",
+      "provider": "tevy",
+      "source_url": "https://tevy.dev/models/timber-frame-house",
+      "license": "CC0-1.0",
+      "license_url": "https://tevy.dev/models/timber-frame-house",
+      "title": "Timber-Framed House",
+      "category": "architecture/buildings/residential",
+      "state": "candidate",
+      "source_version": "v1",
+      "city_assignment": "unassigned",
+      "review_status": "not_reviewed",
+      "reported_technical": {
+        "triangles": 20308,
+        "file_size": "2.0 MB",
+        "lod_count": 3,
+        "dimensions_m": [
+          13.1,
+          10.44,
+          7.48
+        ]
+      },
+      "notes": "Two-storey timber-framed cottage with a furnished ground-floor room and animated doors/shutters; candidate only; visual, licence and Unity checks outstanding.",
+      "download_url": "https://tevy.dev/models/timber-frame-house/v1/lod0.glb",
+      "inventory_source": "assets/virtual-world/intake/tevy-whole-building-candidates.json",
+      "canonical_source_url": "https://tevy.dev/models/timber-frame-house",
+      "canonical_download_url": "https://tevy.dev/models/timber-frame-house/v1/lod0.glb",
       "counted_as_prefab": false
     },
     {
