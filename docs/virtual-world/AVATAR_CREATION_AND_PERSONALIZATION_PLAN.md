@@ -412,3 +412,21 @@ The account identity GET now preserves the stored character ID even if that cata
 - No migration, production deployment, Addressables publication, Unity Editor import/compile, or APK build was performed.
 
 **Plan 6 remains IN PROGRESS.** The next code check is the new focused test and current-head CI. The main functional blockers remain a verified imported humanoid prefab and rig report, stable Addressables content, selection-to-spawn integration, and cross-world/device runtime evidence.
+
+
+## 2026-12-08 — clear account-scoped avatar cache on session replacement
+
+- A further session-lifecycle review found that `Initialize` replaced the session reference but retained the prior session's cached character catalogue, selected character ID, identity version, conflict flag and unavailable-selection flag. If the component were reused after sign-out/account switching, stale account data could remain visible until the next successful GET.
+- Updated `AvatarIdentitySyncClient.Initialize` to clear all account-scoped cached state before loading the new session and notify UI subscribers so stale selections can be cleared immediately.
+- Added a focused source-contract test asserting the reset of the catalogue, selected ID, version, conflict and unavailable flags, plus the UI change notification.
+- Commits: `c48d0e1fbf007e01df92684312dd12f4a1bcaa44` (client) and `b00198843a1bad19ff8ca21e0bec8425ef0388ae` (test).
+
+### CI evidence and remaining blockers
+
+- The latest completed CI run for the preceding Plan 6 head showed avatar lint and avatar client-contract tests passing; Android shell compilation and debug APK artifact upload also passed.
+- The same run failed the full web build on pre-existing application-wide lint errors (including explicit-any violations in social pages, a raw anchor to `/`, and an unescaped apostrophe in `app/world-entry/page.tsx`). This is not evidence that the new avatar changes failed; it still blocks the full CI acceptance gate.
+- Latest two commits have not yet been verified by a new workflow run.
+- PR #74 is still open and draft. Its branch remains diverged from `feature/uceno-unity-foundation` (112 commits ahead, 22 behind); PR #90's synchronization direction is also diverged (22 ahead, 112 behind). Do not merge based on GitHub's mergeable flag alone.
+- No migration application, production deployment, Unity Editor compile/import, genuine rig import, Addressables publication or device test was performed.
+
+**Plan 6 status: IN PROGRESS.** The next safe gate is to run current-head avatar tests and resolve the application-wide web-build failures. Branch synchronization remains a separate blocker; genuine humanoid asset and runtime acceptance gates remain outstanding.
