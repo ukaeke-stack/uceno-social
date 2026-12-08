@@ -123,6 +123,11 @@ namespace UCENO.VirtualWorld
                 completed?.Invoke(false, "An authenticated world session is required.");
                 return;
             }
+            if (!hasLoaded)
+            {
+                completed?.Invoke(false, "Load the account avatar identity before selecting a character.");
+                return;
+            }
             if (HasSaveConflict)
             {
                 completed?.Invoke(false, "Reload the account identity before selecting again.");
