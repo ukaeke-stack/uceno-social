@@ -24,6 +24,7 @@ on:
       - 'unity/UCENOVirtualWorld/Assets/UCENO/Scripts/AvatarCrowdLod.cs'
       - 'unity/UCENOVirtualWorld/Assets/UCENO/Scripts/AvatarTimestampedFaceFrameScheduler.cs'
       - 'unity/UCENOVirtualWorld/Assets/UCENO/Scripts/AvatarConversationSessionCoordinator.cs'
+      - 'unity/UCENOVirtualWorld/Assets/UCENO/Scripts/AvatarRealtimeAudioPacketBuffer.cs'
       - 'unity/UCENOVirtualWorld/Tests/AvatarConversationCoordinator/**'
       - 'unity/UCENOVirtualWorld/Assets/UCENO/Scripts/AvatarTimestampedFaceFrameScheduler.cs'
       - 'unity/UCENOVirtualWorld/Assets/UCENO/Scripts/AvatarAppearanceProfile.cs'
@@ -36,6 +37,7 @@ on:
     paths:
       - 'unity/UCENOVirtualWorld/Assets/UCENO/Editor/HumanoidAnimationLibraryValidator.cs'
       - 'unity/UCENOVirtualWorld/Assets/UCENO/Scripts/AvatarConversationSessionCoordinator.cs'
+      - 'unity/UCENOVirtualWorld/Assets/UCENO/Scripts/AvatarRealtimeAudioPacketBuffer.cs'
       - 'unity/UCENOVirtualWorld/Assets/UCENO/Scripts/AvatarTimestampedFaceFrameScheduler.cs'
       - 'unity/UCENOVirtualWorld/Tests/AvatarConversationCoordinator/**'
       - 'unity/UCENOVirtualWorld/Assets/UCENO/Animations/Imported/**'
