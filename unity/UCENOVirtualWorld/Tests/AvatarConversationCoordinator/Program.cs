@@ -587,7 +587,7 @@ static class Tests
             new AvatarVisemeKeyframe(100.1d, AvatarViseme.A, 1f),
             new AvatarVisemeKeyframe(100.3d, AvatarViseme.O, 1f)
         };
-        Assert(scheduler.SubmitVisemeTimeline(timeline, 0.05d, generation), "coarticulation timeline accepted");
+        Assert(scheduler.SubmitVisemeTimeline(timeline, 0.05d, 100.5d, generation), "coarticulation timeline accepted");
         Assert(!scheduler.SubmitFrameAtDspTime(default, 100.15d, generation),
             "legacy single-frame submission cannot compete with coarticulation ownership");
         Assert(!scheduler.SubmitFramesAtDspTimes(
