@@ -715,7 +715,7 @@ static class Tests
 
     private static void AudioPacketQueueEnforcesPacketAndByteBounds()
     {
-        var queue = new AvatarRealtimeAudioPacketBuffer(2, 1000);
+        var queue = new AvatarRealtimeAudioPacketBuffer(2, 2000);
         Assert(queue.TryEnqueue(MakeAudioPacket(0)), "first packet enqueued");
         Assert(queue.TryEnqueue(MakeAudioPacket(1)), "second packet enqueued");
         Assert(!queue.TryEnqueue(MakeAudioPacket(2)), "packet-count capacity rejects third packet");
@@ -738,7 +738,7 @@ static class Tests
         var queue = new AvatarRealtimeAudioPacketBuffer(8, 8192);
         Assert(queue.TryEnqueue(MakeAudioPacket(0)), "initial sequence accepted");
         Assert(!queue.TryEnqueue(MakeAudioPacket(0)), "duplicate sequence rejected");
-        Assert(!queue.TryEnqueue(MakeAudioPacket(0, "stream-B", 640)) == false,
+        Assert(queue.TryEnqueue(MakeAudioPacket(0, "stream-B", 640)),
             "new stream accepts an independent sequence zero");
         Assert(queue.TryEnqueue(MakeAudioPacket(3)), "forward sequence accepted with detectable gap");
         Assert(queue.SequenceGapCount == 2, "missing sequence count recorded without renumbering");
