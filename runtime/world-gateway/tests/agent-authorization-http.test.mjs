@@ -241,6 +241,7 @@ test("returns bounded errors without exposing internal exception details", async
 
 test("authorization deadline responds promptly but retains its concurrency lease until work settles", async () => {
   let releaseCount = 0;
+  let authorizationSignal;
   let finishAuthorization;
   const authorization = new Promise(resolve => { finishAuthorization = resolve; });
   await withHttpHandler(baseOptions({
@@ -248,10 +249,11 @@ test("authorization deadline responds promptly but retains its concurrency lease
     concurrencyLimiter: {
       acquire: async () => async () => { releaseCount += 1; },
     },
-    authorize: async () => authorization,
+    authorize: async input => { authorizationSignal = input.signal; return authorization; },
   }), async url => {
     const response = await post(url);
     assert.equal(response.status, 504);
+    assert.equal(authorizationSignal.aborted, true, "deadline must abort downstream authorization stages");
     assert.deepEqual(await response.json(), { error: "agent_authorization_timeout" });
     assert.equal(releaseCount, 0, "lease must remain held while authorization is still running");
 
@@ -282,6 +284,7 @@ test("rejects invalid authorization deadline configuration without invoking auth
 
 test("fails closed on definitive lease loss and retains cleanup until authorization settles", async () => {
   let releaseCount = 0;
+  let authorizationSignal;
   let finishAuthorization;
   const authorization = new Promise(resolve => { finishAuthorization = resolve; });
   await withHttpHandler(baseOptions({
@@ -292,10 +295,11 @@ test("fails closed on definitive lease loss and retains cleanup until authorizat
         return release;
       },
     },
-    authorize: async () => authorization,
+    authorize: async input => { authorizationSignal = input.signal; return authorization; },
   }), async url => {
     const response = await post(url);
     assert.equal(response.status, 503);
+    assert.equal(authorizationSignal.aborted, true, "lease loss must abort downstream authorization stages");
     assert.deepEqual(await response.json(), { error: "agent_authorization_capacity_lease_lost" });
     assert.equal(releaseCount, 0, "unfinished work must retain its local cleanup responsibility");
     finishAuthorization({ authenticated: false, decision: null });
