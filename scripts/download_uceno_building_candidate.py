@@ -76,6 +76,7 @@ def download_candidate(
     source_url = _checked_url(candidate.get("source_url"))
     source_host = urlsplit(source_url).hostname.lower()
     download_url = _checked_url(candidate.get("download_url"), source_host)
+    license_evidence_url = _checked_url(candidate.get("license_url"), source_host)
     if not isinstance(max_bytes, int) or isinstance(max_bytes, bool) or max_bytes <= 0:
         raise ValueError("max_bytes must be a positive integer")
 
