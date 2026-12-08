@@ -160,7 +160,16 @@ def download_candidate(
             "warning": "Quarantine evidence only. Do not count as an approved prefab.",
         }
         temporary_manifest.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
-        os.replace(temporary, asset_path)
+        if asset_path.exists():
+            existing_digest = hashlib.sha256()
+            with asset_path.open("rb") as existing_asset:
+                for block in iter(lambda: existing_asset.read(1024 * 256), b""):
+                    existing_digest.update(block)
+            if existing_digest.hexdigest() != sha256:
+                raise ValueError("existing content-addressed quarantine file failed SHA-256 verification")
+            temporary.unlink()
+        else:
+            os.replace(temporary, asset_path)
         try:
             os.replace(temporary_manifest, manifest_path)
         except Exception:
