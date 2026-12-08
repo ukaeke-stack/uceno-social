@@ -59,6 +59,7 @@ namespace UCENO.VirtualWorld
             new Dictionary<string, AsyncOperationHandle<SceneInstance>>(StringComparer.Ordinal);
         private readonly HashSet<string> sceneUnloads = new HashSet<string>(StringComparer.Ordinal);
         private static readonly HashSet<string> loadedRemoteCatalogs = new HashSet<string>(StringComparer.Ordinal);
+        private static readonly HashSet<string> loadingRemoteCatalogs = new HashSet<string>(StringComparer.Ordinal);
         private bool initialized;
         private bool initializing;
 
@@ -409,14 +410,23 @@ namespace UCENO.VirtualWorld
                 // Secondary catalogs are additive and cannot be unloaded. A
                 // failed update-check may cause InitializeRoutine to run again;
                 // do not register the same catalog a second time in this process.
+                while (loadingRemoteCatalogs.Contains(catalogUrl)) yield return null;
                 if (!loadedRemoteCatalogs.Contains(catalogUrl))
                 {
+                    loadingRemoteCatalogs.Add(catalogUrl);
                     AsyncOperationHandle<IResourceLocator> catalog =
                         Addressables.LoadContentCatalogAsync(catalogUrl, false);
+                    catalog.Completed += operation =>
+                    {
+                        if (operation.Status == AsyncOperationStatus.Succeeded)
+                            loadedRemoteCatalogs.Add(catalogUrl);
+                        loadingRemoteCatalogs.Remove(catalogUrl);
+                    };
                     pendingCatalogHandles[catalogUrl] = catalog;
                     yield return catalog;
                     pendingCatalogHandles.Remove(catalogUrl);
                     bool catalogLoaded = catalog.Status == AsyncOperationStatus.Succeeded;
+                    loadingRemoteCatalogs.Remove(catalogUrl);
                     if (catalogLoaded) loadedRemoteCatalogs.Add(catalogUrl);
                     // Releasing the operation handle does not unload its locator.
                     if (catalog.IsValid()) Addressables.Release(catalog);
