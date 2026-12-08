@@ -186,6 +186,9 @@ for token in (
 
 for token in (
     "SubmitChunk(",
+    "SubmitVisemeChunk(",
+    "AvatarSpeechVisemeCue",
+    "audioDurationSeconds",
     "scheduledAudioStartDspTime",
     "MaxFramesPerChunk = 256",
     "double.IsNaN(offset)",
@@ -340,6 +343,8 @@ for token in (
     "SchedulerCapacityIsBounded",
     "SchedulerCapacityPreservesEarlierFrames",
     "SpeechTimelineMapsOffsetsToScheduledAudioClock",
+    "SpeechTimelineMapsVisemeCuesToCoarticulationScheduler",
+    "SpeechTimelineRejectsMalformedVisemeCuesAtomically",
     "SpeechTimelineRejectsMalformedChunksAtomically",
     "SpeechTimelineCapacityRejectionIsAtomic",
 ):
