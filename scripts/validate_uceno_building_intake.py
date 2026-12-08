@@ -22,7 +22,7 @@ BUILDING_TERMS = (
     "building", "house", "villa", "cottage", "apartment", "tower", "office", "hotel",
     "campus", "terminal", "factory", "warehouse", "school", "hospital",
     "library", "museum", "market", "mosque", "church", "arena", "station",
-    "resort", "lodge", "theatre", "theater", "civic centre", "civic center",
+    "resort", "lodge", "lighthouse", "theatre", "theater", "civic centre", "civic center",
 )
 REJECT_TERMS = (
     "modular", "facade", "façade", "panel", "module", "kit", "component",
