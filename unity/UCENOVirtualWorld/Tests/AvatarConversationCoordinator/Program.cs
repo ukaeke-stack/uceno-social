@@ -730,6 +730,10 @@ static class Tests
         Assert(byteBounded.TryEnqueue(MakeAudioPacket(0)), "packet fitting byte budget accepted");
         Assert(!byteBounded.TryEnqueue(MakeAudioPacket(1)), "byte budget rejects packet before overflow");
         Assert(byteBounded.BufferedBytes == 640, "rejected packet does not change byte accounting");
+        var tooSmall = new AvatarRealtimeAudioPacketBuffer(10, 500);
+        Assert(!tooSmall.TryEnqueue(MakeAudioPacket(0)), "single packet larger than total byte budget is rejected");
+        Assert(tooSmall.Count == 0 && tooSmall.BufferedBytes == 0,
+            "oversized packet leaves an empty queue unchanged");
         Pass(nameof(AudioPacketQueueEnforcesPacketAndByteBounds));
     }
 
