@@ -88,3 +88,19 @@ test("invalid action envelopes are rejected before consuming the one-time assert
   await assert.rejects(authorizeSocialAgentAction({...base,assertion:"x".repeat(8193)}),/Invalid Social agent authorization request/);
   assert.equal(consumes,0);
 });
+
+
+test("cancellation after grant lookup prevents consent lookup and audit write", async () => {
+  let consentReads = 0;
+  let auditWrites = 0;
+  const controller = new AbortController();
+  const result = authorizeSocialAgentAction(input(await makeAssertion(), {
+    signal: controller.signal,
+    grantStore: { loadForOwner: async () => { controller.abort(new Error("lease_lost")); return grant; } },
+    consentStore: { loadActiveForRequest: async () => { consentReads += 1; return { consentId: "c-1" }; } },
+    auditWriter: async () => { auditWrites += 1; },
+  }));
+  await assert.rejects(result, /lease_lost/);
+  assert.equal(consentReads, 0);
+  assert.equal(auditWrites, 0);
+});

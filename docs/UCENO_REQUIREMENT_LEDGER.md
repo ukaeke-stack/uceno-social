@@ -443,3 +443,68 @@
 - Added HTTP regression tests proving the 504 response is returned, the lease remains held during late work, and the lease is released after the work settles; invalid timeout configuration is rejected.
 - This is a bounded client wait and safe concurrency-accounting improvement, NOT a hard execution kill. A database-side statement/transaction timeout and cancellation-aware store contract are still required before production activation. Reverse-proxy deadlines and shutdown/drain handling remain separate safeguards.
 - Changes are on the dedicated draft branch feature/uceno-agent-authorization-deadline; CI has not yet run on this new head. No production migrations, secrets, deployments or provider execution were changed. Authorization remains disabled.
+
+
+### 2026-12-07 Plan 7 — renewable authorization concurrency leases
+
+- Extended the shared authorization concurrency adapter with a lease heartbeat (30-second default; configurable from 1–60 seconds). Active leases are renewed against PostgreSQL before their 120-second expiry, while a stopped process still relies on the bounded expiry for crash recovery.
+- PostgreSQL renewal updates only rows that remain unexpired and requires exactly two returned rows (global and peer scopes). A missing or partial lease is treated as definitive lease loss; the adapter stops renewing and exposes that loss to the HTTP boundary.
+- The HTTP handler now returns a generic 503 when the backing store definitively reports lease loss. It retains local release/cleanup responsibility until the authorization promise settles rather than claiming that the unfinished operation was cancelled.
+- Added tests for periodic renewal, definitive lease-loss signaling, fail-closed HTTP behavior and delayed cleanup. These tests are authored but have not yet been executed in CI.
+- Important limitation: transient renewal database errors are retried on the next heartbeat. A sufficiently long database outage can still outlast the 120-second TTL. Lease-loss signaling does not cancel PostgreSQL work; database-side statement/transaction deadlines and cancellation propagation remain required before production activation.
+- Changes are isolated on feature/uceno-agent-lease-renewal, stacked on PR #93. No production migration, secret, deployment, feature flag or AI-provider setting was changed. Authorization remains disabled.
+
+
+### 2026-12-07 Plan 7 — PostgreSQL-side authorization query deadlines
+
+- Split the authorization persistence adapters (one-time Social assertion replay consumption, owner-scoped grant reads, consent reads and durable audit writes) onto a dedicated PostgreSQL pool. The general world-gateway pool remains separate so authorization-specific limits do not silently change unrelated world queries.
+- Configured the authorization pool with PostgreSQL startup parameters `statement_timeout=5000` and `idle_in_transaction_session_timeout=5000`, plus a 5-second connection timeout. PostgreSQL, rather than a JavaScript timer, now enforces a hard per-statement execution bound and cancels an overlong statement at the server.
+- Updated both normal SIGTERM shutdown and startup-failure cleanup to close the additional pool.
+- This is per-statement enforcement, not a single end-to-end transaction deadline: the authorization flow still makes multiple sequential statements, and a request may consume more than five seconds in total. The existing 15-second HTTP response deadline remains separate. Cancellation does not roll back an earlier one-time assertion consumption or other already-committed statements; the flow remains fail-closed on subsequent errors.
+- Exact-head CI is running for the preceding type correction; the new pool/deadline change itself has not yet been validated. A PostgreSQL integration test proving server cancellation, timeout error handling, lease release and shutdown behavior is still required before this work can be considered complete.
+- No production migrations, database roles, secrets, feature flags, deployments or provider settings were changed. Authorization remains disabled. Plan 7 remains **IN PROGRESS — NOT COMPLETE**.
+
+
+## 2026-12-07 Work Plan 7 authorization checkpoint
+
+- PR [#97](https://github.com/ukaeke-stack/uceno-social/pull/97) remains draft/unmerged and depends on PR #93, which depends on PR #88. No production authorization enablement or migration/deployment was performed.
+- Exact head `01178a1867528cd45637095ee5aa54d54d860dc5` passed all four associated GitHub Actions workflows after replacing string timeout values with numeric PostgreSQL client options. This validates compilation and existing tests, but did not yet prove server-side cancellation.
+- The authorization-specific PostgreSQL pool configuration has been extracted to `runtime/world-gateway/src/agent-authorization-sql.ts`. Its integration test checks both session timeout settings and expects PostgreSQL to cancel `pg_sleep(8)` with SQLSTATE `57014` at approximately five seconds. The test is wired into `test:activity`; it is skipped when `TEST_DATABASE_URL` is absent.
+- The new integration test has not yet run in CI. Therefore actual server-side cancellation, idle-in-transaction termination, and shutdown with active authorization requests remain unverified. The configured statement timeout is per statement, not a total multi-statement transaction deadline.
+- Authorization remains disabled. Do not merge or enable production until the integration test and lease-release/failure-path tests pass on the latest head and the full PR dependency chain is reviewed.
+
+
+### 2026-12-08 Plan 7 — fail-closed lease expiry during renewal outages
+
+- Closed a concurrency-accounting gap: transient PostgreSQL renewal errors previously retried indefinitely, even though the 120-second backing lease could expire. The adapter now tracks the last successful renewal and emits lease loss once a full configured TTL passes without confirmation.
+- Added explicit lease TTL configuration (120-second default, bounded to 2 seconds–10 minutes) and validation that the renewal interval is shorter than the TTL. The production adapter's existing PostgreSQL lease remains 120 seconds; its 30-second heartbeat is therefore within the safety window.
+- Added a regression test that simulates repeated database renewal failures and verifies the lease-loss signal arrives before an additional wait deadline. Existing tests continue to cover successful renewal and definitive missing-row loss.
+- Source and test updates are committed to the existing draft PR #97 branch. GitHub Actions must validate the new exact head; no local test execution or database-backed integration run is claimed.
+- Remaining limitation: lease loss does not cancel already-running authorization work. PostgreSQL statement/idle-transaction deadlines bound individual operations, but cancellation propagation, graceful draining of active authorization requests, and full end-to-end outage testing remain open.
+- Authorization remains disabled. No production migrations, secrets, deployment settings, provider activation, or APK build were changed.
+
+
+### 2026-12-08 Plan 7 — graceful HTTP drain before database pool shutdown
+
+- Corrected SIGTERM ordering in the world gateway. The listener now stops accepting new HTTP requests and WebSocket upgrades immediately; existing player WebSockets receive the shutdown close code.
+- The process waits for the HTTP server close callback before releasing instance ownership and closing either SQL pool. This keeps the authorization pool available while in-flight authorization handlers drain, avoiding the previous race where pools could close while the listener was still accepting requests.
+- Shutdown is idempotent against repeated SIGTERM delivery. This change does not claim to drain asynchronous WebSocket upgrade handlers already in progress, nor does it add a forced-drain deadline; those remain explicit follow-up risks to test and address.
+- The code change is committed to draft PR #97. Exact-head CI is required before considering it validated; no local test run or live PostgreSQL shutdown test is claimed.
+- Authorization remains disabled. No production migration, secret, deployment, or APK change was made.
+
+
+### 2026-12-08 Plan 7 — track in-flight WebSocket upgrades during shutdown
+
+- Extended the shutdown drain to asynchronous WebSocket upgrade handlers. New upgrades are rejected once shutdown begins; already-started upgrade handlers are tracked and awaited alongside the HTTP server close callback before SQL pools are closed.
+- This closes the gap where upgraded sockets are detached from ordinary HTTP connection tracking and an upgrade handler could still be using PostgreSQL during pool shutdown.
+- The drain remains bounded only by the configured database/network operation timeouts; a separate hard shutdown deadline and forced socket termination policy are not yet implemented. Exact-head CI and targeted shutdown tests are still required.
+
+
+### 2026-12-08 Plan 7 — cooperative authorization cancellation
+
+- The HTTP authorization boundary now creates an AbortController for each authorization attempt and aborts it when the distributed concurrency lease is lost or the HTTP authorization deadline expires.
+- The cancellation signal is propagated through the Social assertion/grant/consent authorization composition. The pipeline checks cancellation before starting and after completing each database-backed stage, preventing later consent reads or audit writes from proceeding after a cancellation is observed.
+- Added regression coverage proving deadline/lease-loss signals are aborted and that cancellation after grant lookup prevents subsequent consent lookup and audit persistence.
+- Important limitation: postgres.js queries already in flight are not forcibly cancelled by this signal. The dedicated authorization pool's PostgreSQL statement and idle-transaction timeouts remain the bound on those operations. A native query-cancellation mechanism and live integration proof remain outstanding; this is cooperative stage cancellation, not immediate database interruption.
+- The shutdown promise type-check issue reported by CI was corrected with an explicit `Promise<void>` type. The new exact head must pass all workflows before this work is considered validated.
+- Authorization remains disabled; no production deployment, migration, secret, or APK change was made.

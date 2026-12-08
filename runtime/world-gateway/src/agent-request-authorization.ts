@@ -33,12 +33,15 @@ export async function authorizeAuthenticatedAgentRequest(
   consentStore: AgentConsentStore,
   auditWriter: (event: AgentAuthorizationAuditEvent) => Promise<void>,
   request: AuthenticatedAgentRequest,
+  signal?: AbortSignal,
 ): Promise<AuthenticatedAgentDecision> {
   if (!request || typeof request.authenticatedOwnerUserId !== "string" ||
       request.authenticatedOwnerUserId.trim().length === 0) {
     throw new TypeError("A verified authenticated owner identity is required.");
   }
+  signal?.throwIfAborted();
   const grant = await store.loadForOwner(request.grantId, request.authenticatedOwnerUserId);
+  signal?.throwIfAborted();
   if (!grant) {
     const decision = { allowed: false as const, code: "invalid_grant" as const };
     // Record the attempted grant identifier, not a fabricated grant row.
@@ -81,8 +84,10 @@ export async function authorizeAuthenticatedAgentRequest(
       ...(request.resourceId === undefined ? {} : { resourceId: request.resourceId }),
       now: request.now,
     });
+    signal?.throwIfAborted();
     if (!consent) decision = { allowed: false, code: "consent_required" };
   }
+  signal?.throwIfAborted();
   const auditEvent = createAgentAuthorizationAuditEvent(grant, action, decision, request.now);
   // Fail closed: if durable authorization audit fails, caller must not execute.
   await auditWriter(auditEvent);

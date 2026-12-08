@@ -24,6 +24,7 @@ import { createPostgresAgentPermissionGrantStore } from "./agent-grants-postgres
 import { createPostgresAgentConsentStore } from "./agent-consent-postgres.js";
 import { createPostgresAgentAuditWriter } from "./agent-audit-postgres.js";
 import { createPostgresAgentSessionAssertionReplayStore } from "./agent-session-assertion-replay-postgres.js";
+import { createAgentAuthorizationSqlPool } from "./agent-authorization-sql.js";
 import { authorizeSocialAgentAction } from "./social-agent-authorization.js";
 import type { AgentCapability } from "./agent-authorization.js";
 import { createSharedAgentAuthorizationRateLimiter } from "./agent-authorization-rate-limit.js";
@@ -294,6 +295,9 @@ if (!/^[0-9a-f-]{36}$/i.test(INSTANCE_ID) || !DATABASE_URL || TOKEN_SECRET.lengt
   throw new Error("WORLD_INSTANCE_ID, DATABASE_URL and a 32+ character WORLD_TOKEN_SECRET are required");
 
 const sql = postgres(DATABASE_URL, { max: 8, idle_timeout: 20, connect_timeout: 10 });
+// Authorization reads/writes use a dedicated pool with server-enforced query
+// deadlines. The pool configuration is integration-tested against PostgreSQL.
+const agentAuthorizationSql = createAgentAuthorizationSqlPool(DATABASE_URL);
 // Atomic PostgreSQL fixed-window counter shared by every gateway instance.
 // HMAC keys are derived from TOKEN_SECRET; raw peer addresses are never persisted.
 const agentAuthorizationRateLimiter = createSharedAgentAuthorizationRateLimiter({
@@ -354,6 +358,16 @@ const agentAuthorizationConcurrencyLimiter = createSharedAgentAuthorizationConcu
       return true;
     });
   },
+  renewLease: async leaseId => {
+    const rows = await sql`UPDATE virtual_world_agent_authorization_concurrency_leases
+      SET expires_at = clock_timestamp() + INTERVAL '120 seconds'
+      WHERE lease_id = ${leaseId}::uuid
+        AND expires_at > clock_timestamp()
+      RETURNING scope_key`;
+    // Exactly two rows represent the global and peer slots. Missing or partial
+    // renewal means the lease can no longer be trusted for admission.
+    return rows.length === 2;
+  },
   releaseLease: async leaseId => {
     await sql`DELETE FROM virtual_world_agent_authorization_concurrency_leases
       WHERE lease_id = ${leaseId}::uuid`;
@@ -374,10 +388,10 @@ const agentRateLimitCleanup = AGENT_AUTHORIZATION_ENABLED ? setInterval(() => {
     .catch(error => console.error("agent_concurrency_lease_cleanup_failed", error));
 }, 60_000) : undefined;
 agentRateLimitCleanup?.unref();
-const agentReplayStore = createPostgresAgentSessionAssertionReplayStore(sql);
-const agentGrantStore = createPostgresAgentPermissionGrantStore(sql);
-const agentConsentStore = createPostgresAgentConsentStore(sql);
-const agentAuditWriter = createPostgresAgentAuditWriter(sql);
+const agentReplayStore = createPostgresAgentSessionAssertionReplayStore(agentAuthorizationSql);
+const agentGrantStore = createPostgresAgentPermissionGrantStore(agentAuthorizationSql);
+const agentConsentStore = createPostgresAgentConsentStore(agentAuthorizationSql);
+const agentAuditWriter = createPostgresAgentAuditWriter(agentAuthorizationSql);
 const agentAuthorizationHttpHandler = createAgentAuthorizationHttpHandler({
   enabled: AGENT_AUTHORIZATION_ENABLED,
   sessionSecret: SESSION_SECRET,
@@ -1247,8 +1261,15 @@ const server = createServer(async (req, res) => {
 });
 const wss = new WebSocketServer({ noServer: true, maxPayload: 16384, perMessageDeflate: false });
 const upgradeIdentity = new WeakMap<WebSocket, { userId: string; worldId: string; cityId: string; token: string; sessionId: string; sessionGeneration: number; clientType: string; isTransfer: boolean }>();
+let gatewayShuttingDown = false;
+const pendingUpgradeHandlers = new Set<Promise<void>>();
 
-server.on("upgrade", async (req, socket, head) => {
+server.on("upgrade", (req, socket, head) => {
+  if (gatewayShuttingDown) {
+    socket.destroy();
+    return;
+  }
+  const upgradeTask = (async () => {
   try {
     assertProcessAuthority();
     if (req.url !== "/world" || !req.headers.authorization?.startsWith("Bearer "))
@@ -1345,6 +1366,9 @@ server.on("upgrade", async (req, socket, head) => {
     socket.write("HTTP/1.1 401 Unauthorized\r\nConnection: close\r\n\r\n");
     socket.destroy();
   }
+  })();
+  pendingUpgradeHandlers.add(upgradeTask);
+  void upgradeTask.finally(() => pendingUpgradeHandlers.delete(upgradeTask));
 });
 
 wss.on("connection", async (socket: WebSocket) => {
@@ -2427,19 +2451,38 @@ void acquireProcessOwnership()
     console.error("gateway_process_ownership_or_restore_failed", error);
     processAuthority = false;
     process.exitCode = 1;
-    await sql.end({ timeout: 2 });
+    await Promise.all([sql.end({ timeout: 2 }), agentAuthorizationSql.end({ timeout: 2 })]);
     process.exit(1);
   });
+let shutdownInProgress = false;
 process.on("SIGTERM", async () => {
+  if (shutdownInProgress) return;
+  shutdownInProgress = true;
+  gatewayShuttingDown = true;
   if (agentRateLimitCleanup) clearInterval(agentRateLimitCleanup);
   processAuthority = false;
+
+  // Stop accepting HTTP and WebSocket upgrades before draining. The close callback
+  // waits for active HTTP handlers (including agent authorization) to finish, so
+  // neither database pool is closed while an in-flight handler may still use it.
+  const serverClosed = new Promise<void>((resolve, reject) => {
+    server.close(error => error ? reject(error) : resolve());
+  });
   for (const p of players.values()) p.socket.close(1001, "server_shutdown");
+
+  try {
+    await serverClosed;
+    await Promise.all([...pendingUpgradeHandlers]);
+  } catch (error) {
+    console.error("gateway_http_drain_failed", error);
+  }
+
   try {
     await sql`UPDATE virtual_world_instances SET owner_process_id = NULL,
       owner_lease_expires_at = NULL, heartbeat_at = NOW(), current_players = 0
       WHERE id = ${INSTANCE_ID}::uuid AND owner_process_id = ${PROCESS_ID}::uuid
         AND owner_generation = ${processGeneration}`;
   } catch (error) { console.error("instance_process_release_failed", error); }
-  await sql.end({ timeout: 5 });
-  server.close();
+
+  await Promise.all([sql.end({ timeout: 5 }), agentAuthorizationSql.end({ timeout: 5 })]);
 });

@@ -24,6 +24,7 @@ export interface SocialAgentAuthorizationInput {
   worldId: string;
   resourceId?: string;
   now?: Date;
+  signal?: AbortSignal;
 }
 
 export type SocialAgentAuthorizationResult =
@@ -81,10 +82,12 @@ export async function authorizeSocialAgentAction(
 ): Promise<SocialAgentAuthorizationResult> {
   const now = input.now ?? new Date();
   validateInput(input, now);
+  input.signal?.throwIfAborted();
 
   const session = await consumeSocialSessionAssertion(
     input.assertion, input.sessionSecret, input.replayStore, now,
   );
+  input.signal?.throwIfAborted();
   if (!session) return { authenticated: false, decision: null };
 
   const authorization = await authorizeAuthenticatedAgentRequest(
@@ -100,6 +103,7 @@ export async function authorizeSocialAgentAction(
       ...(input.resourceId === undefined ? {} : { resourceId: input.resourceId }),
       now: now.getTime(),
     },
+    input.signal,
   );
   return { authenticated: true, session, authorization };
 }
