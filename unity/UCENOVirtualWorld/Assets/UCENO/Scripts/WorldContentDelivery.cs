@@ -63,11 +63,6 @@ namespace UCENO.VirtualWorld
 
         public bool IsInitialized => initialized;
 
-        private IEnumerator Start()
-        {
-            yield return InitializeRoutine(null);
-        }
-
         public void EnsureContent(string label, Action<bool, string> completed = null)
         {
             if (string.IsNullOrWhiteSpace(label))
