@@ -114,3 +114,68 @@ test("HTTP authorization releases its lease after PostgreSQL cancels the active 
     await sql.end({ timeout: 2 });
   }
 });
+
+test("HTTP deadline retains its concurrency lease until PostgreSQL cancels the active query", {
+  skip: !process.env.TEST_DATABASE_URL,
+}, async () => {
+  const sql = createAgentAuthorizationSqlPool(process.env.TEST_DATABASE_URL);
+  let releaseCount = 0;
+  let authorizationStartedAt = 0;
+  const server = createServer((req, res) => {
+    void createAgentAuthorizationHttpHandler({
+      enabled: true,
+      sessionSecret: "s".repeat(48),
+      rateLimiter: { allow: () => true },
+      concurrencyLimiter: {
+        acquire: async () => async () => { releaseCount += 1; },
+      },
+      authorizationTimeoutMs: 1_000,
+      authorize: async () => {
+        authorizationStartedAt = Date.now();
+        await sql`SELECT pg_sleep(8)`;
+        return {
+          authenticated: true,
+          session: {},
+          authorization: { decision: { allowed: true, code: "authorized" } },
+        };
+      },
+    })(req, res);
+  });
+  await new Promise((resolve, reject) => {
+    server.once("error", reject);
+    server.listen(0, "127.0.0.1", resolve);
+  });
+
+  try {
+    const address = server.address();
+    const response = await fetch(`http://127.0.0.1:${address.port}`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        assertion: "signed-social-assertion",
+        grantId: "grant-123",
+        agentId: "agent-123",
+        capability: "world.read",
+        worldId: "world-123",
+      }),
+    });
+
+    assert.equal(response.status, 504, "the HTTP deadline must respond before the database query finishes");
+    assert.deepEqual(await response.json(), { error: "agent_authorization_timeout" });
+    assert.ok(authorizationStartedAt > 0, "authorization query must have started");
+    assert.equal(releaseCount, 0, "the concurrency lease must remain held after the HTTP timeout response");
+
+    const waitStartedAt = Date.now();
+    while (releaseCount === 0 && Date.now() - waitStartedAt < 7_500) await delay(50);
+    assert.equal(releaseCount, 1, "the lease must release after PostgreSQL cancels the query");
+    const elapsedMs = Date.now() - authorizationStartedAt;
+    assert.ok(elapsedMs >= 4_500, `database cancellation occurred too early: ${elapsedMs}ms`);
+    assert.ok(elapsedMs < 7_500, `database cancellation exceeded its expected bound: ${elapsedMs}ms`);
+
+    const rows = await sql`SELECT 1 AS healthy`;
+    assert.equal(rows[0].healthy, 1, "the authorization pool must remain usable after cancellation");
+  } finally {
+    await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
+    await sql.end({ timeout: 2 });
+  }
+});
