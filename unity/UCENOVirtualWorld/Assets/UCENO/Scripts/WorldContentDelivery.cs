@@ -41,6 +41,8 @@ namespace UCENO.VirtualWorld
             new Dictionary<string, AsyncOperationHandle<IList<UnityEngine.Object>>>(StringComparer.Ordinal);
         private readonly Dictionary<string, AsyncOperationHandle<long>> pendingSizeHandles =
             new Dictionary<string, AsyncOperationHandle<long>>(StringComparer.Ordinal);
+        private readonly Dictionary<string, AsyncOperationHandle<IResourceLocator>> pendingCatalogHandles =
+            new Dictionary<string, AsyncOperationHandle<IResourceLocator>>(StringComparer.Ordinal);
         private readonly Dictionary<string, AsyncOperationHandle<IList<IResourceLocation>>> pendingLocationHandles =
             new Dictionary<string, AsyncOperationHandle<IList<IResourceLocation>>>(StringComparer.Ordinal);
         private readonly Dictionary<string, AsyncOperationHandle> pendingDependencyHandles =
@@ -265,6 +267,8 @@ namespace UCENO.VirtualWorld
                 ReleaseHandleAfterCompletion(handle);
             foreach (AsyncOperationHandle<long> handle in pendingSizeHandles.Values)
                 ReleaseHandleAfterCompletion(handle);
+            foreach (AsyncOperationHandle<IResourceLocator> handle in pendingCatalogHandles.Values)
+                ReleaseHandleAfterCompletion(handle);
             foreach (AsyncOperationHandle<IList<IResourceLocation>> handle in pendingLocationHandles.Values)
                 ReleaseHandleAfterCompletion(handle);
             foreach (AsyncOperationHandle handle in pendingDependencyHandles.Values)
@@ -299,6 +303,7 @@ namespace UCENO.VirtualWorld
             }
             pendingLoadHandles.Clear();
             pendingSizeHandles.Clear();
+            pendingCatalogHandles.Clear();
             pendingDependencyHandles.Clear();
             residentHandles.Clear();
             residentSceneHandles.Clear();
@@ -390,7 +395,9 @@ namespace UCENO.VirtualWorld
 
                 AsyncOperationHandle<IResourceLocator> catalog =
                     Addressables.LoadContentCatalogAsync(catalogUrl, false);
+                pendingCatalogHandles[catalogUrl] = catalog;
                 yield return catalog;
+                pendingCatalogHandles.Remove(catalogUrl);
                 bool catalogLoaded = catalog.Status == AsyncOperationStatus.Succeeded;
                 // The locator remains registered with Addressables after the
                 // operation handle is released; retaining this handle leaks one
