@@ -415,7 +415,29 @@ namespace UCENO.VirtualWorld
                 {
                     loadingRemoteCatalogs.Add(catalogUrl);
                     AsyncOperationHandle<IResourceLocator> catalog =
-                        Addressables.LoadContentCatalogAsync(catalogUrl, false);
+                        default(AsyncOperationHandle<IResourceLocator>);
+                    Exception catalogStartException = null;
+                    try
+                    {
+                        catalog = Addressables.LoadContentCatalogAsync(catalogUrl, false);
+                    }
+                    catch (Exception exception)
+                    {
+                        catalogStartException = exception;
+                    }
+
+                    // Addressables can reject an operation before returning a
+                    // handle. Always clear the shared in-flight marker so another
+                    // delivery instance or a later retry cannot wait forever.
+                    if (catalogStartException != null || !catalog.IsValid())
+                    {
+                        loadingRemoteCatalogs.Remove(catalogUrl);
+                        initializing = false;
+                        StatusChanged?.Invoke("World content catalog could not be started.");
+                        completed?.Invoke(false, "Remote catalog load could not be started.");
+                        yield break;
+                    }
+
                     catalog.Completed += operation =>
                     {
                         if (operation.Status == AsyncOperationStatus.Succeeded)
