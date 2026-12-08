@@ -137,7 +137,7 @@ def download_candidate(
             "provider": candidate.get("provider"),
             "title": candidate.get("title"),
             "license_claim": candidate.get("license"),
-            "license_evidence_url": candidate.get("license_url"),
+            "license_evidence_url": license_evidence_url,
             "source_page_url": source_url,
             "download_url": download_url,
             "final_url": final_url,
