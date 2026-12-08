@@ -196,9 +196,11 @@ for token in (
     require(token in speech_timeline, "audio-to-viseme DSP timeline adapter is missing: " + token)
 require("AvatarVisemeCoarticulation.cs" in conversation_project,
         "deterministic harness must compile the production viseme coarticulation evaluator")
-for token in ("AvatarVisemeKeyframe", "AvatarVisemeBlend", "TryEvaluate(", "transitionSeconds", "dspTime", "previous.Weight * (1f - eased)", "next.Weight * eased", "double.IsNaN", "double.IsInfinity"):
+for token in ("AvatarVisemeKeyframe", "AvatarVisemeBlend", "TryEvaluate(", "transitionSeconds", "dspTime", "dspTime < keyframes[0].DspTime", "previous.Weight * (1f - eased)", "next.Weight * eased", "double.IsNaN", "double.IsInfinity"):
     require(token in coarticulation, "DSP viseme coarticulation evaluator is missing: " + token)
 require("VisemeCoarticulationUsesAudioDspTime" in conversation_tests and
+        "VisemeCoarticulationRemainsSilentBeforeScheduledStart" in conversation_tests and
+        "SchedulerSnapshotsSubmittedVisemeTimeline" in conversation_tests and
         "VisemeCoarticulationRejectsMalformedTimelines" in conversation_tests and
         "SchedulerAppliesCoarticulatedTimelineOnDspClock" in conversation_tests and
         "SchedulerResetInvalidatesCoarticulatedTimeline" in conversation_tests and
