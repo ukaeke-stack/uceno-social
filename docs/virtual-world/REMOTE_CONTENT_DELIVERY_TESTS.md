@@ -59,6 +59,7 @@
 
 ## Offline bootstrap and remote-content isolation
 
+- [ ] Launch the app without opening a world-content destination; confirm no remote catalog request starts during local login/bootstrap. Trigger a city/district/home/event content request and confirm catalog initialization begins on demand.
 - [ ] Start a clean Android install with airplane mode enabled; confirm the login/bootstrap scene and locally bundled essential UI remain usable without waiting for the remote world catalog.
 - [ ] Start the app with airplane mode enabled after a successful online install; confirm app startup remains available even when remote catalog initialization fails.
 - [ ] Confirm offline startup failure is reported as a world-content availability state, not as a fatal application/bootstrap error.
