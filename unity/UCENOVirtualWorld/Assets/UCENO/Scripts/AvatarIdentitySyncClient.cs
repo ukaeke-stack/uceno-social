@@ -86,10 +86,19 @@ namespace UCENO.VirtualWorld
         public void Initialize(WorldSessionClient worldSession)
         {
             session = worldSession;
+
+            // A session can be replaced after sign-out/account switching. Never
+            // expose the previous account's cached identity or catalogue.
             hasLoaded = false;
+            availableCharacters = Array.Empty<AvatarCharacterOption>();
+            selectedCharacterId = string.Empty;
+            identityVersion = 0;
+            HasSaveConflict = false;
+            HasUnavailableSelection = false;
             SaveStatus = session != null && session.IsAuthenticated
                 ? "Avatar identity ready to load."
                 : "Sign in to load the account avatar.";
+            IdentityChanged?.Invoke();
         }
 
         public void Load(Action<bool, string> completed = null)
