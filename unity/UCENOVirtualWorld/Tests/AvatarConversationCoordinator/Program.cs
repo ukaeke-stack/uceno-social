@@ -80,6 +80,9 @@ static class Tests
         SchedulerResetInvalidatesCoarticulatedTimeline();
         SchedulerSnapshotsSubmittedVisemeTimeline();
         CoarticulatedTimelineOwnsVisemeSubmissionExclusively();
+        AudioPacketValidationAndPayloadIsolation();
+        AudioPacketQueueEnforcesPacketAndByteBounds();
+        AudioPacketQueueTracksGapsAndRejectsReplay();
         Console.WriteLine($"RESULT: {passed} deterministic coordinator tests passed.");
         return 0;
     }
@@ -660,4 +663,89 @@ static class Tests
         Assert(c.State == AvatarConversationState.Closed, "late callback cannot revive a closed session");
         Pass(nameof(TeardownIsIdempotent));
     }
+
+    private static AvatarRealtimeAudioPacket MakeAudioPacket(long sequence, string stream = "stream-A", int payloadBytes = 640)
+    {
+        var payload = new byte[payloadBytes];
+        AvatarRealtimeAudioPacket packet;
+        Assert(AvatarRealtimeAudioPacket.TryCreate(
+            "session-A", stream, null, sequence, AvatarAudioDirection.Input,
+            AvatarAudioCodec.Pcm16, AvatarAudioSampleFormat.Signed16,
+            16000, 1, 20, payload, 1024, out packet), "valid PCM packet should be accepted");
+        return packet;
+    }
+
+    private static void AudioPacketValidationAndPayloadIsolation()
+    {
+        var original = new byte[640];
+        original[0] = 12;
+        AvatarRealtimeAudioPacket packet;
+        Assert(AvatarRealtimeAudioPacket.TryCreate(
+            "session-A", "stream-A", "utterance-A", 0, AvatarAudioDirection.Output,
+            AvatarAudioCodec.Pcm16, AvatarAudioSampleFormat.Signed16,
+            16000, 1, 20, original, 1024, out packet), "valid output packet accepted");
+        original[0] = 99;
+        Assert(packet.CopyPayload()[0] == 12, "packet snapshots caller payload");
+        var exposed = packet.CopyPayload();
+        exposed[0] = 77;
+        Assert(packet.CopyPayload()[0] == 12, "payload accessor returns an isolated copy");
+
+        Assert(!AvatarRealtimeAudioPacket.TryCreate(
+            "session-A", "stream-A", null, 0, AvatarAudioDirection.Output,
+            AvatarAudioCodec.Pcm16, AvatarAudioSampleFormat.Signed16,
+            16000, 1, 20, new byte[640], 1024, out _),
+            "output packet without utterance is rejected");
+        Assert(!AvatarRealtimeAudioPacket.TryCreate(
+            "session-A", "stream-A", null, 0, AvatarAudioDirection.Input,
+            AvatarAudioCodec.Pcm16, AvatarAudioSampleFormat.Float32,
+            16000, 1, 20, new byte[640], 1024, out _),
+            "codec and sample-format mismatch is rejected");
+        Assert(!AvatarRealtimeAudioPacket.TryCreate(
+            "session-A", "stream-A", null, 0, AvatarAudioDirection.Input,
+            AvatarAudioCodec.Pcm16, AvatarAudioSampleFormat.Signed16,
+            16000, 1, 20, new byte[639], 1024, out _),
+            "PCM payload length mismatch is rejected");
+        Assert(!AvatarRealtimeAudioPacket.TryCreate(
+            "session-A", "stream-A", null, 0, AvatarAudioDirection.Input,
+            AvatarAudioCodec.Pcm16, AvatarAudioSampleFormat.Signed16,
+            16000, 1, 20, new byte[640], 639, out _),
+            "oversized payload is rejected");
+        Pass(nameof(AudioPacketValidationAndPayloadIsolation));
+    }
+
+    private static void AudioPacketQueueEnforcesPacketAndByteBounds()
+    {
+        var queue = new AvatarRealtimeAudioPacketBuffer(2, 1000);
+        Assert(queue.TryEnqueue(MakeAudioPacket(0)), "first packet enqueued");
+        Assert(queue.TryEnqueue(MakeAudioPacket(1)), "second packet enqueued");
+        Assert(!queue.TryEnqueue(MakeAudioPacket(2)), "packet-count capacity rejects third packet");
+        Assert(queue.Count == 2 && queue.BufferedBytes == 1280,
+            "queue must never exceed configured packet/byte limits");
+        Assert(queue.TryDequeue(out var removed) && removed.Sequence == 0,
+            "dequeue returns oldest packet");
+        Assert(queue.BufferedBytes == 640, "dequeue releases byte budget");
+        Assert(queue.TryEnqueue(MakeAudioPacket(2)), "capacity becomes available after dequeue");
+
+        var byteBounded = new AvatarRealtimeAudioPacketBuffer(10, 1000);
+        Assert(byteBounded.TryEnqueue(MakeAudioPacket(0)), "packet fitting byte budget accepted");
+        Assert(!byteBounded.TryEnqueue(MakeAudioPacket(1)), "byte budget rejects packet before overflow");
+        Assert(byteBounded.BufferedBytes == 640, "rejected packet does not change byte accounting");
+        Pass(nameof(AudioPacketQueueEnforcesPacketAndByteBounds));
+    }
+
+    private static void AudioPacketQueueTracksGapsAndRejectsReplay()
+    {
+        var queue = new AvatarRealtimeAudioPacketBuffer(8, 8192);
+        Assert(queue.TryEnqueue(MakeAudioPacket(0)), "initial sequence accepted");
+        Assert(!queue.TryEnqueue(MakeAudioPacket(0)), "duplicate sequence rejected");
+        Assert(!queue.TryEnqueue(MakeAudioPacket(0, "stream-B", 640)) == false,
+            "new stream accepts an independent sequence zero");
+        Assert(queue.TryEnqueue(MakeAudioPacket(3)), "forward sequence accepted with detectable gap");
+        Assert(queue.SequenceGapCount == 2, "missing sequence count recorded without renumbering");
+        Assert(!queue.TryEnqueue(MakeAudioPacket(2)), "regressing sequence rejected");
+        queue.ForgetStream("session-A", "stream-A");
+        Assert(queue.TryEnqueue(MakeAudioPacket(0)), "disposed stream identity can be explicitly reset");
+        Pass(nameof(AudioPacketQueueTracksGapsAndRejectsReplay));
+    }
+
 }
