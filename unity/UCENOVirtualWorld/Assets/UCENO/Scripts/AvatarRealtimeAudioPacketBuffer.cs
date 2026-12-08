@@ -83,8 +83,9 @@ namespace UCENO.VirtualWorld
             if (codec == AvatarAudioCodec.Pcm16 || codec == AvatarAudioCodec.PcmFloat32)
             {
                 int bytesPerSample = codec == AvatarAudioCodec.Pcm16 ? 2 : 4;
-                long expected = (long)sampleRateHz * channels * bytesPerSample *
-                    durationMilliseconds / 1000;
+                long sampleFrameNumerator = (long)sampleRateHz * durationMilliseconds;
+                if (sampleFrameNumerator % 1000 != 0) return false;
+                long expected = sampleFrameNumerator / 1000 * channels * bytesPerSample;
                 if (expected <= 0 || expected != payload.Length) return false;
             }
 
@@ -145,11 +146,12 @@ namespace UCENO.VirtualWorld
                 if (lastSequenceByStream.TryGetValue(streamKey, out previous))
                 {
                     if (packet.Sequence <= previous) return false;
-                    if (packet.Sequence > previous + 1) sequenceGapCount += packet.Sequence - previous - 1;
+                    if (packet.Sequence - previous > 1)
+                        AddSequenceGaps(packet.Sequence - previous - 1);
                 }
                 else if (packet.Sequence > 0)
                 {
-                    sequenceGapCount += packet.Sequence;
+                    AddSequenceGaps(packet.Sequence);
                 }
 
                 lastSequenceByStream[streamKey] = packet.Sequence;
@@ -177,12 +179,43 @@ namespace UCENO.VirtualWorld
             }
         }
 
-        /// <summary>Forget sequence history only when the owning stream is definitively disposed.</summary>
+        private void AddSequenceGaps(long missing)
+        {
+            if (missing <= 0) return;
+            sequenceGapCount = sequenceGapCount > long.MaxValue - missing
+                ? long.MaxValue
+                : sequenceGapCount + missing;
+        }
+
+        /// <summary>
+        /// Dispose one stream's queued packets and sequence history. This is a
+        /// local buffer operation; the caller must cancel the remote stream separately.
+        /// </summary>
         public void ForgetStream(string sessionId, string streamId)
         {
             if (string.IsNullOrWhiteSpace(sessionId) || string.IsNullOrWhiteSpace(streamId))
                 return;
-            lock (gate) lastSequenceByStream.Remove(sessionId.Length + ":" + sessionId + streamId);
+
+            string key = sessionId.Length + ":" + sessionId + streamId;
+            lock (gate)
+            {
+                lastSequenceByStream.Remove(key);
+                int count = packets.Count;
+                for (int i = 0; i < count; i++)
+                {
+                    AvatarRealtimeAudioPacket queued = packets.Dequeue();
+                    if (string.Equals(queued.SessionId, sessionId, StringComparison.Ordinal) &&
+                        string.Equals(queued.StreamId, streamId, StringComparison.Ordinal))
+                    {
+                        bufferedBytes -= queued.PayloadLength;
+                        bufferedDurationMilliseconds -= queued.DurationMilliseconds;
+                    }
+                    else
+                    {
+                        packets.Enqueue(queued);
+                    }
+                }
+            }
         }
     }
 }
