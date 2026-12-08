@@ -2477,6 +2477,9 @@ process.on("SIGTERM", async () => {
       await serverClosed;
       while (pendingUpgradeHandlers.size > 0)
         await Promise.all([...pendingUpgradeHandlers]);
+      // An upgrade that began before shutdown may finish after the initial close
+      // signal. Close the final client set only after every upgrade task settles.
+      for (const socket of wss.clients) socket.close(1001, "server_shutdown");
       await Promise.all([...wss.clients].map(socket =>
         socket.readyState === WebSocket.CLOSED
           ? Promise.resolve()
