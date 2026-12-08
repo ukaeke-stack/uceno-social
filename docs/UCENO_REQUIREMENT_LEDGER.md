@@ -491,3 +491,10 @@
 - Shutdown is idempotent against repeated SIGTERM delivery. This change does not claim to drain asynchronous WebSocket upgrade handlers already in progress, nor does it add a forced-drain deadline; those remain explicit follow-up risks to test and address.
 - The code change is committed to draft PR #97. Exact-head CI is required before considering it validated; no local test run or live PostgreSQL shutdown test is claimed.
 - Authorization remains disabled. No production migration, secret, deployment, or APK change was made.
+
+
+### 2026-12-08 Plan 7 — track in-flight WebSocket upgrades during shutdown
+
+- Extended the shutdown drain to asynchronous WebSocket upgrade handlers. New upgrades are rejected once shutdown begins; already-started upgrade handlers are tracked and awaited alongside the HTTP server close callback before SQL pools are closed.
+- This closes the gap where upgraded sockets are detached from ordinary HTTP connection tracking and an upgrade handler could still be using PostgreSQL during pool shutdown.
+- The drain remains bounded only by the configured database/network operation timeouts; a separate hard shutdown deadline and forced socket termination policy are not yet implemented. Exact-head CI and targeted shutdown tests are still required.
