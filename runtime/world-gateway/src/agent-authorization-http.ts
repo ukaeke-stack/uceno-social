@@ -12,7 +12,6 @@ type HttpAuthorizationInput = Pick<
   "assertion" | "sessionSecret" | "grantId" | "agentId" | "capability" | "worldId" | "resourceId"
 > & { signal: AbortSignal };
 
-*/
 
 export interface AgentAuthorizationHttpOptions {
   enabled: boolean;
@@ -162,7 +161,9 @@ export function createAgentAuthorizationHttpHandler(options: AgentAuthorizationH
 
       // Normalize rejection so a late failure after the HTTP timeout is always
       // observed and cannot become an unhandled promise rejection.
+      const authorizationController = new AbortController();
       const authorizationWork = options.authorize({
+        signal: authorizationController.signal,
         assertion: body.assertion,
         sessionSecret: options.sessionSecret,
         grantId: body.grantId,
@@ -196,6 +197,7 @@ export function createAgentAuthorizationHttpHandler(options: AgentAuthorizationH
       }
 
       if (authorizationOutcome.kind === "lease_lost") {
+        authorizationController.abort(new Error("agent_authorization_lease_lost"));
         // The DB no longer confirms both admission rows. Stop trusting this
         // request's admission and retain local cleanup responsibility until
         // the still-running authorization promise settles.
@@ -209,6 +211,7 @@ export function createAgentAuthorizationHttpHandler(options: AgentAuthorizationH
       }
 
       if (authorizationOutcome.kind === "timed_out") {
+        authorizationController.abort(new Error("agent_authorization_timeout"));
         // The authorization pipeline does not yet expose cancellable database
         // operations. Keep the distributed lease until it really settles;
         // this bounds client wait time without allowing hidden work to escape
