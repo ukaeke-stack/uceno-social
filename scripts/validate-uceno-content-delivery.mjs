@@ -69,6 +69,7 @@ const checks = [
   ["Remote catalog is configurable", /remoteCatalogUrl/.test(delivery)],
   ["Remote catalog operation handle is explicitly released exactly once", /LoadContentCatalogAsync\(catalogUrl, false\)/.test(delivery) && /if \(catalog\.IsValid\(\)\) Addressables\.Release\(catalog\)/.test(delivery)],
   ["Pending remote catalog handles are retained and released safely if the component is destroyed during catalog loading", /pendingCatalogHandles\[catalogUrl\] = catalog/.test(delivery) && /foreach \(AsyncOperationHandle<IResourceLocator> handle in pendingCatalogHandles\.Values\)[\s\S]*?ReleaseHandleAfterCompletion\(handle\)/.test(delivery) && /pendingCatalogHandles\.Remove\(catalogUrl\)/.test(delivery)],
+  ["Pending Addressables initialization handles are released safely if the component is destroyed during startup", /pendingInitializationHandles\["addressables"\] = init/.test(delivery) && /foreach \(AsyncOperationHandle handle in pendingInitializationHandles\.Values\)[\s\S]*?ReleaseHandleAfterCompletion\(handle\)/.test(delivery) && /pendingInitializationHandles\.Remove\("addressables"\)/.test(delivery)],
   ["Remote catalog URLs reject plaintext HTTP and require HTTPS", /parsedCatalogUrl\.Scheme\s*!=\s*Uri\.UriSchemeHttps/.test(delivery) && /absolute HTTPS URL/.test(delivery)],
   ["Labeled assets are loaded into memory through Addressables", /LoadAssetsAsync<UnityEngine.Object>/.test(delivery)],
   ["Resident content uses reference-counted leases", /residencyReferences/.test(delivery) && /AcquireContent\(/.test(delivery)],
