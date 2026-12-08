@@ -48,7 +48,7 @@ The imported face must contain dedicated, non-conflicting channels. Do not reuse
 1. Import a commercially licensed full-body character with a facial rig and documented source.
 2. Confirm the face mesh exposes the required viseme, expression and blink channels.
 3. Add `AvatarFacialAnimationDriver` to the character root or a child in the same hierarchy.
-4. Implement a provider adapter that submits a complete bounded phoneme timeline through `SubmitVisemeTimeline` when timestamped audio is available; use `AvatarTimestampedFaceFrameScheduler` for discrete frames or `AvatarFaceFrameMailbox` only for latest-state handoff.
+4. Use `AvatarSpeechDspTimeline.SubmitVisemeChunk` to map provider-relative phoneme offsets and the scheduled audio duration onto the DSP clock, then submit the bounded timeline through `SubmitVisemeTimeline`; use `AvatarTimestampedFaceFrameScheduler` for discrete frames or `AvatarFaceFrameMailbox` only for latest-state handoff.
 5. Reset to Silence/Neutral when audio ends, is cancelled, the user interrupts, or the session disconnects.
 6. Profile blendshape updates with the Animator and crowd LOD system on Android.
 
@@ -57,7 +57,7 @@ The imported face must contain dedicated, non-conflicting channels. Do not reuse
 - This is a facial animation input sink, not a conversational AI implementation.
 - No live AI provider, speech recognition, speech synthesis, streaming audio, barge-in or viseme source is connected yet.
 - Blendshape names are best-effort aliases; production assets need explicit rig validation and visual tuning.
-- The DSP-time evaluator is now wired through the timestamp scheduler into two-channel facial blendshape application, with exclusive ownership, scheduled-audio-end release and generation-reset handling covered by deterministic harness tests. A live speech provider, audio source and imported face rig are still not connected or validated.
+- The DSP-time evaluator is wired through the timestamp scheduler into two-channel facial blendshape application. `AvatarSpeechDspTimeline.SubmitVisemeChunk` now maps provider-relative phoneme cues and audio duration onto that scheduler; deterministic tests cover the adapter path, malformed input rejection, pre-start silence, snapshot isolation, exclusive ownership, scheduled-audio-end release and generation reset. A live speech provider, audio source and imported face rig are still not connected or validated.
 - The current code has not been compiled in Unity or profiled on a physical Android device.
 
 ## Coarticulation implementation status
