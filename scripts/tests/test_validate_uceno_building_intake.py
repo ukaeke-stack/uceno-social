@@ -121,6 +121,22 @@ class BuildingIntakeTests(unittest.TestCase):
             errors = validate_candidate(item, root)
             self.assertTrue(any("do not match" in error for error in errors))
 
+    def test_accepts_embedded_png_and_jpeg_with_matching_signatures(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for mime, payload in (
+                ("image/png", "iVBORw0KGgo="),
+                ("image/jpeg", "/9j/"),
+            ):
+                blob = make_glb(images=[{"uri": f"data:{mime};base64,{payload}"}])
+                (root / "house.glb").write_bytes(blob)
+                item = candidate(
+                    state="downloaded_verified",
+                    file={"path": "house.glb", "bytes": len(blob), "sha256": hashlib.sha256(blob).hexdigest()},
+                    technical={"dimensions_m": [12, 8, 6], "polygon_count": 12000},
+                )
+                self.assertEqual(validate_candidate(item, root), [])
+
     def test_rejects_buffer_view_image_without_mime_type(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
