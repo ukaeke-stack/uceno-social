@@ -139,6 +139,12 @@ class DownloadQuarantineTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "allowlist"):
                 download_candidate(item, Path(tmp), fake_factory(valid_glb()))
 
+    def test_rejects_nonstandard_https_download_port(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            item = candidate(download_url="https://tevy.dev:8443/models/house/v1/lod0.glb")
+            with self.assertRaisesRegex(ValueError, "standard HTTPS port"):
+                download_candidate(item, Path(tmp), fake_factory(valid_glb()))
+
     def test_rejects_missing_license_evidence_url(self):
         with tempfile.TemporaryDirectory() as tmp:
             item = candidate(license_url=None)
@@ -174,6 +180,12 @@ class DownloadQuarantineTests(unittest.TestCase):
         request = type("Request", (), {"full_url": "https://tevy.dev/model.glb"})()
         with self.assertRaisesRegex(ValueError, "redirect left"):
             handler.redirect_request(request, None, 302, "Found", {}, "https://evil.example/model.glb")
+
+    def test_redirect_handler_rejects_nonstandard_https_port(self):
+        handler = SameHostHTTPSRedirectHandler("tevy.dev")
+        request = type("Request", (), {"full_url": "https://tevy.dev/model.glb"})()
+        with self.assertRaisesRegex(ValueError, "redirect left"):
+            handler.redirect_request(request, None, 302, "Found", {}, "https://tevy.dev:8443/model.glb")
 
 
 if __name__ == "__main__":
