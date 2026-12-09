@@ -138,7 +138,7 @@ FOR EACH ROW EXECUTE FUNCTION enforce_virtual_ad_creative_duration();
 CREATE OR REPLACE FUNCTION enforce_virtual_ad_campaign_category_change()
 RETURNS trigger
 LANGUAGE plpgsql
-AS $
+AS $$
 DECLARE
   creative_duration INTEGER;
   duration_limit INTEGER;
@@ -166,7 +166,7 @@ BEGIN
   END LOOP;
   RETURN NEW;
 END;
-$;
+$$;
 DROP TRIGGER IF EXISTS virtual_ad_campaign_category_guard ON virtual_ad_campaigns;
 CREATE TRIGGER virtual_ad_campaign_category_guard
 BEFORE UPDATE OF advertiser_category ON virtual_ad_campaigns
