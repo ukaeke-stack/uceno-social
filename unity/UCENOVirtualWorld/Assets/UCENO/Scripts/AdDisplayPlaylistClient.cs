@@ -6,6 +6,7 @@ using UnityEngine;
 using UnityEngine.Networking;
 using UnityEngine.UI;
 using UnityEngine.Video;
+using UCENO.VirtualWorld;
 
 /// <summary>
 /// Fetches the currently servable playlist for one registered city display and
@@ -45,6 +46,7 @@ public sealed class AdDisplayPlaylistClient : MonoBehaviour
     [SerializeField] private string displayKey;
     [SerializeField] private string worldId;
     [SerializeField] private string cityId;
+    [SerializeField] private WorldSessionClient worldSession;
 
     [Header("Display components")]
     [SerializeField] private RawImage imageSurface;
@@ -189,7 +191,8 @@ public sealed class AdDisplayPlaylistClient : MonoBehaviour
     private IEnumerator FetchPlaylist()
     {
         if (string.IsNullOrWhiteSpace(apiBaseUrl) || string.IsNullOrWhiteSpace(displayKey) ||
-            string.IsNullOrWhiteSpace(worldId) || string.IsNullOrWhiteSpace(cityId))
+            string.IsNullOrWhiteSpace(worldId) || string.IsNullOrWhiteSpace(cityId) ||
+            worldSession == null || !worldSession.IsAuthenticated || worldSession.WorldId != worldId)
         {
             playlist = Array.Empty<PlaylistItem>();
             yield break;
@@ -200,6 +203,7 @@ public sealed class AdDisplayPlaylistClient : MonoBehaviour
             UnityWebRequest.EscapeURL(worldId) + "&city=" + UnityWebRequest.EscapeURL(cityId);
         using (var request = UnityWebRequest.Get(url))
         {
+            request.SetRequestHeader("Authorization", "Bearer " + worldSession.AccessToken);
             request.timeout = 15;
             yield return request.SendWebRequest();
             if (request.result != UnityWebRequest.Result.Success)
@@ -285,7 +289,8 @@ public sealed class AdDisplayPlaylistClient : MonoBehaviour
     private IEnumerator RecordPlaybackEvent(PlaylistItem item, string eventType)
     {
         if (item == null || string.IsNullOrWhiteSpace(apiBaseUrl) ||
-            string.IsNullOrWhiteSpace(displayKey) || string.IsNullOrWhiteSpace(item.bookingId))
+            string.IsNullOrWhiteSpace(displayKey) || string.IsNullOrWhiteSpace(item.bookingId) ||
+            worldSession == null || !worldSession.IsAuthenticated)
             yield break;
 
         var payload = new PlaybackEventPayload
@@ -305,6 +310,7 @@ public sealed class AdDisplayPlaylistClient : MonoBehaviour
             request.uploadHandler = new UploadHandlerRaw(bytes);
             request.downloadHandler = new DownloadHandlerBuffer();
             request.SetRequestHeader("Content-Type", "application/json");
+            request.SetRequestHeader("Authorization", "Bearer " + worldSession.AccessToken);
             request.timeout = 10;
             yield return request.SendWebRequest();
             if (request.result != UnityWebRequest.Result.Success)
