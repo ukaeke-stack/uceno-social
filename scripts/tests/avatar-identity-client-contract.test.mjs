@@ -50,3 +50,22 @@ test("the identity client does not invent local prefab fallbacks or persist bear
   assert.doesNotMatch(source, /PlayerPrefs/);
   assert.doesNotMatch(source, /File\.WriteAllText/);
 });
+
+
+test("session replacement invalidates in-flight avatar identity requests", () => {
+  assert.match(source, /private int sessionGeneration/);
+  const initialize = source.match(/public void Initialize\(WorldSessionClient worldSession\)[\\s\\S]*?\\n        }/);
+  assert.ok(initialize, "Initialize method must exist");
+  assert.match(initialize[0], /sessionGeneration\+\+/);
+  assert.match(initialize[0], /loading = false/);
+  assert.match(initialize[0], /saving = false/);
+  assert.match(source, /LoadRoutine\(WorldSessionClient requestSession, int generation/);
+  assert.match(source, /SaveRoutine\(WorldSessionClient requestSession, int generation/);
+  assert.match(source, /generation != sessionGeneration \|\| requestSession != session/);
+});
+
+test("in-flight identity requests use the session snapshot they were started with", () => {
+  assert.match(source, /IdentityUrl\(requestSession\)/);
+  assert.match(source, /Bearer " \+ requestSession\.AccessToken/);
+  assert.match(source, /IdentityUrl\(WorldSessionClient requestSession\)/);
+});
