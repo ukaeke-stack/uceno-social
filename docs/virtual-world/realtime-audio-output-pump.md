@@ -1,0 +1,53 @@
+# UCENO Realtime Audio Output Pump
+
+Status: source implementation with deterministic fake-sink tests. No production decoder, audio device integration, provider, or Unity scene wiring is included.
+
+## Purpose
+
+The output pump connects validated output packets to a platform-owned playback boundary. It is intentionally provider-neutral and does not assume a codec implementation.
+
+## Ownership
+
+- `AvatarRealtimeAudioPacketBuffer`: immutable packet validation, per-stream sequence checks, bounded packet/byte/media-duration queue.
+- `AvatarRealtimeAudioOutputPump`: one active output session/stream/utterance, output-only packet admission, bounded per-tick scheduling, cancellation and fail-closed behaviour.
+- `IAvatarAudioPlaybackSink`: platform implementation responsible for decoding and scheduling actual audio. It must return the real DSP playback start time.
+- `ChunkScheduled`: emits the accepted packet and actual DSP start. A Unity-side adapter can use this event to submit the corresponding provider viseme cues through `AvatarSpeechDspTimeline.SubmitVisemeChunk`.
+
+## Safety and ordering
+
+1. The caller begins an utterance only after the authenticated gateway and conversation coordinator accept it.
+2. Packets must match the active session, stream, utterance and output direction.
+3. Packet sequence ordering and queue capacity are enforced by the bounded packet buffer.
+4. `Pump(maxPackets)` schedules no more than the caller's per-tick budget.
+5. No DSP time is inferred from packet arrival or provider timestamps. The sink's actual scheduled DSP start is the only emitted clock.
+6. A rejected chunk, thrown scheduling call, or non-finite/negative DSP start faults the output and cancels the utterance.
+7. Cancellation flushes the stream queue before asking the sink to cancel playback. Late packets cannot reopen the cancelled utterance.
+8. The pump contains no Unity API calls and is safe to exercise with a deterministic fake sink.
+
+## Deterministic tests
+
+The standalone .NET 8 harness now includes:
+- session and stream identity isolation;
+- byte, packet and media-duration bounds;
+- concurrent producer contention and accounting;
+- output-direction/session/utterance admission checks;
+- per-pump scheduling budget and propagation of the sink's DSP timestamps;
+- fail-closed handling of invalid DSP timestamps;
+- idempotent cancellation, queue flush and late-packet rejection.
+
+Run from the repository root:
+
+`dotnet run --project unity/UCENOVirtualWorld/Tests/RealtimeAudioPacketBuffer/RealtimeAudioPacketBuffer.Tests.csproj --configuration Release`
+
+## Not yet implemented
+
+- microphone capture or input transport;
+- PCM/Opus decoder;
+- Unity `AudioSource.PlayScheduled` sink;
+- Android audio-focus and route handling;
+- viseme cue transport/wiring from a real provider;
+- network jitter buffer, retransmission or congestion policy;
+- server-side stream authorization, consent, quotas and provider adapter;
+- Unity Editor compilation, real character/audio scene test and Android profiling.
+
+A passing fake-sink test validates control logic only. It does not establish audible playback, synchronized facial animation, production streaming, or release readiness.
