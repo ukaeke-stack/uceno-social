@@ -455,3 +455,15 @@ The account identity GET now preserves the stored character ID even if that cata
 - No Unity Editor compilation, character asset import, rig report, Addressables publication, production migration, deployment, or Virtual World APK/device test occurred.
 
 **Plan 6 remains IN PROGRESS.** The current actionable CI issue is a stale test expectation that has now been updated. Await fresh CI before proceeding to further integration changes; preserve the no-placeholder rule and keep branch reconciliation separate.
+
+
+## 2026-12-09 — latest-head CI verified; web build remains blocked
+
+- Refreshed PR #74. It remains open, draft and unmerged at head `27e1392136a7d5ca416a42404ebd0c596b35b3e5`.
+- Fresh pull-request workflows are now present for this exact head. The avatar-specific lint and avatar client-contract test steps both passed in UCENO CI. The focused API/utility unit-test step passed. Unity source validation, gateway build/fencing tests, gateway activity tests, world-entry source contract, humanoid animation source contract and Android shell APK compilation/upload also passed.
+- The full web build still fails on existing repository-wide lint errors. Observed failures include explicit `any` in moderation/user API routes and two issues in `app/world-entry/page.tsx` (a raw anchor to `/` and an unescaped apostrophe). These are not in the avatar implementation, but they block the required full build and downstream smoke checks. They must be fixed in their owning workstream; do not suppress the rules or misreport the build as passing.
+- Current branch comparison against `feature/uceno-unity-foundation`: 122 commits ahead and 22 behind, with diverged ancestry. PR #74 being marked mergeable does not resolve that divergence. PR #90 remains open and currently reported non-mergeable; do not merge either PR.
+- No Unity Editor compilation, imported production humanoid, generated rig capability manifest, committed Addressables settings/entries, selection-to-spawn runtime, migration application, production deployment or device acceptance was verified.
+- The Android debug APK produced by CI is the social app shell build; it is not proof that the Unity Virtual World avatar flow runs on device.
+
+**Plan 6 remains IN PROGRESS.** The avatar source-contract regression is cleared by fresh CI, but full repository build, branch synchronization, genuine character asset import, Addressables integration, spawn lifecycle and Unity/device acceptance remain open.
