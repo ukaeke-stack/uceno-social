@@ -91,11 +91,112 @@ static class PacketBufferTests
         Pass(nameof(ConcurrentProducersRespectHardBounds));
     }
 
+
+    private sealed class FakePlaybackSink : IAvatarAudioPlaybackSink
+    {
+        public int Scheduled;
+        public int Cancelled;
+        public int Stopped;
+        public bool Reject;
+        public double NextDspStart = 12.5d;
+
+        public bool TrySchedule(AvatarRealtimeAudioPacket packet, out double scheduledStartDspTime)
+        {
+            Scheduled++;
+            scheduledStartDspTime = NextDspStart;
+            NextDspStart += packet.DurationMilliseconds / 1000d;
+            return !Reject;
+        }
+
+        public void CancelUtterance(string sessionId, string utteranceId) { Cancelled++; }
+        public void StopSession(string sessionId) { Stopped++; }
+    }
+
+    private static AvatarRealtimeAudioPacket OutputPacket(
+        string session, string stream, string utterance, long sequence)
+    {
+        var bytes = new byte[640];
+        Check(AvatarRealtimeAudioPacket.TryCreate(
+            session, stream, utterance, sequence, AvatarAudioDirection.Output,
+            AvatarAudioCodec.Pcm16, AvatarAudioSampleFormat.Signed16,
+            16000, 1, 20, bytes, 1024, out var packet),
+            "valid output PCM packet should be created");
+        return packet;
+    }
+
+    private static void OutputPumpUsesSinkDspClockAndBounds()
+    {
+        var sink = new FakePlaybackSink();
+        var pump = new AvatarRealtimeAudioOutputPump(sink, 4, 4096, 80);
+        Check(pump.BeginUtterance("session-A", "stream-A", "utterance-A"),
+            "accepted utterance opens output pump");
+        Check(!pump.TryEnqueue(Packet("session-A", "stream-A", 0)),
+            "input-direction packet cannot enter output queue");
+        Check(!pump.TryEnqueue(OutputPacket("session-B", "stream-A", "utterance-A", 0)),
+            "foreign session packet rejected");
+        Check(!pump.TryEnqueue(OutputPacket("session-A", "stream-A", "other-utterance", 0)),
+            "foreign utterance packet rejected");
+        Check(pump.TryEnqueue(OutputPacket("session-A", "stream-A", "utterance-A", 0)),
+            "valid output chunk queued");
+        Check(pump.TryEnqueue(OutputPacket("session-A", "stream-A", "utterance-A", 1)),
+            "second valid output chunk queued");
+
+        var starts = new List<double>();
+        pump.ChunkScheduled += (_, dspStart) => starts.Add(dspStart);
+        Check(pump.Pump(1) == 1 && pump.Pump(8) == 1,
+            "pump obeys caller's per-tick scheduling budget");
+        Check(starts.Count == 2 && starts[0] == 12.5d &&
+              Math.Abs(starts[1] - 12.52d) < 0.000001d,
+            "published starts are the playback sink's actual DSP timestamps");
+        Check(sink.Scheduled == 2 && pump.ScheduledChunkCount == 2,
+            "successful chunks reconcile with playback sink");
+        Pass(nameof(OutputPumpUsesSinkDspClockAndBounds));
+    }
+
+    private static void OutputPumpFailsClosedOnInvalidPlaybackClock()
+    {
+        var sink = new FakePlaybackSink { NextDspStart = double.NaN };
+        var pump = new AvatarRealtimeAudioOutputPump(sink, 4, 4096);
+        Check(pump.BeginUtterance("session-A", "stream-A", "utterance-A"),
+            "utterance starts");
+        Check(pump.TryEnqueue(OutputPacket("session-A", "stream-A", "utterance-A", 0)),
+            "valid chunk queues");
+        Check(pump.Pump(1) == 0 && pump.State == AvatarAudioOutputState.Faulted,
+            "non-finite DSP clock faults output rather than fabricating a timestamp");
+        Check(sink.Cancelled == 1 && !string.IsNullOrEmpty(pump.LastError),
+            "fault cancels active utterance and records a bounded diagnostic");
+        Check(!pump.TryEnqueue(OutputPacket("session-A", "stream-A", "utterance-A", 1)),
+            "faulted pump rejects late output");
+        Pass(nameof(OutputPumpFailsClosedOnInvalidPlaybackClock));
+    }
+
+    private static void OutputCancellationIsIdempotentAndRejectsLateChunks()
+    {
+        var sink = new FakePlaybackSink();
+        var pump = new AvatarRealtimeAudioOutputPump(sink, 4, 4096);
+        Check(pump.BeginUtterance("session-A", "stream-A", "utterance-A"),
+            "utterance starts");
+        Check(pump.TryEnqueue(OutputPacket("session-A", "stream-A", "utterance-A", 0)),
+            "pending chunk queues");
+        pump.CancelUtterance();
+        pump.CancelUtterance();
+        Check(sink.Cancelled == 1 && pump.State == AvatarAudioOutputState.Closed,
+            "cancellation executes once and closes the output generation");
+        Check(!pump.TryEnqueue(OutputPacket("session-A", "stream-A", "utterance-A", 1)),
+            "late packet cannot revive cancelled utterance");
+        Check(pump.Pump(4) == 0 && sink.Scheduled == 0,
+            "queued audio is flushed before any playback scheduling");
+        Pass(nameof(OutputCancellationIsIdempotentAndRejectsLateChunks));
+    }
+
     public static int Main()
     {
         SessionAndStreamIdentityAreIsolated();
         DurationBudgetIsAtomic();
         ConcurrentProducersRespectHardBounds();
+        OutputPumpUsesSinkDspClockAndBounds();
+        OutputPumpFailsClosedOnInvalidPlaybackClock();
+        OutputCancellationIsIdempotentAndRejectsLateChunks();
         Console.WriteLine($"RESULT: {passed} realtime audio packet-buffer stress tests passed.");
         return 0;
     }
