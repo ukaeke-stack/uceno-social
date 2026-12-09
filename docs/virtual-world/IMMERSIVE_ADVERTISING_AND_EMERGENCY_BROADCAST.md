@@ -93,3 +93,19 @@ The live-video provider must use server-issued, short-lived publish/subscribe cr
 5. Do not mark an emergency broadcast as live until a provider room is created and its publish path is healthy.
 6. Do not claim advertising surfaces exist in a city until Unity scene objects, city manifests, display IDs and visual review are complete.
 7. Keep all changes on the dedicated Work Plan 20 branch until exact-head CI and review pass. Production migrations, deployment and APK/device testing remain separate approvals.
+
+## Native Unity authentication acceptance
+
+The billboard playlist and playback-event APIs are consumed by the native Unity client, not only by a browser. They therefore authenticate the short-lived bearer token returned by the world-entry exchange. They must not depend on the browser-only `uceno_session` cookie.
+
+Before enabling a display, verify:
+
+- [ ] A request without a bearer token is rejected.
+- [ ] Expired tokens, incorrect issuer/audience, malformed subject/world/instance IDs and unsupported client types are rejected.
+- [ ] A valid token for world A cannot request a playlist for world B.
+- [ ] Unpublished worlds, disabled/suspended users, blocked owner relationships and revoked private-world membership are rejected.
+- [ ] Playback events are accepted only for the booking, creative and display in the token's authenticated world.
+- [ ] The Unity client sends its current in-memory `WorldSessionClient.AccessToken` on playlist and event requests; it never writes the token to logs or persistent storage.
+- [ ] Token refresh updates the next playlist/event request without requiring a scene reload.
+
+These checks establish API authentication wiring only. They do not prove display placement, media delivery, live emergency-stream delivery or Android playback quality.
