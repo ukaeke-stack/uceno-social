@@ -24,7 +24,7 @@ export async function GET() {
   if (auth.response) return auth.response;
   try {
     const sql = getDb();
-    const [campaigns, disputes, creatives] = await Promise.all([
+    const [campaigns, disputes] = await Promise.all([
       sql`SELECT id, advertiser_user_id AS "advertiserUserId", name,
         creative_asset_key AS "creativeAssetKey", destination_url AS "destinationUrl",
         payment_source AS "paymentSource", budget_minor AS "budgetAmount",
@@ -39,8 +39,11 @@ export async function GET() {
         FROM virtual_marketplace_orders
         WHERE fulfillment_status = 'disputed'
           AND dispute_review_status IN ('pending','under_review')
-        ORDER BY disputed_at ASC LIMIT 100`,
-      sql`SELECT cr.id, cr.campaign_id AS "campaignId",
+        ORDER BY disputed_at ASC LIMIT 100`
+    ]);
+    let creatives: unknown[] = [];
+    try {
+      creatives = await sql`SELECT cr.id, cr.campaign_id AS "campaignId",
         c.advertiser_user_id AS "advertiserUserId", c.name AS "campaignName",
         cr.media_type AS "mediaType", cr.mime_type AS "mimeType",
         cr.duration_seconds AS "durationSeconds", cr.moderation_status AS "moderationStatus",
@@ -48,8 +51,10 @@ export async function GET() {
         FROM virtual_ad_creatives cr
         JOIN virtual_ad_campaigns c ON c.id = cr.campaign_id
         WHERE cr.moderation_status = 'pending'
-        ORDER BY cr.created_at ASC LIMIT 100`
-    ]);
+        ORDER BY cr.created_at ASC LIMIT 100`;
+    } catch (error) {
+      console.warn("Creative moderation queue unavailable until migration 040 is applied", error);
+    }
     return NextResponse.json({ campaigns, disputes, creatives }, {
       headers: { "Cache-Control": "no-store, private" }
     });
