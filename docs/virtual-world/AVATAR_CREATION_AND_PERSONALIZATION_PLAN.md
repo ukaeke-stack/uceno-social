@@ -467,3 +467,15 @@ The account identity GET now preserves the stored character ID even if that cata
 - The Android debug APK produced by CI is the social app shell build; it is not proof that the Unity Virtual World avatar flow runs on device.
 
 **Plan 6 remains IN PROGRESS.** The avatar source-contract regression is cleared by fresh CI, but full repository build, branch synchronization, genuine character asset import, Addressables integration, spawn lifecycle and Unity/device acceptance remain open.
+
+
+## 2026-12-09 — prevent stale account UI callbacks after session replacement
+
+- A second lifecycle review found that the previous generation guard protected stored identity state but still invoked the completion callback when an old GET/PUT returned after account switching. That callback could update a screen or controller now associated with the replacement account, despite the response itself being discarded.
+- Changed both stale-response branches to exit silently after detecting a generation/session mismatch. Reinitialization already resets the old loading/saving flags; the stale coroutine must not mutate the new session or notify potentially reused UI callbacks.
+- Added a source-contract regression test that checks both GET and PUT stale-response guards suppress completion callbacks.
+- Commits: `aa0d01b41722455eb05acfdef1d4a53e83689812` (client fix), `7ca8b75b1c1b07b92d3574e06dc8b5faa7ca93dd` (regression test).
+- The latest head has no workflow runs visible yet. The new test and change are not yet CI-verified. The previous head's avatar-specific lint and contract tests passed; full web build remained blocked by existing repository-wide lint errors.
+- No Unity Editor compile, genuine avatar asset import, Addressables publication, migration application, deployment, or device runtime validation was performed.
+
+**Plan 6 remains IN PROGRESS.** Session replacement now also suppresses callbacks from stale in-flight requests. Await fresh CI, then continue auditing the account identity-to-customization UI and spawn boundary without introducing local prefab fallbacks.
