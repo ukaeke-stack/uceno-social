@@ -51,10 +51,6 @@ export async function GET(request: NextRequest) {
       FROM virtual_emergency_broadcasts b
       JOIN virtual_emergency_broadcast_targets t ON t.broadcast_id = b.id
       WHERE b.status = 'live' AND t.city_id = ${city}
-        AND (t.district_id = '*' OR t.district_id = (
-          SELECT district_id FROM virtual_world_presence
-          WHERE user_id = ${session.id}::uuid LIMIT 1
-        ))
       ORDER BY b.starts_at DESC LIMIT 5
     `;
     const broadcasts = await Promise.all(rows.map(async row => ({
