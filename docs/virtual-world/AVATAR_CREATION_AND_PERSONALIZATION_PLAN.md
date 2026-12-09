@@ -479,3 +479,16 @@ The account identity GET now preserves the stored character ID even if that cata
 - No Unity Editor compile, genuine avatar asset import, Addressables publication, migration application, deployment, or device runtime validation was performed.
 
 **Plan 6 remains IN PROGRESS.** Session replacement now also suppresses callbacks from stale in-flight requests. Await fresh CI, then continue auditing the account identity-to-customization UI and spawn boundary without introducing local prefab fallbacks.
+
+
+## 2026-12-09 — connect approved character catalogue to the customization HUD
+
+- The creator HUD previously loaded and displayed the account's selected character ID but exposed no way to choose from the server catalogue. This left account identity persistence disconnected from an actual user-facing selection action.
+- Added a scrollable approved-character list to the HUD. It reads only `AvatarIdentitySyncClient.AvailableCharacters`, labels the current selection, and calls the existing optimistic-concurrency `Select` operation. Selection controls are disabled while identity requests are active or while a reversible appearance preview is open.
+- When the server catalogue is empty, the HUD states that no approved character assets are published; it does not manufacture entries. Empty-state panel sizing and missing display-name handling were also guarded.
+- Added an onboarding source-contract test for catalogue-backed selection and preview/request gating.
+- Commits: `4c7ab32c1c40edcb54aa0045f5483eca85f9af2f` (HUD selection UI), `a0a3163b14fa904b7e2373ba376087c3669a7806` (contract test), `e97adac453549a993368428ac6b94ca5ddbdc3f5` (layout/label guard).
+- No CI workflow is visible yet for the latest head. The selection UI and new contract assertion remain unverified until fresh CI and Unity Editor compilation.
+- This connects account selection to the creator interface, but does not spawn a humanoid. A real approved prefab, imported rig, versioned Addressables entry and explicit selection-to-spawn adapter remain required. No placeholders were added.
+
+**Plan 6 remains IN PROGRESS.** Next acceptance step: validate the new HUD contract and audit the runtime spawn boundary before implementing any spawn path.
