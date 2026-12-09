@@ -36,7 +36,7 @@ export async function POST(request: NextRequest) {
   try {
     const sql = getDb();
     const rows = await sql`
-      SELECT c.id, c.world_id AS "worldId", c.review_status AS "reviewStatus",
+      SELECT c.id, c.world_id AS "worldId", c.status AS "campaignStatus", c.review_status AS "reviewStatus",
         c.payment_verified_at AS "paymentVerifiedAt", cr.moderation_status AS "moderationStatus",
         cr.duration_seconds AS "durationSeconds", cr.media_type AS "mediaType",
         d.max_video_seconds AS "displayVideoLimit"
@@ -51,7 +51,7 @@ export async function POST(request: NextRequest) {
     `;
     const item = rows[0];
     if (!item) return NextResponse.json({ error: "Campaign, creative or enabled display not found" }, { status: 404 });
-    if (item.reviewStatus !== "approved" || !item.paymentVerifiedAt || item.moderationStatus !== "approved")
+    if (item.campaignStatus !== "active" || item.reviewStatus !== "approved" || !item.paymentVerifiedAt || item.moderationStatus !== "approved")
       return NextResponse.json({ error: "Booking requires campaign approval, verified payment and approved creative moderation" }, { status: 409 });
     if (item.mediaType === "video" && item.durationSeconds > item.displayVideoLimit)
       return NextResponse.json({ error: "Creative exceeds this display's video duration limit" }, { status: 400 });
@@ -61,12 +61,12 @@ export async function POST(request: NextRequest) {
          frequency_weight, max_plays_per_hour, exclusive_takeover, status)
       VALUES (${campaignId}::uuid, ${displayId}::uuid, ${creativeId}::uuid,
         ${startsAt.toISOString()}::timestamptz, ${endsAt.toISOString()}::timestamptz,
-        ${Number(frequencyWeight)}, ${Number(maxPlaysPerHour)}, ${exclusiveTakeover}, 'reserved')
+        ${Number(frequencyWeight)}, ${Number(maxPlaysPerHour)}, ${exclusiveTakeover}, 'active')
       RETURNING id, starts_at AS "startsAt", ends_at AS "endsAt",
         frequency_weight AS "frequencyWeight", max_plays_per_hour AS "maxPlaysPerHour",
         exclusive_takeover AS "exclusiveTakeover", status
     `;
-    return NextResponse.json({ booking: created[0], note: "Reserved scheduling record created. Activation remains server-controlled and requires verified payment and an approved campaign." }, { status: 201, headers: { "Cache-Control": "no-store, private" } });
+    return NextResponse.json({ booking: created[0], note: "Booking is scheduled. The playlist begins serving it only during the approved time window." }, { status: 201, headers: { "Cache-Control": "no-store, private" } });
   } catch (error) {
     const message = error instanceof Error ? error.message : "";
     if (message.includes("exclusive_ad_takeover_conflicts") || message.includes("23P01"))
