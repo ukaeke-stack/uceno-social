@@ -462,3 +462,13 @@
 - Added tests for rejection during drain, waiting for timed-out work, successful completion, and invalid drain timeout configuration.
 - This is bounded shutdown coordination, not a substitute for PostgreSQL statement deadlines or hard query cancellation. If the drain deadline expires, the process logs the condition and proceeds with bounded pool shutdown; outstanding database work may still be interrupted by process termination and its lease will expire naturally. Production authorization remains disabled pending the complete database execution/cancellation gate.
 - Changes are on `feature/uceno-agent-authorization-graceful-drain`, stacked on PR #111. Exact-head CI has not run yet; no production configuration or APK build was changed.
+
+
+### 2026-12-09 Plan 7 — PostgreSQL-side authorization statement deadlines
+
+- Separated authorization grant, consent, replay-consumption and audit queries onto a dedicated PostgreSQL pool. The shared world-gateway pool retains its existing execution policy; authorization timeouts cannot silently change simulation, relay, persistence or ownership queries.
+- Configured PostgreSQL startup parameters on the dedicated pool: `statement_timeout = 5000ms` and `idle_in_transaction_session_timeout = 5000ms`. PostgreSQL enforces the statement deadline server-side and cancels an overlong statement; the idle-transaction limit bounds abandoned transactions.
+- Confirmed the runtime dependency is `postgres@3.4.9`. This version does not expose the newer `query_timeout` or `AbortSignal` query API, so neither is used or claimed. The server-side statement deadline is the compatible execution bound for this dependency.
+- The authorization pool is closed on process fencing, startup/restore failure and SIGTERM shutdown. Authorization remains disabled in production.
+- Remaining limitations: these are per-statement limits, not one end-to-end database transaction budget; they do not guarantee cancellation if the network/proxy stops responding, and cooperative cancellation between authorization stages is still required. Verify that the production Neon connection path accepts both startup parameters and run live PostgreSQL timeout/cancellation tests before enabling the feature. No production migration, secret, deployment, provider execution or APK build was performed.
+- Source changes are on `feature/uceno-agent-postgres-statement-deadlines`, stacked on PR #112. Exact-head CI is pending.
