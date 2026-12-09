@@ -240,5 +240,62 @@ class DownloadQuarantineTests(unittest.TestCase):
             handler.redirect_request(request, None, 302, "Found", {}, "https://tevy.dev:8443/model.glb")
 
 
+
+    def test_rejects_duplicate_provider_lod0_records(self):
+        blob = valid_glb()
+        record = {"lod": 0, "path": "/models/house/v1/lod0.glb",
+                  "bytes": len(blob), "sha256": hashlib.sha256(blob).hexdigest()}
+        with tempfile.TemporaryDirectory() as tmp:
+            with self.assertRaisesRegex(ValueError, "exactly one LOD0"):
+                download_candidate(candidate(), Path(tmp), fake_factory(
+                    blob, metadata_override={"files": [record, record]}))
+
+    def test_rejects_missing_provider_sha256(self):
+        blob = valid_glb()
+        record = {"lod": 0, "path": "/models/house/v1/lod0.glb", "bytes": len(blob)}
+        with tempfile.TemporaryDirectory() as tmp:
+            with self.assertRaisesRegex(ValueError, "SHA-256"):
+                download_candidate(candidate(), Path(tmp), fake_factory(
+                    blob, metadata_override={"files": [record]}))
+
+    def test_rejects_malformed_provider_sha256(self):
+        blob = valid_glb()
+        record = {"lod": 0, "path": "/models/house/v1/lod0.glb",
+                  "bytes": len(blob), "sha256": "not-a-digest"}
+        with tempfile.TemporaryDirectory() as tmp:
+            with self.assertRaisesRegex(ValueError, "SHA-256"):
+                download_candidate(candidate(), Path(tmp), fake_factory(
+                    blob, metadata_override={"files": [record]}))
+
+    def test_rejects_provider_lod0_path_mismatch(self):
+        blob = valid_glb()
+        record = {"lod": 0, "path": "/models/house/v1/lod1.glb",
+                  "bytes": len(blob), "sha256": hashlib.sha256(blob).hexdigest()}
+        with tempfile.TemporaryDirectory() as tmp:
+            with self.assertRaisesRegex(ValueError, "path does not match"):
+                download_candidate(candidate(), Path(tmp), fake_factory(
+                    blob, metadata_override={"files": [record]}))
+
+    def test_rejects_metadata_url_for_another_model_slug(self):
+        blob = valid_glb()
+        with tempfile.TemporaryDirectory() as tmp:
+            with self.assertRaisesRegex(ValueError, "match the candidate model slug"):
+                download_candidate(candidate(metadata_url="https://tevy.dev/models/other.json"),
+                                  Path(tmp), fake_factory(blob))
+
+    def test_rejects_metadata_slug_mismatch(self):
+        blob = valid_glb()
+        with tempfile.TemporaryDirectory() as tmp:
+            with self.assertRaisesRegex(ValueError, "slug or pinned version"):
+                download_candidate(candidate(), Path(tmp), fake_factory(
+                    blob, metadata_override={"slug": "other"}))
+
+    def test_rejects_unsupported_provider_metadata_schema(self):
+        blob = valid_glb()
+        with tempfile.TemporaryDirectory() as tmp:
+            with self.assertRaisesRegex(ValueError, "schema is missing or unsupported"):
+                download_candidate(candidate(), Path(tmp), fake_factory(
+                    blob, metadata_override={"schema": 2}))
+
 if __name__ == "__main__":
     unittest.main()
