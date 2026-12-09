@@ -60,6 +60,7 @@ namespace UCENO.VirtualWorld
         public bool BeginUtterance(string acceptedSessionId, string outputStreamId, string assistantUtteranceId)
         {
             if (State == AvatarAudioOutputState.Active ||
+                State == AvatarAudioOutputState.Faulted ||
                 string.IsNullOrWhiteSpace(acceptedSessionId) || acceptedSessionId.Length > 128 ||
                 string.IsNullOrWhiteSpace(outputStreamId) || outputStreamId.Length > 128 ||
                 string.IsNullOrWhiteSpace(assistantUtteranceId) || assistantUtteranceId.Length > 128)
@@ -157,8 +158,18 @@ namespace UCENO.VirtualWorld
             string oldUtterance = utteranceId;
             State = AvatarAudioOutputState.Closed;
             buffer.ForgetStream(oldSession, oldStream);
-            playbackSink.CancelUtterance(oldSession, oldUtterance);
-            ClearIdentity();
+            try
+            {
+                playbackSink.CancelUtterance(oldSession, oldUtterance);
+            }
+            catch (Exception exception)
+            {
+                LastError = "Playback cancellation failed: " + exception.GetType().Name;
+            }
+            finally
+            {
+                ClearIdentity();
+            }
         }
 
         public void CloseSession()
@@ -170,7 +181,14 @@ namespace UCENO.VirtualWorld
             if (!string.IsNullOrEmpty(oldSession))
             {
                 if (!string.IsNullOrEmpty(oldStream)) buffer.ForgetStream(oldSession, oldStream);
-                playbackSink.StopSession(oldSession);
+                try
+                {
+                    playbackSink.StopSession(oldSession);
+                }
+                catch (Exception exception)
+                {
+                    LastError = "Playback session stop failed: " + exception.GetType().Name;
+                }
             }
             ClearIdentity();
         }
@@ -179,11 +197,21 @@ namespace UCENO.VirtualWorld
         {
             LastError = reason;
             State = AvatarAudioOutputState.Faulted;
-            if (!string.IsNullOrEmpty(sessionId))
-                playbackSink.CancelUtterance(sessionId, utteranceId);
             if (!string.IsNullOrEmpty(sessionId) && !string.IsNullOrEmpty(streamId))
                 buffer.ForgetStream(sessionId, streamId);
-            ClearIdentity();
+            try
+            {
+                if (!string.IsNullOrEmpty(sessionId))
+                    playbackSink.CancelUtterance(sessionId, utteranceId);
+            }
+            catch (Exception exception)
+            {
+                LastError += " Cancellation also failed: " + exception.GetType().Name;
+            }
+            finally
+            {
+                ClearIdentity();
+            }
         }
 
         private void ClearIdentity()
