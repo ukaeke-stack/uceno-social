@@ -54,7 +54,7 @@ test("the identity client does not invent local prefab fallbacks or persist bear
 
 test("session replacement invalidates in-flight avatar identity requests", () => {
   assert.match(source, /private int sessionGeneration/);
-  const initialize = source.match(/public void Initialize\(WorldSessionClient worldSession\)[\\s\\S]*?\\n        }/);
+  const initialize = source.match(/public void Initialize\(WorldSessionClient worldSession\)[\s\S]*?\n        }/);
   assert.ok(initialize, "Initialize method must exist");
   assert.match(initialize[0], /sessionGeneration\+\+/);
   assert.match(initialize[0], /loading = false/);
