@@ -63,7 +63,6 @@ export function createSharedAgentAuthorizationConcurrencyLimiter(
         }).finally(() => { renewalInFlight = null; });
       };
       const renewalTimer = setInterval(renew, renewalIntervalMs);
-      renewalTimer.unref?.();
 
       return async () => {
         if (released) return;
