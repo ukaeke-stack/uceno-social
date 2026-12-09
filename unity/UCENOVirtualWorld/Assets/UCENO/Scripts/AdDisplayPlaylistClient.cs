@@ -202,7 +202,11 @@ public sealed class AdDisplayPlaylistClient : MonoBehaviour
     {
         if (item == null || string.IsNullOrWhiteSpace(item.assetKey)) yield break;
         StopCurrentMedia();
-        if (audioPolicy != null) audioPolicy.SetViewed(displayViewed);
+        if (audioPolicy != null)
+        {
+            audioPolicy.SetViewed(displayViewed);
+            audioPolicy.SetCurrentAdHasAudio(item.hasAudio);
+        }
 
         var mediaUrl = ResolveAssetUrl(item.assetKey);
         if (string.IsNullOrEmpty(mediaUrl)) yield break;
@@ -225,6 +229,7 @@ public sealed class AdDisplayPlaylistClient : MonoBehaviour
             videoPlayer.Play();
             while (videoPlayer.isPlaying && !emergencyOverride) yield return null;
             videoPlayer.Stop();
+            if (audioPolicy != null) audioPolicy.UserRequestedMute();
         }
         else if (item.mediaType == "image")
         {
@@ -262,6 +267,10 @@ public sealed class AdDisplayPlaylistClient : MonoBehaviour
     private void StopCurrentMedia()
     {
         if (videoPlayer != null && videoPlayer.isPlaying) videoPlayer.Stop();
-        if (audioPolicy != null) audioPolicy.UserRequestedMute();
+        if (audioPolicy != null)
+        {
+            audioPolicy.UserRequestedMute();
+            audioPolicy.SetCurrentAdHasAudio(false);
+        }
     }
 }
