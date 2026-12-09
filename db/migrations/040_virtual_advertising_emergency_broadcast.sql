@@ -135,6 +135,43 @@ BEFORE INSERT OR UPDATE OF campaign_id, media_type, duration_seconds
 ON virtual_ad_creatives
 FOR EACH ROW EXECUTE FUNCTION enforce_virtual_ad_creative_duration();
 
+CREATE OR REPLACE FUNCTION enforce_virtual_ad_campaign_category_change()
+RETURNS trigger
+LANGUAGE plpgsql
+AS $
+DECLARE
+  creative_duration INTEGER;
+  duration_limit INTEGER;
+BEGIN
+  IF NEW.advertiser_category IS NOT DISTINCT FROM OLD.advertiser_category THEN
+    RETURN NEW;
+  END IF;
+  duration_limit := CASE NEW.advertiser_category
+    WHEN 'short_promo' THEN 30
+    WHEN 'standard_product' THEN 60
+    WHEN 'product_demo' THEN 90
+    WHEN 'service_explanation' THEN 90
+    WHEN 'premium_business' THEN 120
+    WHEN 'exclusive_takeover' THEN 180
+    ELSE 0
+  END;
+  FOR creative_duration IN
+    SELECT duration_seconds FROM virtual_ad_creatives
+    WHERE campaign_id = NEW.id AND media_type = 'video'
+  LOOP
+    IF creative_duration > duration_limit THEN
+      RAISE EXCEPTION 'campaign_category_change_would_invalidate_existing_video_creative'
+        USING ERRCODE = '23514';
+    END IF;
+  END LOOP;
+  RETURN NEW;
+END;
+$;
+DROP TRIGGER IF EXISTS virtual_ad_campaign_category_guard ON virtual_ad_campaigns;
+CREATE TRIGGER virtual_ad_campaign_category_guard
+BEFORE UPDATE OF advertiser_category ON virtual_ad_campaigns
+FOR EACH ROW EXECUTE FUNCTION enforce_virtual_ad_campaign_category_change();
+
 CREATE TABLE IF NOT EXISTS virtual_ad_display_bookings (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   campaign_id UUID NOT NULL REFERENCES virtual_ad_campaigns(id) ON DELETE CASCADE,
@@ -166,19 +203,28 @@ DECLARE
   display_world UUID;
   creative_campaign UUID;
   display_enabled BOOLEAN;
+  display_video_limit INTEGER;
+  creative_media_type TEXT;
+  creative_duration INTEGER;
 BEGIN
   SELECT world_id INTO campaign_world FROM virtual_ad_campaigns WHERE id = NEW.campaign_id;
   IF NOT FOUND THEN
     RAISE EXCEPTION 'ad_campaign_not_found' USING ERRCODE = '23503';
   END IF;
-  SELECT world_id, enabled INTO display_world, display_enabled
+  SELECT world_id, enabled, max_video_seconds
+    INTO display_world, display_enabled, display_video_limit
   FROM virtual_ad_displays WHERE id = NEW.display_id;
   IF NOT FOUND OR NOT display_enabled THEN
     RAISE EXCEPTION 'ad_display_not_enabled' USING ERRCODE = '23514';
   END IF;
-  SELECT campaign_id INTO creative_campaign FROM virtual_ad_creatives WHERE id = NEW.creative_id;
+  SELECT campaign_id, media_type, duration_seconds
+    INTO creative_campaign, creative_media_type, creative_duration
+  FROM virtual_ad_creatives WHERE id = NEW.creative_id;
   IF NOT FOUND OR creative_campaign IS DISTINCT FROM NEW.campaign_id THEN
     RAISE EXCEPTION 'ad_booking_creative_campaign_mismatch' USING ERRCODE = '23514';
+  END IF;
+  IF creative_media_type = 'video' AND creative_duration > display_video_limit THEN
+    RAISE EXCEPTION 'ad_video_exceeds_display_video_limit' USING ERRCODE = '23514';
   END IF;
   IF campaign_world IS NOT NULL AND campaign_world IS DISTINCT FROM display_world THEN
     RAISE EXCEPTION 'ad_campaign_world_must_match_display_world' USING ERRCODE = '23514';
