@@ -53,3 +53,59 @@ No PR merge, deployment, production migration, secret change, APK build, payment
 - Tevy catalogue diagnostics show a large rejection funnel: 1,311 non-building-category entries, 296 undersized/thin, 49 non-occupiable infrastructure and 35 unwanted-theme entries, plus city-specific relevance/theme filters. This is evidence that simply relaxing category/scale/theme checks would admit unsuitable assets; do not weaken them to inflate counts.
 - PR #51 current head ed3bb80deb051d962a99a4bfccdb7a90eac92266 has successful UCENO CI run 46282375025 (web production build and route/auth smoke checks passed; Android-shell job skipped).
 - Next asset action: investigate additional legal, texture-complete, full-building catalogues and improve city-specific query coverage for the five empty 3DAssets.dev cities. Preserve CC0, complete-building, scale, texture, LOD and city-theme gates. No model is promoted to a prefab until Unity import and visual review.
+
+
+---
+
+## Coordinator verification addendum — 2026-12-09
+
+This addendum supersedes older snapshot rows above where current repository evidence differs. It does not promote any requirement beyond the evidence below.
+
+### Selected workstream: 1 — nine-city asset acquisition and quality
+
+**Reason:** the nine-city imported-art gate is the largest product blocker and is upstream of meaningful Unity scene assembly, visual review and Addressables release. Before this run, repository inspection found no active asset-acquisition or candidate-download workflow; the latest whole-building intake runs were completed, so no concurrency-sensitive acquisition run was displaced.
+
+**Current verified intake state on branch `feature/work-plan-9-glb-structural-intake`:**
+
+- PR #92 head: `6e6575a19bc6025d06d51a3f83576010d14703fc`; draft, open, stacked on PR #84. Its dedicated whole-building intake run `48049817998` passed. This is policy/test validation, not proof that a model was downloaded.
+- Consolidated index: 21 candidate records (12 Tevy, 9 Rail Island), `prefab_count: 0`. All remain candidate-only, unassigned and not reviewed.
+- The 12 Tevy entries have pinned versioned LOD0 download URLs. The nine Rail Island entries do not currently expose `download_url` in the consolidated index and cannot be processed by the current downloader as indexed.
+- The manual quarantine download workflow exists, but no run of that workflow or resulting quarantine artifact was present in the latest 100 Actions runs inspected. No downloaded GLB or provenance manifest was verified in this run.
+- PR #92's description still reports an older inventory of 17 candidates (8 Tevy + 9 Rail Island); the checked-in consolidated index and Tevy source inventory now contain 21 (12 + 9). The Tevy register documentation was reconciled in this run to all 12 inventory entries, including published triangle counts, reported dimensions, LOD count and source page. These figures remain provider-reported.
+- The latest completed candidate-download/asset-intake workflow found was not a download: run `48049817998` (`UCENO whole-building asset intake`) passed on head `6e6575a19bc6025d06d51a3f83576010d14703fc`. It validates intake logic and tests only.
+
+**Requirement ledger update**
+
+| Requirement | Status after this run | Evidence | Blocker / dependency | Next action |
+|---|---|---|---|---|
+| Nine-city 108 imported whole-building prefabs, city manifests and full city-quality gate | **BLOCKED; candidate intake source implemented** | 21 candidate records; index explicitly reports zero prefabs. No download workflow run/artifact found. | Candidate downloads, independent rights/technical/visual review, city assignment, licensed Unity import, prefab and scene evidence all outstanding. | Execute one exact Tevy candidate download to quarantine; inspect the real artifact and provenance. Add pinned Rail Island download URLs only after provider download routes are verified. |
+| Tevy candidate register accuracy | **SOURCE/DOCUMENTATION UPDATED; CI PENDING** | Register now matches all 12 entries in `tevy-whole-building-candidates.json`. | Documentation change has not yet been checked by CI. | Verify PR checks on the resulting head. |
+| Rail Island candidate acquisition | **BLOCKED** | Nine candidate records exist; no indexed download URLs. | Verified downloadable model endpoints and asset-level licence evidence. | Validate provider download route and licence evidence before adding URLs or attempting acquisition. |
+| Unity import, city scene assembly, visual approval and Addressables publication | **BLOCKED / NOT VERIFIED** | No new Unity Editor, import, scene or publication evidence. | Licensed Unity workstation/runner and real downloaded candidate files; human visual approval. | Continue source-side work; do not count candidates as prefabs. |
+| WP11 remote catalog lifecycle | **SOURCE + CI VERIFIED at PR #104 head** | PR #104 head `10115c62c46c68ae174da3e7fe6cdbc4caea3470`; runs `48132141128` (World Gateway and Unity Client) and `48132140893` (content delivery source checks) both completed successfully. | Unity Editor/runtime and Android lifecycle tests remain unverified. | Continue with runtime acceptance when a licensed Unity environment is available. |
+| WP7 AI-agent transactional authorization / deadline chain | **SOURCE + SELECTED CI VERIFIED; review pending** | PRs #105–107 remain open/draft; PR #107 head `3362592f32e1ee21458ec9ce7abdb6a7183c57d6`. | End-to-end database/runtime and security review still required. | Inspect latest chain checks and transaction/lease invariants before further integration. |
+| WP19 cybersecurity and Social session revocation | **PARTIAL; CI / security verification pending** | Open PRs #87, #89 and #91; no merge/deployment. | Dependency advisory triage, complete scan evidence and integration review. | Inspect current security workflow outcomes and remediate confirmed findings. |
+
+### Concrete work completed this run
+
+- Updated `docs/virtual-world/tevy-building-candidate-register.md` to reconcile the documentation with the 12-entry source inventory. Commit: `8c3e55ac22dd26e293fef3b654dc49e867106a8a`.
+- No asset files, manifests, prefabs, approvals or Unity scenes were created.
+- No workflow was dispatched because the connected GitHub interface exposes repository/workflow reads and run-log operations but no workflow-dispatch action. The manual workflow is defined in `.github/workflows/uceno-building-candidate-download.yml`; this run could not invoke its `workflow_dispatch` input.
+- No PR was merged, no deployment or migration was performed, and no secrets, payments, escrow or APK workflows were changed.
+
+### Throughput accounting for this observed run
+
+- Scheduled run count observed in this ledger: **1** for 2026-12-09. Historical scheduled-run telemetry is incomplete; no earlier same-day run interval was available to add.
+- Observed start: **2026-12-09 07:50:39 UTC / 08:50:39 Africa/Lagos** (automation-provided).
+- Completion timestamp and elapsed wall-clock duration: **not exposed by this runtime**, so no duration is added to cumulative runtime.
+- Files changed: **1** (`docs/virtual-world/tevy-building-candidate-register.md`).
+- Commits: **1** (`8c3e55a`).
+- Tests added/changed/passed/failed in this run: **0 / 0 / 0 / 0**. No local repository checkout or workflow-dispatch capability was available.
+- CI workflows/jobs newly passed or failed in this run: **0 / 0**. Existing evidence rechecked: WP9 intake workflow passed on its existing head; WP11 source checks and gateway/client workflow passed on PR #104 head.
+- Requirements advanced: one documentation-accuracy requirement moved to source-updated / CI-pending. No asset, import, integration, release or device requirement advanced.
+- Defects corrected: stale Tevy register omitting four indexed candidates and stale eight-candidate count; PR #92 description remains stale and needs reconciliation.
+- Daily cumulative observed runtime: **not measurable yet**; this is the first run with an explicit start timestamp but no exposed completion timestamp. Do not infer continuous work.
+
+### Next milestone
+
+Obtain a real quarantined GLB and its generated provenance manifest from one exact Tevy candidate; independently inspect the file, checksum, embedded resources and structural validation result. Then determine whether the source is suitable for human visual review. This milestone still does not satisfy the 108-prefab gate. Preserve full city quality and the ten-city product vision.
