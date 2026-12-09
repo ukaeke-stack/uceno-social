@@ -443,3 +443,12 @@
 - Added HTTP regression tests proving the 504 response is returned, the lease remains held during late work, and the lease is released after the work settles; invalid timeout configuration is rejected.
 - This is a bounded client wait and safe concurrency-accounting improvement, NOT a hard execution kill. A database-side statement/transaction timeout and cancellation-aware store contract are still required before production activation. Reverse-proxy deadlines and shutdown/drain handling remain separate safeguards.
 - Changes are on the dedicated draft branch feature/uceno-agent-authorization-deadline; CI has not yet run on this new head. No production migrations, secrets, deployments or provider execution were changed. Authorization remains disabled.
+
+
+### 2026-12-09 Plan 7 — renew distributed authorization concurrency leases
+
+- Added automatic lease renewal while an authorization operation is still active. The shared limiter renews at a 30-second cadence against the existing 120-second lease TTL; renewal stops before the lease is released.
+- The PostgreSQL renewal updates only unexpired rows for the lease and succeeds only when both global and per-peer scope rows are present. Expired or partially missing leases are reported as renewal failures rather than silently treated as healthy.
+- Added deterministic timing-configuration validation and an adapter test proving active leases renew and stop renewing after release.
+- This reduces the risk that legitimate long-running work outlives its concurrency accounting window. It does not provide hard cancellation: database-side statement/transaction deadlines, cancellation propagation, bounded shutdown/drain, and operational alerting for renewal failures remain required. A database outage can still prevent renewal; the feature remains disabled until production prerequisites and failure behavior are verified.
+- Source changes are on `feature/uceno-agent-authorization-lease-renewal`, stacked on the unvalidated HTTP deadline PR #93. Exact-head CI has not run yet. No production migration, secret, deployment, provider execution or APK build was performed.
