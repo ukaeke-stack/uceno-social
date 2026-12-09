@@ -42,7 +42,7 @@ CREATE TABLE IF NOT EXISTS virtual_ad_displays (
 CREATE OR REPLACE FUNCTION enforce_virtual_ad_display_placement_verification()
 RETURNS trigger
 LANGUAGE plpgsql
-AS $
+AS $$
 BEGIN
   IF NEW.enabled = TRUE AND NEW.placement_verified_at IS NULL THEN
     RAISE EXCEPTION 'ad_display_requires_verified_scene_placement'
@@ -50,7 +50,7 @@ BEGIN
   END IF;
   RETURN NEW;
 END;
-$;
+$$;
 DROP TRIGGER IF EXISTS virtual_ad_display_placement_guard ON virtual_ad_displays;
 CREATE TRIGGER virtual_ad_display_placement_guard
 BEFORE INSERT OR UPDATE OF enabled, placement_verified_at
