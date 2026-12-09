@@ -45,6 +45,7 @@ namespace UCENO.VirtualWorld
         private AvatarCreatorSession creatorSession;
         private AvatarAppearanceProfile.Palette palette;
         private bool visible;
+        private Vector2 characterScroll;
         private GUIStyle titleStyle;
         private GUIStyle buttonStyle;
         private GUIStyle panelStyle;
@@ -131,7 +132,12 @@ namespace UCENO.VirtualWorld
             float conflictHeight = appearanceSync != null && appearanceSync.HasSaveConflict ? 72f * scale : 0f;
             float statusHeight = appearanceSync != null && !appearanceSync.HasSaveConflict ? 26f * scale : 0f;
             float identityHeight = identitySync != null ? 38f * scale : 0f;
-            float height = 66f * scale + rowHeight * 5f + 112f * scale + conflictHeight + statusHeight + identityHeight;
+            int characterCount = identitySync != null && identitySync.HasLoaded
+                ? identitySync.AvailableCharacters.Count : 0;
+            float characterHeight = characterCount > 0
+                ? (28f + Mathf.Min(characterCount, 4) * 34f) * scale : 0f;
+            float height = 66f * scale + rowHeight * 5f + 112f * scale +
+                conflictHeight + statusHeight + identityHeight + characterHeight;
             Rect panel = new Rect(12f, Screen.height - height - 18f, width, height);
 
             Color old = GUI.color;
@@ -155,6 +161,8 @@ namespace UCENO.VirtualWorld
                             : "ACCOUNT AVATAR: " + identitySync.SelectedCharacterId;
                 GUI.Label(new Rect(panel.x + 12f, y, width - 24f, 30f * scale), identityLabel, buttonStyle);
                 y += identityHeight;
+                if (identitySync.HasLoaded)
+                    DrawCharacterChoices(panel, ref y, scale);
             }
             DrawChoiceRow(panel, ref y, rowHeight, scale, "SKIN", SkinOptions, ref palette.skin, "skin");
             DrawChoiceRow(panel, ref y, rowHeight, scale, "HAIR", HairOptions, ref palette.hair, "hair");
@@ -198,6 +206,48 @@ namespace UCENO.VirtualWorld
                     GUI.Label(new Rect(panel.x + 12f, y + 82f * scale, width - 24f, 24f * scale),
                         appearanceSync.SaveStatus, buttonStyle);
             }
+        }
+
+
+        private void DrawCharacterChoices(Rect panel, ref float y, float scale)
+        {
+            int count = identitySync.AvailableCharacters.Count;
+            if (count == 0)
+            {
+                GUI.Label(new Rect(panel.x + 12f, y, panel.width - 24f, 26f * scale),
+                    "No approved character assets are published yet.", buttonStyle);
+                y += 28f * scale;
+                return;
+            }
+
+            GUI.Label(new Rect(panel.x + 12f, y, panel.width - 24f, 24f * scale),
+                "APPROVED CHARACTERS", titleStyle);
+            y += 25f * scale;
+
+            int visibleRows = Mathf.Min(count, 4);
+            float rowHeight = 32f * scale;
+            Rect viewport = new Rect(panel.x + 12f, y, panel.width - 24f, visibleRows * rowHeight);
+            Rect content = new Rect(0f, 0f, viewport.width - 18f, count * rowHeight);
+            characterScroll = GUI.BeginScrollView(viewport, characterScroll, content);
+
+            bool canSelect = !identitySync.IsLoading && !identitySync.IsSaving &&
+                (creatorSession == null || !creatorSession.IsActive);
+            bool previousEnabled = GUI.enabled;
+            GUI.enabled = previousEnabled && canSelect;
+            for (int i = 0; i < count; i++)
+            {
+                AvatarCharacterOption option = identitySync.AvailableCharacters[i];
+                if (option == null || string.IsNullOrWhiteSpace(option.characterId)) continue;
+                string label = string.Equals(identitySync.SelectedCharacterId, option.characterId,
+                    System.StringComparison.Ordinal)
+                    ? "✓ " + option.displayName + " (SELECTED)"
+                    : option.displayName;
+                if (GUI.Button(new Rect(0f, i * rowHeight, content.width, rowHeight - 3f * scale), label, buttonStyle))
+                    identitySync.Select(option.characterId);
+            }
+            GUI.enabled = previousEnabled;
+            GUI.EndScrollView();
+            y += viewport.height + 4f * scale;
         }
 
         private void DrawChoiceRow(Rect panel, ref float y, float rowHeight, float scale,
