@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { SignJWT } from "jose";
+import { SignJWT, jwtVerify } from "jose";
 import { randomUUID } from "node:crypto";
 import { notifyEmergencyBroadcast } from "@/lib/notifications";
 import { getDb } from "@/lib/db";
@@ -31,6 +31,39 @@ async function liveKitToken(identity: string, room: string, canPublish: boolean)
     .setNotBefore("0s").setExpirationTime("2h")
     .sign(new TextEncoder().encode(cfg.secret));
 }
+async function resolveViewer(request: NextRequest) {
+  const session = await readSession();
+  let userId = session?.id ?? null;
+  let worldId: string | null = null;
+  if (!userId) {
+    const header = request.headers.get("authorization") ?? "";
+    const match = /^Bearer ([A-Za-z0-9._-]+)$/.exec(header);
+    const secret = process.env.WORLD_TOKEN_SECRET;
+    if (!match || !secret || secret.length < 32) return null;
+    try {
+      const verified = await jwtVerify(match[1], new TextEncoder().encode(secret), {
+        algorithms: ["HS256"], issuer: "uceno-social", audience: "uceno-world-gateway"
+      });
+      if (typeof verified.payload.sub !== "string" || typeof verified.payload.world_id !== "string" ||
+          !UUID.test(verified.payload.sub) || !UUID.test(verified.payload.world_id)) return null;
+      userId = verified.payload.sub;
+      worldId = verified.payload.world_id;
+    } catch { return null; }
+  }
+  const sql = getDb();
+  const presence = await sql`
+    SELECT w.city_id AS "cityId"
+    FROM virtual_world_presence p
+    JOIN virtual_worlds w ON w.id = p.world_id
+    WHERE p.user_id = ${userId}::uuid
+      AND (${worldId}::uuid IS NULL OR p.world_id = ${worldId}::uuid)
+      AND p.last_seen >= NOW() - INTERVAL '2 minutes'
+    ORDER BY p.last_seen DESC LIMIT 1
+  `;
+  if (!presence.length || !CITIES.includes(presence[0].cityId as City)) return null;
+  return { userId, cityId: presence[0].cityId as City };
+}
+
 async function authorizedAdmin() {
   const session = await readSession();
   if (!session) return { response: NextResponse.json({ error: "Sign in required" }, { status: 401 }) };
@@ -40,10 +73,8 @@ async function authorizedAdmin() {
 }
 
 export async function GET(request: NextRequest) {
-  const session = await readSession();
-  if (!session) return NextResponse.json({ error: "Sign in required" }, { status: 401 });
-  const city = request.nextUrl.searchParams.get("city");
-  if (!city || !CITIES.includes(city as City)) return NextResponse.json({ error: "A valid city is required" }, { status: 400 });
+  const viewer = await resolveViewer(request);
+  if (!viewer) return NextResponse.json({ error: "An authenticated active virtual-world presence is required" }, { status: 401 });
   try {
     const sql = getDb();
     const rows = await sql`
@@ -52,15 +83,15 @@ export async function GET(request: NextRequest) {
         b.starts_at AS "startsAt"
       FROM virtual_emergency_broadcasts b
       JOIN virtual_emergency_broadcast_targets t ON t.broadcast_id = b.id
-      WHERE b.status = 'live' AND t.city_id = ${city}
+      WHERE b.status = 'live' AND t.city_id = ${viewer.cityId}
       ORDER BY b.starts_at DESC LIMIT 5
     `;
     const broadcasts = await Promise.all(rows.map(async row => ({
       ...row,
-      viewerToken: await liveKitToken(session.id + "-" + randomUUID(), row.streamRoom, false),
+      viewerToken: await liveKitToken(viewer.userId + "-" + randomUUID(), row.streamRoom, false),
       liveKitUrl: liveKitConfig()?.url ?? null
     })));
-    return NextResponse.json({ broadcasts }, { headers: { "Cache-Control": "no-store, private" } });
+    return NextResponse.json({ cityId: viewer.cityId, broadcasts }, { headers: { "Cache-Control": "no-store, private" } });
   } catch (error) {
     console.error("Emergency broadcast feed failed", error);
     return NextResponse.json({ error: "Emergency broadcast feed unavailable" }, { status: 503 });
