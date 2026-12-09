@@ -343,7 +343,7 @@ const agentAuthorizationRateLimiter = createSharedAgentAuthorizationRateLimiter(
 const agentAuthorizationConcurrencyLimiter = createSharedAgentAuthorizationConcurrencyLimiter({
   secret: TOKEN_SECRET,
   acquireLease: async ({ leaseId, peerKeyHash, globalKeyHash }) => {
-    return await sql.begin(async tx => {
+    return await agentAuthorizationSql.begin(async tx => {
       const scopes = [globalKeyHash, peerKeyHash].sort();
       for (const scopeKey of scopes) {
         await tx`SELECT pg_advisory_xact_lock(hashtextextended(${scopeKey}, 0))`;
@@ -369,7 +369,7 @@ const agentAuthorizationConcurrencyLimiter = createSharedAgentAuthorizationConcu
     });
   },
   renewLease: async leaseId => {
-    const rows = await sql`UPDATE virtual_world_agent_authorization_concurrency_leases
+    const rows = await agentAuthorizationSql`UPDATE virtual_world_agent_authorization_concurrency_leases
       SET expires_at = clock_timestamp() + INTERVAL '120 seconds'
       WHERE lease_id = ${leaseId}::uuid
         AND expires_at > clock_timestamp()
@@ -378,18 +378,18 @@ const agentAuthorizationConcurrencyLimiter = createSharedAgentAuthorizationConcu
     return rows.length === 2;
   },
   releaseLease: async leaseId => {
-    await sql`DELETE FROM virtual_world_agent_authorization_concurrency_leases
+    await agentAuthorizationSql`DELETE FROM virtual_world_agent_authorization_concurrency_leases
       WHERE lease_id = ${leaseId}::uuid`;
   },
 });
 const agentRateLimitCleanup = AGENT_AUTHORIZATION_ENABLED ? setInterval(() => {
-  void sql`DELETE FROM virtual_world_agent_authorization_rate_limits
+  void agentAuthorizationSql`DELETE FROM virtual_world_agent_authorization_rate_limits
     WHERE peer_key_hash IN (SELECT peer_key_hash
       FROM virtual_world_agent_authorization_rate_limits
       WHERE updated_at < clock_timestamp() - INTERVAL '10 minutes'
       ORDER BY updated_at LIMIT 500)`
     .catch(error => console.error("agent_rate_limit_cleanup_failed", error));
-  void sql`DELETE FROM virtual_world_agent_authorization_concurrency_leases
+  void agentAuthorizationSql`DELETE FROM virtual_world_agent_authorization_concurrency_leases
     WHERE ctid IN (SELECT ctid
       FROM virtual_world_agent_authorization_concurrency_leases
       WHERE expires_at <= clock_timestamp()
