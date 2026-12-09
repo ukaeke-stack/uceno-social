@@ -219,7 +219,7 @@ class DownloadQuarantineTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             class LargeResponse(FakeResponse):
                 def __init__(self):
-                    super().__init__(valid_glb())
+                    super().__init__(valid_glb(), "https://tevy.dev/models/house/v1/lod0.glb", "model/gltf-binary")
                     self.headers["Content-Length"] = "999999"
             class LargeOpener:
                 def open(self, request, timeout=30):
