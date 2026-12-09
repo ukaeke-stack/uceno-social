@@ -21,10 +21,10 @@ test("replacing the authenticated session clears all cached account identity sta
 test("avatar identity client uses the authenticated account identity endpoint", () => {
   assert.match(source, /"\/api\/worlds\/"/);
   assert.match(source, /"\/avatar-identity"/);
-  assert.match(source, /UnityWebRequest\.EscapeURL\(session\.WorldId\)/);
-  assert.match(source, /SetRequestHeader\("Authorization", "Bearer " \+ session\.AccessToken\)/);
+  assert.match(source, /UnityWebRequest\.EscapeURL\(requestSession\.WorldId\)/);
+  assert.match(source, /SetRequestHeader\("Authorization", "Bearer " \+ requestSession\.AccessToken\)/);
   assert.match(source, /UnityWebRequest\.Get\(url\)/);
-  assert.match(source, /new UnityWebRequest\(IdentityUrl\(\), "PUT"\)/);
+  assert.match(source, /new UnityWebRequest\(IdentityUrl\(requestSession\), "PUT"\)/);
 });
 
 test("avatar identity saves use optimistic concurrency and stop on conflicts", () => {
