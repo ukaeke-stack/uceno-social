@@ -443,3 +443,15 @@ The account identity GET now preserves the stored character ID even if that cata
 - No catalogue row, prefab, rig manifest, Addressables entry, migration application, production deployment, Unity import, APK build or device test was created/performed.
 
 **Plan 6 remains IN PROGRESS.** This closes an account-isolation race in the identity client but does not complete avatar creation or spawning. The next safe checkpoint is fresh validation of the latest head, followed by branch ancestry reconciliation and the still-blocked genuine asset/Unity runtime acceptance gates.
+
+
+## 2026-12-09 — follow-up CI exposed outdated source-contract expectations
+
+- The five workflows for commit `3056541d34db092dbf0b00bf6da3529774e10d49` completed. Gateway build, Unity source validation, gateway tests, world-entry source contract, and humanoid animation source contract passed. The Android shell build and artifact upload passed.
+- The full build failed in avatar source-contract tests, not because the new session-isolation behavior failed: an existing client test still expected request construction to read `session.WorldId`, `session.AccessToken`, and a parameterless `IdentityUrl()`. The implementation now intentionally uses a captured `requestSession` snapshot. A separate onboarding test still expected the old `LoadRoutine(completed)` signature.
+- Updated both existing contract suites to assert the captured-session URL/token and the new `LoadRoutine(requestSession, generation, completed)` call.
+- Commits: `c167bd4b5362751ee3e230422da969ea75c2079d` (client contract), `670fd393717a1e5e225657d609185cfe48a89278` (onboarding contract).
+- The corrected test changes are committed, but no workflow run was yet visible for the latest PR head at the time of this update. Treat the corrected suite as unverified until fresh CI completes.
+- No Unity Editor compilation, character asset import, rig report, Addressables publication, production migration, deployment, or Virtual World APK/device test occurred.
+
+**Plan 6 remains IN PROGRESS.** The current actionable CI issue is a stale test expectation that has now been updated. Await fresh CI before proceeding to further integration changes; preserve the no-placeholder rule and keep branch reconciliation separate.
