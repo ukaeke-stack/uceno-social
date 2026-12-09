@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getDb } from "@/lib/db";
-import { readSession } from "@/lib/session";
+import { readWorldApiSession } from "@/lib/world-api-session";
 
 export const runtime = "nodejs";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{12}$/i;
@@ -11,8 +11,8 @@ type Context = { params: Promise<{ displayKey: string }> };
 // Events are accepted only for a booking currently present in the approved,
 // paid, moderated playlist. The client cannot report events for arbitrary IDs.
 export async function POST(request: NextRequest, context: Context) {
-  const session = await readSession();
-  if (!session) return NextResponse.json({ error: "Sign in required" }, { status: 401 });
+  const session = await readWorldApiSession(request);
+  if (!session) return NextResponse.json({ error: "A valid in-world session is required" }, { status: 401 });
 
   const { displayKey } = await context.params;
   if (!displayKey || displayKey.length > 120) {
@@ -52,6 +52,7 @@ export async function POST(request: NextRequest, context: Context) {
         AND p.creative_id = ${creativeId}::uuid
         AND p.display_id = ${displayId}::uuid
         AND p.display_key = ${displayKey}
+        AND p.world_id = ${session.worldId}::uuid
       ON CONFLICT (event_key) DO NOTHING
       RETURNING id
     `;
