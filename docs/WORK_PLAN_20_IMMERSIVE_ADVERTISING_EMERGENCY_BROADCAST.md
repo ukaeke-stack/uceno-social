@@ -5,7 +5,7 @@ Build the server-side foundations for strategic in-world advertising displays an
 
 ## Implemented in this branch
 
-- Migration 040 adds city-bound advertising display inventory for billboards, glass façades, mall, transit and stadium screens.
+- Migration 044 adds city-bound advertising display inventory for billboards, glass façades, mall, transit and stadium screens.
 - Creative metadata supports still images, MP4 video and GIF animation. Video duration policy is enforced server-side by campaign category:
   - short promotion: 30 seconds
   - standard product advertisement: 60 seconds
