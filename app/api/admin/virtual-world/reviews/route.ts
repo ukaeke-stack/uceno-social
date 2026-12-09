@@ -53,7 +53,7 @@ export async function GET() {
         WHERE cr.moderation_status = 'pending'
         ORDER BY cr.created_at ASC LIMIT 100`;
     } catch (error) {
-      console.warn("Creative moderation queue unavailable until migration 044 is applied", error);
+      console.warn("Creative moderation queue unavailable until migration 040 is applied", error);
     }
     return NextResponse.json({ campaigns, disputes, creatives }, {
       headers: { "Cache-Control": "no-store, private" }
