@@ -15,6 +15,15 @@ using UnityEngine.Video;
 public sealed class AdDisplayPlaylistClient : MonoBehaviour
 {
     [Serializable] private sealed class PlaylistResponse { public PlaylistItem[] items; }
+    [Serializable] private sealed class PlaybackEventPayload
+    {
+        public string bookingId;
+        public string campaignId;
+        public string creativeId;
+        public string displayId;
+        public string eventKey;
+        public string eventType;
+    }
     [Serializable] private sealed class PlaylistItem
     {
         public string bookingId;
@@ -240,8 +249,10 @@ public sealed class AdDisplayPlaylistClient : MonoBehaviour
             // Video audio is always muted on start; the only unmute path is a user gesture.
             if (audioPolicy != null) audioPolicy.UserRequestedMute();
             videoPlayer.Play();
+            yield return RecordPlaybackEvent(item, "play_started");
             while (videoPlayer.isPlaying && !emergencyOverride) yield return null;
             videoPlayer.Stop();
+            if (!emergencyOverride) yield return RecordPlaybackEvent(item, "play_completed");
             if (audioPolicy != null) audioPolicy.UserRequestedMute();
         }
         else if (item.mediaType == "image")
@@ -258,14 +269,46 @@ public sealed class AdDisplayPlaylistClient : MonoBehaviour
                 }
                 imageSurface.texture = DownloadHandlerTexture.GetContent(request);
             }
+            yield return RecordPlaybackEvent(item, "play_started");
             var imageEnd = Time.time + Mathf.Clamp(item.slotDurationSeconds, imageHoldSeconds, 180);
             while (Time.time < imageEnd && !emergencyOverride) yield return null;
+            if (!emergencyOverride) yield return RecordPlaybackEvent(item, "play_completed");
         }
         else if (item.mediaType == "animation")
         {
             // GIF animation is not assumed to decode natively on every Unity target.
             // Keep this creative out of playback until an approved decoder is wired.
             yield return new WaitForSeconds(Mathf.Clamp(item.slotDurationSeconds, imageHoldSeconds, 180));
+        }
+    }
+
+    private IEnumerator RecordPlaybackEvent(PlaylistItem item, string eventType)
+    {
+        if (item == null || string.IsNullOrWhiteSpace(apiBaseUrl) ||
+            string.IsNullOrWhiteSpace(displayKey) || string.IsNullOrWhiteSpace(item.bookingId))
+            yield break;
+
+        var payload = new PlaybackEventPayload
+        {
+            bookingId = item.bookingId,
+            campaignId = item.campaignId,
+            creativeId = item.creativeId,
+            displayId = item.displayId,
+            eventKey = Guid.NewGuid().ToString("N"),
+            eventType = eventType
+        };
+        var json = JsonUtility.ToJson(payload);
+        var bytes = Encoding.UTF8.GetBytes(json);
+        var url = apiBaseUrl.TrimEnd('/') + "/api/ad-displays/" + UnityWebRequest.EscapeURL(displayKey) + "/events";
+        using (var request = new UnityWebRequest(url, "POST"))
+        {
+            request.uploadHandler = new UploadHandlerRaw(bytes);
+            request.downloadHandler = new DownloadHandlerBuffer();
+            request.SetRequestHeader("Content-Type", "application/json");
+            request.timeout = 10;
+            yield return request.SendWebRequest();
+            if (request.result != UnityWebRequest.Result.Success)
+                Debug.LogWarning("UCENO ad playback event was not accepted: " + request.responseCode + " " + request.error);
         }
     }
 
