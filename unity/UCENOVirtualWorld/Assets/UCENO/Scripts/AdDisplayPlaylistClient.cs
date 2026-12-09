@@ -151,7 +151,8 @@ public sealed class AdDisplayPlaylistClient : MonoBehaviour
             }
             for (var i = 0; i < cycle.Count; i++)
             {
-                if (emergencyOverride) yield break;\n                yield return PlayItem(cycle[i]);
+                if (emergencyOverride) yield break;
+                yield return PlayItem(cycle[i]);
                 if (!string.IsNullOrEmpty(cycle[i].bookingId))
                 {
                     playsThisHour.TryGetValue(cycle[i].bookingId, out var count);
@@ -239,7 +240,8 @@ public sealed class AdDisplayPlaylistClient : MonoBehaviour
                 }
                 imageSurface.texture = DownloadHandlerTexture.GetContent(request);
             }
-            var imageEnd = Time.time + Mathf.Clamp(item.slotDurationSeconds, imageHoldSeconds, 180);\n            while (Time.time < imageEnd && !emergencyOverride) yield return null;
+            var imageEnd = Time.time + Mathf.Clamp(item.slotDurationSeconds, imageHoldSeconds, 180);
+            while (Time.time < imageEnd && !emergencyOverride) yield return null;
         }
         else if (item.mediaType == "animation")
         {
