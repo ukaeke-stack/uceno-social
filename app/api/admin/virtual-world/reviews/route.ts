@@ -74,7 +74,8 @@ export async function PATCH(request: NextRequest) {
   if ((type !== "campaign" && type !== "dispute" && type !== "creative") || typeof id !== "string" || !UUID.test(id) ||
       typeof decision !== "string" ||
       (type === "campaign" && !["approve", "reject"].includes(decision)) ||
-      (type === "dispute" && !["start_review", "mark_reviewed"].includes(decision)) ||\n      (type === "creative" && !["approve", "reject"].includes(decision)) ||
+      (type === "dispute" && !["start_review", "mark_reviewed"].includes(decision)) ||
+      (type === "creative" && !["approve", "reject"].includes(decision)) ||
       (note !== undefined && (typeof note !== "string" || note.trim().length > 1000))) {
     return NextResponse.json({ error: "Invalid review action" }, { status: 400 });
   }
