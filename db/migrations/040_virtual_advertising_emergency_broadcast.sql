@@ -295,7 +295,7 @@ CREATE TABLE IF NOT EXISTS virtual_emergency_broadcasts (
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   ended_at TIMESTAMPTZ,
   CHECK (ends_at IS NULL OR starts_at IS NULL OR ends_at > starts_at),
-  CHECK (status <> 'live' OR (starts_at IS NOT NULL AND stream_room IS NOT NULL))
+  CHECK (status <> 'live' OR (stream_provider = 'livekit' AND starts_at IS NOT NULL AND stream_room IS NOT NULL))
 );
 CREATE INDEX IF NOT EXISTS virtual_emergency_broadcast_status_idx
   ON virtual_emergency_broadcasts(status, starts_at DESC);
