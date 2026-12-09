@@ -103,14 +103,17 @@ def _tevy_lod0_metadata(candidate: dict[str, Any], opener) -> dict[str, Any]:
         metadata = json.loads(raw.decode("utf-8"))
     except (UnicodeDecodeError, json.JSONDecodeError) as exc:
         raise ValueError("Tevy metadata response is not valid UTF-8 JSON") from exc
-    if not isinstance(metadata, dict) or metadata.get("schema") != 1:
+    if (not isinstance(metadata, dict) or isinstance(metadata.get("schema"), bool)
+            or metadata.get("schema") != 1):
         raise ValueError("Tevy metadata schema is missing or unsupported")
-    if metadata.get("slug") != slug or metadata.get("version") != expected_version:
+    if (metadata.get("slug") != slug or isinstance(metadata.get("version"), bool)
+            or metadata.get("version") != expected_version):
         raise ValueError("Tevy metadata slug or pinned version does not match the candidate")
     files = metadata.get("files")
     if not isinstance(files, list):
         raise ValueError("Tevy metadata files must be an array")
-    lod0 = [item for item in files if isinstance(item, dict) and item.get("lod") == 0]
+    lod0 = [item for item in files if isinstance(item, dict)
+            and not isinstance(item.get("lod"), bool) and item.get("lod") == 0]
     if len(lod0) != 1:
         raise ValueError("Tevy metadata must contain exactly one LOD0 file")
     item = lod0[0]
