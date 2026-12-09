@@ -45,7 +45,11 @@ function respond(res: ServerResponse, status: number, body: Record<string, unkno
  * opening a database connection or importing the world server's side effects.
  */
 export function createAgentAuthorizationHttpHandler(options: AgentAuthorizationHttpOptions) {
-  return async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
+  let draining = false;
+  let activeRequests = 0;
+  let notifyIdle: (() => void) | undefined;
+
+  const handle = async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
     if (!options.enabled || options.sessionSecret.length < 32) {
       respond(res, 503, { error: "agent_authorization_not_configured" });
       return;
@@ -189,11 +193,15 @@ export function createAgentAuthorizationHttpHandler(options: AgentAuthorizationH
         // concurrency accounting. A hard execution kill requires DB-side
         // statement/transaction deadlines and is a separate production gate.
         concurrencyReleaseTransferred = true;
-        void authorizationWork.then(async () => {
+        respond(res, 504, { error: "agent_authorization_timeout" });
+        // Keep the handler in-flight until the underlying operation settles.
+        // Graceful shutdown can then drain it before closing the database pool.
+        try {
+          await authorizationWork;
+        } finally {
           try { await releaseConcurrency?.(); }
           catch { console.error("agent_authorization_concurrency_release_failed"); }
-        });
-        respond(res, 504, { error: "agent_authorization_timeout" });
+        }
         return;
       }
       if (authorizationOutcome.kind === "failed") throw authorizationOutcome.error;
@@ -228,4 +236,47 @@ export function createAgentAuthorizationHttpHandler(options: AgentAuthorizationH
       }
     }
   };
+
+  const wrapped = async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
+    if (draining) {
+      respond(res, 503, { error: "agent_authorization_draining" });
+      return;
+    }
+    activeRequests += 1;
+    try {
+      await handle(req, res);
+    } finally {
+      activeRequests -= 1;
+      if (activeRequests === 0) notifyIdle?.();
+    }
+  };
+
+  return Object.assign(wrapped, {
+    /**
+     * Stop admitting new requests and wait for all active HTTP/auth operations.
+     * Returns false when the bounded drain deadline expires.
+     */
+    async drain(timeoutMs = 10_000): Promise<boolean> {
+      if (!Number.isSafeInteger(timeoutMs) || timeoutMs < 0)
+        throw new TypeError("A non-negative integer drain timeout is required.");
+      draining = true;
+      if (activeRequests === 0) return true;
+
+      let timeoutHandle: ReturnType<typeof setTimeout> | undefined;
+      try {
+        return await Promise.race([
+          new Promise<boolean>(resolve => {
+            notifyIdle = () => resolve(true);
+            if (activeRequests === 0) notifyIdle();
+          }),
+          new Promise<boolean>(resolve => {
+            timeoutHandle = setTimeout(() => resolve(false), timeoutMs);
+          }),
+        ]);
+      } finally {
+        if (timeoutHandle) clearTimeout(timeoutHandle);
+        notifyIdle = undefined;
+      }
+    },
+  });
 }
