@@ -61,6 +61,36 @@ class CandidateIndexTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "HTTPS"):
             canonical_source_url("http://assets.test/model")
 
+    def test_requires_canonical_tevy_metadata_endpoint(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            item = self.item("tevy-office-v2", "tevy", "https://tevy.dev/models/office-tower")
+            item["metadata_url"] = "https://tevy.dev/models/office-tower.json"
+            inventory = self.write_inventory(root, "tevy.json", "tevy", [item])
+            result = build_index(root, (inventory,))
+            self.assertEqual(
+                result["candidates"][0]["canonical_metadata_url"],
+                "https://tevy.dev/models/office-tower.json",
+            )
+
+    def test_rejects_tevy_metadata_endpoint_for_different_model(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            item = self.item("tevy-office-v2", "tevy", "https://tevy.dev/models/office-tower")
+            item["metadata_url"] = "https://tevy.dev/models/apartment-block.json"
+            inventory = self.write_inventory(root, "tevy.json", "tevy", [item])
+            with self.assertRaisesRegex(ValueError, "canonical model JSON endpoint"):
+                build_index(root, (inventory,))
+
+    def test_rejects_tevy_metadata_endpoint_on_untrusted_host(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            item = self.item("tevy-office-v2", "tevy", "https://tevy.dev/models/office-tower")
+            item["metadata_url"] = "https://attacker.example/models/office-tower.json"
+            inventory = self.write_inventory(root, "tevy.json", "tevy", [item])
+            with self.assertRaisesRegex(ValueError, "canonical model JSON endpoint"):
+                build_index(root, (inventory,))
+
 
 if __name__ == "__main__":
     unittest.main()
