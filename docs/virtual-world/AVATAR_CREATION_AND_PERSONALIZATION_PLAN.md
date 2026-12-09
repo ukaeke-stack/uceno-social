@@ -430,3 +430,16 @@ The account identity GET now preserves the stored character ID even if that cata
 - No migration application, production deployment, Unity Editor compile/import, genuine rig import, Addressables publication or device test was performed.
 
 **Plan 6 status: IN PROGRESS.** The next safe gate is to run current-head avatar tests and resolve the application-wide web-build failures. Branch synchronization remains a separate blocker; genuine humanoid asset and runtime acceptance gates remain outstanding.
+
+
+## 2026-12-09 — isolate in-flight identity requests across account switching
+
+- A lifecycle review found a race not covered by the previous cache-reset fix: clearing the selected character and catalogue in `Initialize` did not invalidate an already-running GET or PUT. A late response from the previous account could repopulate the new session's state, and the old operation could leave the client busy.
+- Added a monotonically increasing session generation. Each GET/PUT captures the session object and generation at request start; after the network yield, a response from a replaced session is discarded before any account-scoped state is updated.
+- Both request paths now use the captured session for the world URL and bearer token. Reinitializing the client resets loading/saving flags so the new session is not blocked by an obsolete request.
+- Added source-contract checks for generation invalidation, busy-state reset, stale-response rejection and captured-session request construction.
+- Commits: `9dfd9d8273f1e9dc6b18bd83185f412d1f79f351` (Unity client), `3d4a2b3161717ea6118f5e9a49fb69ae8fb0ca19` (tests), `d6a4f1b6a3ca55775a6dd995bfaef7b83176fafc` (test matcher correction).
+- The latest head has not yet received a CI run. The new source-contract tests are therefore not yet CI-verified, and the Unity client has not been compiled in Unity.
+- No catalogue row, prefab, rig manifest, Addressables entry, migration application, production deployment, Unity import, APK build or device test was created/performed.
+
+**Plan 6 remains IN PROGRESS.** This closes an account-isolation race in the identity client but does not complete avatar creation or spawning. The next safe checkpoint is fresh validation of the latest head, followed by branch ancestry reconciliation and the still-blocked genuine asset/Unity runtime acceptance gates.
