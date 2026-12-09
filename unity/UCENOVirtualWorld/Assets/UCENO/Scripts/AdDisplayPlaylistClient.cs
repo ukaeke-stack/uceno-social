@@ -22,6 +22,9 @@ public sealed class AdDisplayPlaylistClient : MonoBehaviour
         public string mediaType;
         public int slotDurationSeconds;
         public bool hasAudio;
+        public int frequencyWeight = 1;
+        public int maxPlaysPerHour = 12;
+        public bool exclusiveTakeover;
         public string campaignId;
         public string creativeId;
         public string displayId;
