@@ -31,12 +31,32 @@ CREATE TABLE IF NOT EXISTS virtual_ad_displays (
   height_px INTEGER NOT NULL DEFAULT 1080 CHECK (height_px BETWEEN 256 AND 16384),
   max_video_seconds INTEGER NOT NULL DEFAULT 180 CHECK (max_video_seconds BETWEEN 1 AND 180),
   enabled BOOLEAN NOT NULL DEFAULT FALSE,
+  placement_verified_at TIMESTAMPTZ,
+  placement_verified_by UUID REFERENCES users(id) ON DELETE SET NULL,
   metadata JSONB NOT NULL DEFAULT '{}'::jsonb,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   UNIQUE (world_id, display_key),
   UNIQUE (id, world_id)
 );
+CREATE OR REPLACE FUNCTION enforce_virtual_ad_display_placement_verification()
+RETURNS trigger
+LANGUAGE plpgsql
+AS $
+BEGIN
+  IF NEW.enabled = TRUE AND NEW.placement_verified_at IS NULL THEN
+    RAISE EXCEPTION 'ad_display_requires_verified_scene_placement'
+      USING ERRCODE = '23514';
+  END IF;
+  RETURN NEW;
+END;
+$;
+DROP TRIGGER IF EXISTS virtual_ad_display_placement_guard ON virtual_ad_displays;
+CREATE TRIGGER virtual_ad_display_placement_guard
+BEFORE INSERT OR UPDATE OF enabled, placement_verified_at
+ON virtual_ad_displays
+FOR EACH ROW EXECUTE FUNCTION enforce_virtual_ad_display_placement_verification();
+
 CREATE INDEX IF NOT EXISTS virtual_ad_displays_city_idx
   ON virtual_ad_displays(city_id, display_kind, placement_tier)
   WHERE enabled = TRUE;
