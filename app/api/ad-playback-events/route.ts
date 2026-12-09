@@ -44,6 +44,6 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ accepted: true, duplicate: rows.length === 0 }, { headers: { "Cache-Control": "no-store, private" } });
   } catch (error) {
     console.error("Ad playback event failed", error);
-    return NextResponse.json({ error: "Playback event service unavailable. Apply migration 040." }, { status: 503 });
+    return NextResponse.json({ error: "Playback event service unavailable. Apply migration 044." }, { status: 503 });
   }
 }
