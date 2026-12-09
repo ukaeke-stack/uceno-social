@@ -30,5 +30,5 @@ export async function PUT(request: NextRequest) {
       RETURNING allow_ad_audio AS "allowAdAudio"
     `;
     return NextResponse.json(rows[0], { headers: { "Cache-Control": "no-store, private" } });
-  } catch { return NextResponse.json({ error: "Audio preference service unavailable. Apply migration 040." }, { status: 503 }); }
+  } catch { return NextResponse.json({ error: "Audio preference service unavailable. Apply migration 044." }, { status: 503 }); }
 }
