@@ -30,11 +30,14 @@ Build the server-side foundations for strategic in-world advertising displays an
 - `POST /api/ad-campaigns` — create a draft campaign; accepts `advertiserCategory`.
 - `POST /api/ad-campaigns/:campaignId/creatives` — submit creative metadata for moderation.
 - `GET /api/ad-campaigns/:campaignId/creatives` — list advertiser-owned creatives.
-- `GET/POST /api/admin/ad-displays` — platform-admin inventory listing and registration; new records are disabled until a real scene placement is attested.\n- `PATCH /api/admin/ad-displays/:displayId` — verify-and-enable a scene placement or disable it.\n- `POST /api/ad-bookings` — schedule an approved/paid creative on an enabled display.\n- Admin campaign review endpoint supports activate/pause only after review approval and server-recorded payment verification.
+- `GET/POST /api/admin/ad-displays` — platform-admin inventory listing and registration; new records are disabled until a real scene placement is attested.
+- `PATCH /api/admin/ad-displays/:displayId` — verify-and-enable a scene placement or disable it.
+- `POST /api/ad-bookings` — schedule an approved/paid creative on an enabled display.
+- Admin campaign review endpoint supports activate/pause only after review approval and server-recorded payment verification.
 - `GET /api/ad-displays/:displayKey/playlist?worldId=<uuid>&city=<city>` — read currently servable playlist items.
 - `POST /api/ad-playback-events` — idempotent playback telemetry.
 - `GET/PUT /api/ad-audio-preference` — user opt-in permission for ad audio; video still starts muted.
-- `GET /api/emergency-broadcasts?city=<city>` — active city-targeted emergency broadcasts and viewer tokens.
+- `GET /api/emergency-broadcasts` — active emergency broadcasts for the authenticated user's current world city, using a short-lived world bearer token.
 - `POST /api/emergency-broadcasts` — administrator starts one-city, selected-city or all-city broadcast and receives publisher token.
 - `PATCH /api/emergency-broadcasts/:broadcastId` with `{"action":"end"}` — administrator ends a live broadcast.
 
