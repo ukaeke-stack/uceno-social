@@ -30,7 +30,7 @@ export async function GET(_request: NextRequest, context: { params: Promise<{ ca
     return NextResponse.json({ creatives: rows }, { headers: { "Cache-Control": "no-store, private" } });
   } catch (error) {
     console.error("Advertiser creative list failed", error);
-    return NextResponse.json({ error: "Creative service unavailable. Apply migration 040." }, { status: 503 });
+    return NextResponse.json({ error: "Creative service unavailable. Apply migration 044." }, { status: 503 });
   }
 }
 
@@ -88,6 +88,6 @@ export async function POST(request: NextRequest, context: { params: Promise<{ ca
     return NextResponse.json({ creative: rows[0], publication: { enabled: false, note: "Creative is pending moderation; asset storage upload and moderation approval are separate required steps." } }, { status: 201, headers: { "Cache-Control": "no-store, private" } });
   } catch (error) {
     console.error("Creative submission failed", error);
-    return NextResponse.json({ error: "Creative could not be submitted. Check migration 040 and campaign state." }, { status: 503 });
+    return NextResponse.json({ error: "Creative could not be submitted. Check migration 044 and campaign state." }, { status: 503 });
   }
 }
