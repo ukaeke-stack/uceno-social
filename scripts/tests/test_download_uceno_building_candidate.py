@@ -223,6 +223,8 @@ class DownloadQuarantineTests(unittest.TestCase):
                     self.headers["Content-Length"] = "999999"
             class LargeOpener:
                 def open(self, request, timeout=30):
+                    if request.full_url.endswith(".json"):
+                        return FakeOpener(valid_glb()).open(request, timeout=timeout)
                     return LargeResponse()
             with self.assertRaisesRegex(ValueError, "size limit"):
                 download_candidate(candidate(), Path(tmp), lambda handler: LargeOpener(), max_bytes=1000)
