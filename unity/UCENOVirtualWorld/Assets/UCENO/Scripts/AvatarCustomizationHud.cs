@@ -134,8 +134,9 @@ namespace UCENO.VirtualWorld
             float identityHeight = identitySync != null ? 38f * scale : 0f;
             int characterCount = identitySync != null && identitySync.HasLoaded
                 ? identitySync.AvailableCharacters.Count : 0;
-            float characterHeight = characterCount > 0
-                ? (28f + Mathf.Min(characterCount, 4) * 34f) * scale : 0f;
+            float characterHeight = identitySync != null && identitySync.HasLoaded
+                ? (characterCount > 0 ? 28f + Mathf.Min(characterCount, 4) * 34f : 28f) * scale
+                : 0f;
             float height = 66f * scale + rowHeight * 5f + 112f * scale +
                 conflictHeight + statusHeight + identityHeight + characterHeight;
             Rect panel = new Rect(12f, Screen.height - height - 18f, width, height);
@@ -238,10 +239,12 @@ namespace UCENO.VirtualWorld
             {
                 AvatarCharacterOption option = identitySync.AvailableCharacters[i];
                 if (option == null || string.IsNullOrWhiteSpace(option.characterId)) continue;
+                string displayName = string.IsNullOrWhiteSpace(option.displayName)
+                    ? option.characterId : option.displayName;
                 string label = string.Equals(identitySync.SelectedCharacterId, option.characterId,
                     System.StringComparison.Ordinal)
-                    ? "✓ " + option.displayName + " (SELECTED)"
-                    : option.displayName;
+                    ? "✓ " + displayName + " (SELECTED)"
+                    : displayName;
                 if (GUI.Button(new Rect(0f, i * rowHeight, content.width, rowHeight - 3f * scale), label, buttonStyle))
                     identitySync.Select(option.characterId);
             }
