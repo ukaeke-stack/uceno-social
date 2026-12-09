@@ -69,3 +69,14 @@ test("in-flight identity requests use the session snapshot they were started wit
   assert.match(source, /Bearer " \+ requestSession\.AccessToken/);
   assert.match(source, /IdentityUrl\(WorldSessionClient requestSession\)/);
 });
+
+
+test("stale session responses do not invoke callbacks belonging to the replaced account", () => {
+  const loadGuard = source.match(/if \(generation != sessionGeneration \|\| requestSession != session\)[\s\S]*?yield break;/);
+  assert.ok(loadGuard, "load request must reject stale sessions");
+  assert.doesNotMatch(loadGuard[0], /completed\?\.Invoke/);
+  const saveStart = source.indexOf("private IEnumerator SaveRoutine");
+  const saveGuard = source.slice(saveStart).match(/if \(generation != sessionGeneration \|\| requestSession != session\)[\s\S]*?yield break;/);
+  assert.ok(saveGuard, "save request must reject stale sessions");
+  assert.doesNotMatch(saveGuard[0], /completed\?\.Invoke/);
+});
