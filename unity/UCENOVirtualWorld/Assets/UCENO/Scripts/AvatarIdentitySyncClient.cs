@@ -190,7 +190,7 @@ namespace UCENO.VirtualWorld
                 // Ignore responses from a session that was replaced while the request was in flight.
                 if (generation != sessionGeneration || requestSession != session)
                 {
-                    completed?.Invoke(false, "Authenticated session changed during avatar identity load.");
+                    // The callback may update UI owned by the previous account. Suppress it.
                     yield break;
                 }
                 if (request.result != UnityWebRequest.Result.Success)
@@ -277,7 +277,7 @@ namespace UCENO.VirtualWorld
                 // A late save response must never repopulate or mutate another account's identity.
                 if (generation != sessionGeneration || requestSession != session)
                 {
-                    completed?.Invoke(false, "Authenticated session changed during avatar identity save.");
+                    // The callback may update UI owned by the previous account. Suppress it.
                     yield break;
                 }
                 if (request.responseCode == 409)
