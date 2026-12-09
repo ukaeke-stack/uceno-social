@@ -128,7 +128,7 @@ export async function notifyEmergencyBroadcast(input: {
       tokens: batch,
       notification: {
         title: "UCENO Emergency Broadcast",
-        body: input.title + (input.message ? ": " + input.message : "")
+        body: (input.title + (input.message ? ": " + input.message : "")).slice(0, 240)
       },
       data: {
         type: "emergency_broadcast",
