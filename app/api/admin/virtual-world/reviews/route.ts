@@ -24,7 +24,7 @@ export async function GET() {
   if (auth.response) return auth.response;
   try {
     const sql = getDb();
-    const [campaigns, disputes] = await Promise.all([
+    const [campaigns, disputes, creatives] = await Promise.all([
       sql`SELECT id, advertiser_user_id AS "advertiserUserId", name,
         creative_asset_key AS "creativeAssetKey", destination_url AS "destinationUrl",
         payment_source AS "paymentSource", budget_minor AS "budgetAmount",
@@ -39,9 +39,18 @@ export async function GET() {
         FROM virtual_marketplace_orders
         WHERE fulfillment_status = 'disputed'
           AND dispute_review_status IN ('pending','under_review')
-        ORDER BY disputed_at ASC LIMIT 100`
+        ORDER BY disputed_at ASC LIMIT 100`,
+      sql`SELECT cr.id, cr.campaign_id AS "campaignId",
+        c.advertiser_user_id AS "advertiserUserId", c.name AS "campaignName",
+        cr.media_type AS "mediaType", cr.mime_type AS "mimeType",
+        cr.duration_seconds AS "durationSeconds", cr.moderation_status AS "moderationStatus",
+        cr.created_at AS "createdAt"
+        FROM virtual_ad_creatives cr
+        JOIN virtual_ad_campaigns c ON c.id = cr.campaign_id
+        WHERE cr.moderation_status = 'pending'
+        ORDER BY cr.created_at ASC LIMIT 100`
     ]);
-    return NextResponse.json({ campaigns, disputes }, {
+    return NextResponse.json({ campaigns, disputes, creatives }, {
       headers: { "Cache-Control": "no-store, private" }
     });
   } catch (error) {
@@ -62,10 +71,10 @@ export async function PATCH(request: NextRequest) {
   } catch { return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 }); }
 
   const { type, id, decision, note } = body;
-  if ((type !== "campaign" && type !== "dispute") || typeof id !== "string" || !UUID.test(id) ||
+  if ((type !== "campaign" && type !== "dispute" && type !== "creative") || typeof id !== "string" || !UUID.test(id) ||
       typeof decision !== "string" ||
       (type === "campaign" && !["approve", "reject"].includes(decision)) ||
-      (type === "dispute" && !["start_review", "mark_reviewed"].includes(decision)) ||
+      (type === "dispute" && !["start_review", "mark_reviewed"].includes(decision)) ||\n      (type === "creative" && !["approve", "reject"].includes(decision)) ||
       (note !== undefined && (typeof note !== "string" || note.trim().length > 1000))) {
     return NextResponse.json({ error: "Invalid review action" }, { status: 400 });
   }
@@ -92,6 +101,19 @@ export async function PATCH(request: NextRequest) {
         billing: { charged: false },
         serving: { activated: false, note: "Approval does not activate the campaign. Payment verification and ad-serving controls are not implemented." }
       }, { headers: { "Cache-Control": "no-store, private" } });
+    }
+
+    if (type === "creative") {
+      const moderationStatus = decision === "approve" ? "approved" : "rejected";
+      const rows = await sql`
+        UPDATE virtual_ad_creatives
+        SET moderation_status = ${moderationStatus}, updated_at = NOW()
+        WHERE id = ${id}::uuid AND moderation_status = 'pending'
+        RETURNING id, campaign_id AS "campaignId",
+          moderation_status AS "moderationStatus", updated_at AS "updatedAt"
+      `;
+      if (!rows.length) return NextResponse.json({ error: "Creative not found or no longer pending" }, { status: 409 });
+      return NextResponse.json({ creative: rows[0], serving: { activated: false, note: "Creative approval alone does not activate its campaign or verify payment." } }, { headers: { "Cache-Control": "no-store, private" } });
     }
 
     const reviewStatus = decision === "start_review" ? "under_review" : "reviewed";
