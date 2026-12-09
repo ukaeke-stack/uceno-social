@@ -98,6 +98,8 @@ static class PacketBufferTests
         public int Cancelled;
         public int Stopped;
         public bool Reject;
+        public bool ThrowOnCancel;
+        public bool ThrowOnStop;
         public double NextDspStart = 12.5d;
 
         public bool TrySchedule(AvatarRealtimeAudioPacket packet, out double scheduledStartDspTime)
@@ -108,8 +110,17 @@ static class PacketBufferTests
             return !Reject;
         }
 
-        public void CancelUtterance(string sessionId, string utteranceId) { Cancelled++; }
-        public void StopSession(string sessionId) { Stopped++; }
+        public void CancelUtterance(string sessionId, string utteranceId)
+        {
+            Cancelled++;
+            if (ThrowOnCancel) throw new InvalidOperationException("fake cancel failure");
+        }
+
+        public void StopSession(string sessionId)
+        {
+            Stopped++;
+            if (ThrowOnStop) throw new InvalidOperationException("fake stop failure");
+        }
     }
 
     private static AvatarRealtimeAudioPacket OutputPacket(
@@ -189,6 +200,42 @@ static class PacketBufferTests
         Pass(nameof(OutputCancellationIsIdempotentAndRejectsLateChunks));
     }
 
+
+    private static void OutputTeardownSurvivesSinkExceptions()
+    {
+        var cancelSink = new FakePlaybackSink { ThrowOnCancel = true };
+        var cancelPump = new AvatarRealtimeAudioOutputPump(cancelSink, 4, 4096);
+        Check(cancelPump.BeginUtterance("session-A", "stream-A", "utterance-A"),
+            "cancel-exception test session begins");
+        cancelPump.CancelUtterance();
+        Check(cancelPump.State == AvatarAudioOutputState.Closed &&
+              cancelPump.LastError.Contains("cancellation failed"),
+            "cancel exception is recorded and cannot prevent local teardown");
+        Check(cancelPump.BeginUtterance("session-A", "stream-B", "utterance-B"),
+            "closed pump can begin a fresh utterance after cancellation failure");
+
+        var stopSink = new FakePlaybackSink { ThrowOnStop = true };
+        var stopPump = new AvatarRealtimeAudioOutputPump(stopSink, 4, 4096);
+        Check(stopPump.BeginUtterance("session-B", "stream-C", "utterance-C"),
+            "stop-exception test session begins");
+        stopPump.CloseSession();
+        Check(stopPump.State == AvatarAudioOutputState.Closed &&
+              stopPump.LastError.Contains("session stop failed"),
+            "stop exception is recorded and local identity is cleared");
+
+        var faultSink = new FakePlaybackSink { Reject = true, ThrowOnCancel = true };
+        var faultPump = new AvatarRealtimeAudioOutputPump(faultSink, 4, 4096);
+        Check(faultPump.BeginUtterance("session-C", "stream-D", "utterance-D"),
+            "fault-exception test session begins");
+        Check(faultPump.TryEnqueue(OutputPacket("session-C", "stream-D", "utterance-D", 0)),
+            "fault-exception output packet queues");
+        Check(faultPump.Pump(1) == 0 && faultPump.State == AvatarAudioOutputState.Faulted,
+            "sink rejection still fails closed when cancellation also throws");
+        Check(!faultPump.BeginUtterance("session-C", "stream-E", "utterance-E"),
+            "faulted pump cannot be reused without constructing a fresh owner");
+        Pass(nameof(OutputTeardownSurvivesSinkExceptions));
+    }
+
     public static int Main()
     {
         SessionAndStreamIdentityAreIsolated();
@@ -197,6 +244,7 @@ static class PacketBufferTests
         OutputPumpUsesSinkDspClockAndBounds();
         OutputPumpFailsClosedOnInvalidPlaybackClock();
         OutputCancellationIsIdempotentAndRejectsLateChunks();
+        OutputTeardownSurvivesSinkExceptions();
         Console.WriteLine($"RESULT: {passed} realtime audio packet-buffer stress tests passed.");
         return 0;
     }
