@@ -290,12 +290,12 @@
       },
       "notes": "Standalone one-storey adobe house with walled yard; candidate only, visual and Unity checks outstanding.",
       "download_url": "https://tevy.dev/models/adobe-house/v1/lod0.glb",
+      "metadata_url": "https://tevy.dev/models/adobe-house.json",
       "inventory_source": "assets/virtual-world/intake/tevy-whole-building-candidates.json",
       "canonical_source_url": "https://tevy.dev/models/adobe-house",
+      "canonical_metadata_url": "https://tevy.dev/models/adobe-house.json",
       "canonical_download_url": "https://tevy.dev/models/adobe-house/v1/lod0.glb",
-      "counted_as_prefab": false,
-      "metadata_url": "https://tevy.dev/models/adobe-house.json",
-      "canonical_metadata_url": "https://tevy.dev/models/adobe-house.json"
+      "counted_as_prefab": false
     },
     {
       "id": "tevy-apartment-block-v2",
@@ -321,12 +321,12 @@
       },
       "notes": "Six-storey residential block with three ground-floor shops; source describes detailed facade and night-lit windows. Candidate only; visual, licence and Unity checks outstanding.",
       "download_url": "https://tevy.dev/models/apartment-block/v2/lod0.glb",
+      "metadata_url": "https://tevy.dev/models/apartment-block.json",
       "inventory_source": "assets/virtual-world/intake/tevy-whole-building-candidates.json",
       "canonical_source_url": "https://tevy.dev/models/apartment-block",
+      "canonical_metadata_url": "https://tevy.dev/models/apartment-block.json",
       "canonical_download_url": "https://tevy.dev/models/apartment-block/v2/lod0.glb",
-      "counted_as_prefab": false,
-      "metadata_url": "https://tevy.dev/models/apartment-block.json",
-      "canonical_metadata_url": "https://tevy.dev/models/apartment-block.json"
+      "counted_as_prefab": false
     },
     {
       "id": "tevy-factory-hall-v1",
@@ -352,12 +352,12 @@
       },
       "notes": "Steel-frame production hall with crane and open end; candidate only.",
       "download_url": "https://tevy.dev/models/factory-hall/v1/lod0.glb",
+      "metadata_url": "https://tevy.dev/models/factory-hall.json",
       "inventory_source": "assets/virtual-world/intake/tevy-whole-building-candidates.json",
       "canonical_source_url": "https://tevy.dev/models/factory-hall",
+      "canonical_metadata_url": "https://tevy.dev/models/factory-hall.json",
       "canonical_download_url": "https://tevy.dev/models/factory-hall/v1/lod0.glb",
-      "counted_as_prefab": false,
-      "metadata_url": "https://tevy.dev/models/factory-hall.json",
-      "canonical_metadata_url": "https://tevy.dev/models/factory-hall.json"
+      "counted_as_prefab": false
     },
     {
       "id": "tevy-hospital-building-v2",
@@ -383,12 +383,12 @@
       },
       "notes": "Six-storey hospital block with emergency entrance and rooftop helipad; candidate only.",
       "download_url": "https://tevy.dev/models/hospital-building/v2/lod0.glb",
+      "metadata_url": "https://tevy.dev/models/hospital-building.json",
       "inventory_source": "assets/virtual-world/intake/tevy-whole-building-candidates.json",
       "canonical_source_url": "https://tevy.dev/models/hospital-building",
+      "canonical_metadata_url": "https://tevy.dev/models/hospital-building.json",
       "canonical_download_url": "https://tevy.dev/models/hospital-building/v2/lod0.glb",
-      "counted_as_prefab": false,
-      "metadata_url": "https://tevy.dev/models/hospital-building.json",
-      "canonical_metadata_url": "https://tevy.dev/models/hospital-building.json"
+      "counted_as_prefab": false
     },
     {
       "id": "tevy-lighthouse-v2",
@@ -414,12 +414,12 @@
       },
       "notes": "Coastal lighthouse with attached keeper's cottage and moving lens; candidate only; visual, licence and Unity checks outstanding.",
       "download_url": "https://tevy.dev/models/lighthouse/v2/lod0.glb",
+      "metadata_url": "https://tevy.dev/models/lighthouse.json",
       "inventory_source": "assets/virtual-world/intake/tevy-whole-building-candidates.json",
       "canonical_source_url": "https://tevy.dev/models/lighthouse",
+      "canonical_metadata_url": "https://tevy.dev/models/lighthouse.json",
       "canonical_download_url": "https://tevy.dev/models/lighthouse/v2/lod0.glb",
-      "counted_as_prefab": false,
-      "metadata_url": "https://tevy.dev/models/lighthouse.json",
-      "canonical_metadata_url": "https://tevy.dev/models/lighthouse.json"
+      "counted_as_prefab": false
     },
     {
       "id": "tevy-office-tower-v2",
@@ -445,12 +445,12 @@
       },
       "notes": "Modern 15-storey slab office tower with glazed podium; candidate only.",
       "download_url": "https://tevy.dev/models/office-tower/v2/lod0.glb",
+      "metadata_url": "https://tevy.dev/models/office-tower.json",
       "inventory_source": "assets/virtual-world/intake/tevy-whole-building-candidates.json",
       "canonical_source_url": "https://tevy.dev/models/office-tower",
+      "canonical_metadata_url": "https://tevy.dev/models/office-tower.json",
       "canonical_download_url": "https://tevy.dev/models/office-tower/v2/lod0.glb",
-      "counted_as_prefab": false,
-      "metadata_url": "https://tevy.dev/models/office-tower.json",
-      "canonical_metadata_url": "https://tevy.dev/models/office-tower.json"
+      "counted_as_prefab": false
     },
     {
       "id": "tevy-pencil-building-v1",
@@ -476,12 +476,12 @@
       },
       "notes": "Narrow multi-tenant city building with shop and lift lobby; candidate only.",
       "download_url": "https://tevy.dev/models/pencil-building/v1/lod0.glb",
+      "metadata_url": "https://tevy.dev/models/pencil-building.json",
       "inventory_source": "assets/virtual-world/intake/tevy-whole-building-candidates.json",
       "canonical_source_url": "https://tevy.dev/models/pencil-building",
+      "canonical_metadata_url": "https://tevy.dev/models/pencil-building.json",
       "canonical_download_url": "https://tevy.dev/models/pencil-building/v1/lod0.glb",
-      "counted_as_prefab": false,
-      "metadata_url": "https://tevy.dev/models/pencil-building.json",
-      "canonical_metadata_url": "https://tevy.dev/models/pencil-building.json"
+      "counted_as_prefab": false
     },
     {
       "id": "tevy-school-building-v1",
@@ -507,12 +507,12 @@
       },
       "notes": "Two-storey school with sports-hall wing and fenced yard; candidate only; visual, licence and Unity checks outstanding.",
       "download_url": "https://tevy.dev/models/school-building/v1/lod0.glb",
+      "metadata_url": "https://tevy.dev/models/school-building.json",
       "inventory_source": "assets/virtual-world/intake/tevy-whole-building-candidates.json",
       "canonical_source_url": "https://tevy.dev/models/school-building",
+      "canonical_metadata_url": "https://tevy.dev/models/school-building.json",
       "canonical_download_url": "https://tevy.dev/models/school-building/v1/lod0.glb",
-      "counted_as_prefab": false,
-      "metadata_url": "https://tevy.dev/models/school-building.json",
-      "canonical_metadata_url": "https://tevy.dev/models/school-building.json"
+      "counted_as_prefab": false
     },
     {
       "id": "tevy-supermarket-shell-v2",
@@ -538,12 +538,12 @@
       },
       "notes": "Single-storey supermarket with empty interior ready for fit-out; candidate only.",
       "download_url": "https://tevy.dev/models/supermarket-shell/v2/lod0.glb",
+      "metadata_url": "https://tevy.dev/models/supermarket-shell.json",
       "inventory_source": "assets/virtual-world/intake/tevy-whole-building-candidates.json",
       "canonical_source_url": "https://tevy.dev/models/supermarket-shell",
+      "canonical_metadata_url": "https://tevy.dev/models/supermarket-shell.json",
       "canonical_download_url": "https://tevy.dev/models/supermarket-shell/v2/lod0.glb",
-      "counted_as_prefab": false,
-      "metadata_url": "https://tevy.dev/models/supermarket-shell.json",
-      "canonical_metadata_url": "https://tevy.dev/models/supermarket-shell.json"
+      "counted_as_prefab": false
     },
     {
       "id": "tevy-timber-frame-house-v1",
@@ -569,12 +569,12 @@
       },
       "notes": "Two-storey timber-framed cottage with a furnished ground-floor room and animated doors/shutters; candidate only; visual, licence and Unity checks outstanding.",
       "download_url": "https://tevy.dev/models/timber-frame-house/v1/lod0.glb",
+      "metadata_url": "https://tevy.dev/models/timber-frame-house.json",
       "inventory_source": "assets/virtual-world/intake/tevy-whole-building-candidates.json",
       "canonical_source_url": "https://tevy.dev/models/timber-frame-house",
+      "canonical_metadata_url": "https://tevy.dev/models/timber-frame-house.json",
       "canonical_download_url": "https://tevy.dev/models/timber-frame-house/v1/lod0.glb",
-      "counted_as_prefab": false,
-      "metadata_url": "https://tevy.dev/models/timber-frame-house.json",
-      "canonical_metadata_url": "https://tevy.dev/models/timber-frame-house.json"
+      "counted_as_prefab": false
     },
     {
       "id": "tevy-village-church-v2",
@@ -600,12 +600,12 @@
       },
       "notes": "Standalone village church with tower and spire; candidate only.",
       "download_url": "https://tevy.dev/models/village-church/v2/lod0.glb",
+      "metadata_url": "https://tevy.dev/models/village-church.json",
       "inventory_source": "assets/virtual-world/intake/tevy-whole-building-candidates.json",
       "canonical_source_url": "https://tevy.dev/models/village-church",
+      "canonical_metadata_url": "https://tevy.dev/models/village-church.json",
       "canonical_download_url": "https://tevy.dev/models/village-church/v2/lod0.glb",
-      "counted_as_prefab": false,
-      "metadata_url": "https://tevy.dev/models/village-church.json",
-      "canonical_metadata_url": "https://tevy.dev/models/village-church.json"
+      "counted_as_prefab": false
     },
     {
       "id": "tevy-village-house-v2",
@@ -631,12 +631,12 @@
       },
       "notes": "Standalone two-storey timber house; candidate only.",
       "download_url": "https://tevy.dev/models/village-house/v2/lod0.glb",
+      "metadata_url": "https://tevy.dev/models/village-house.json",
       "inventory_source": "assets/virtual-world/intake/tevy-whole-building-candidates.json",
       "canonical_source_url": "https://tevy.dev/models/village-house",
+      "canonical_metadata_url": "https://tevy.dev/models/village-house.json",
       "canonical_download_url": "https://tevy.dev/models/village-house/v2/lod0.glb",
-      "counted_as_prefab": false,
-      "metadata_url": "https://tevy.dev/models/village-house.json",
-      "canonical_metadata_url": "https://tevy.dev/models/village-house.json"
+      "counted_as_prefab": false
     }
   ],
   "duplicate_groups": [],
