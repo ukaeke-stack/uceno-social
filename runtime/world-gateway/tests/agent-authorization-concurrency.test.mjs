@@ -53,3 +53,36 @@ test("rejects invalid peer addresses and weak configuration", async () => {
   assert.equal(await limiter.acquire(""), null);
   assert.equal(await limiter.acquire("x".repeat(257)), null);
 });
+
+
+test("renews an acquired lease while authorization work remains active", async () => {
+  let renewals = 0;
+  let released = 0;
+  const limiter = createSharedAgentAuthorizationConcurrencyLimiter({
+    secret: "s".repeat(32),
+    leaseTtlMs: 1_000,
+    renewalIntervalMs: 100,
+    acquireLease: async () => true,
+    renewLease: async () => { renewals += 1; return true; },
+    releaseLease: async () => { released += 1; },
+  });
+  const release = await limiter.acquire("203.0.113.10");
+  await new Promise(resolve => setTimeout(resolve, 260));
+  assert.ok(renewals >= 1, "active lease should be renewed before its TTL");
+  await release();
+  const completedRenewals = renewals;
+  await new Promise(resolve => setTimeout(resolve, 140));
+  assert.equal(renewals, completedRenewals, "renewal must stop after release");
+  assert.equal(released, 1);
+});
+
+test("rejects invalid lease renewal timing configuration", () => {
+  assert.throws(() => createSharedAgentAuthorizationConcurrencyLimiter({
+    secret: "s".repeat(32),
+    leaseTtlMs: 1_000,
+    renewalIntervalMs: 1_000,
+    acquireLease: async () => true,
+    renewLease: async () => true,
+    releaseLease: async () => {},
+  }));
+});
