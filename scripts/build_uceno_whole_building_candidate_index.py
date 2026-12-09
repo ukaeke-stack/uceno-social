@@ -57,6 +57,13 @@ def build_index(source_root: Path, inventory_paths: tuple[str, ...] = DEFAULT_IN
             item["provider"] = provider
             item["inventory_source"] = relative_path
             item["canonical_source_url"] = canonical_source_url(item.get("source_url"))
+            if provider.strip().lower() == "tevy":
+                metadata_url = canonical_source_url(item.get("metadata_url"))
+                metadata_parts = urlsplit(metadata_url)
+                source_parts = urlsplit(item["canonical_source_url"])
+                if metadata_parts.hostname != "tevy.dev" or metadata_parts.path != source_parts.path + ".json":
+                    raise ValueError(f"{candidate_id}: Tevy metadata_url must be the canonical model JSON endpoint")
+                item["canonical_metadata_url"] = metadata_url
             if item.get("download_url") is not None:
                 item["canonical_download_url"] = canonical_source_url(item["download_url"])
                 source_host = urlsplit(item["source_url"]).hostname
