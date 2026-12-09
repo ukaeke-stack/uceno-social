@@ -30,18 +30,23 @@ public static class AdPlaylistRotationPolicy
         int maximumSlots = 120)
     {
         var eligible = new List<T>();
+        var remaining = new List<int>();
         if (entries == null || entries.Count == 0 || maximumSlots < 1) return eligible;
 
         for (var i = 0; i < entries.Count; i++)
         {
             var item = entries[i];
-            if (item == null) continue;
+            if (item is null) continue;
             var cap = Mathf.Max(1, getMaxPlaysPerHour(item));
-            if (getPlaysLastHour(item) < cap) eligible.Add(item);
+            var left = Mathf.Max(0, cap - getPlaysLastHour(item));
+            if (left <= 0) continue;
+            eligible.Add(item);
+            remaining.Add(left);
         }
         if (eligible.Count == 0) return eligible;
 
         T exclusive = default;
+        var exclusiveRemaining = 0;
         var hasExclusive = false;
         for (var i = 0; i < eligible.Count; i++)
         {
@@ -49,14 +54,16 @@ public static class AdPlaylistRotationPolicy
             if (!hasExclusive || getWeight(eligible[i]) > getWeight(exclusive))
             {
                 exclusive = eligible[i];
+                exclusiveRemaining = remaining[i];
                 hasExclusive = true;
             }
         }
         if (hasExclusive)
         {
-            eligible.Clear();
-            eligible.Add(exclusive);
-            return eligible;
+            var takeoverCycle = new List<T>(Mathf.Min(maximumSlots, exclusiveRemaining));
+            for (var i = 0; i < Mathf.Min(maximumSlots, exclusiveRemaining); i++)
+                takeoverCycle.Add(exclusive);
+            return takeoverCycle;
         }
 
         var weights = new int[eligible.Count];
@@ -70,11 +77,12 @@ public static class AdPlaylistRotationPolicy
 
         var cycle = new List<T>(maximumSlots);
         var previous = -1;
-        for (var slot = 0; slot < maximumSlots; slot++)
+        while (cycle.Count < maximumSlots)
         {
             var selected = -1;
             for (var i = 0; i < eligible.Count; i++)
             {
+                if (remaining[i] <= 0) continue;
                 credits[i] += weights[i];
                 if (selected < 0 || credits[i] > credits[selected] ||
                     (credits[i] == credits[selected] && i != previous))
@@ -83,6 +91,7 @@ public static class AdPlaylistRotationPolicy
             if (selected < 0) break;
             credits[selected] -= totalWeight;
             cycle.Add(eligible[selected]);
+            remaining[selected]--;
             previous = selected;
         }
         return cycle;
