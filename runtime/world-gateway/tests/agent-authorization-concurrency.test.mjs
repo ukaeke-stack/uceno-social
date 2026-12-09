@@ -69,7 +69,6 @@ test("renews an acquired lease while authorization work remains active", async (
     renewalIntervalMs: 100,
     acquireLease: async () => true,
     renewLease: async () => { renewals += 1; return true; },
-    renewLease: async () => true,
     releaseLease: async () => { released += 1; },
   });
   const release = await limiter.acquire("203.0.113.10");
