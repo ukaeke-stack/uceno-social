@@ -30,7 +30,7 @@ Build the server-side foundations for strategic in-world advertising displays an
 - `POST /api/ad-campaigns` — create a draft campaign; accepts `advertiserCategory`.
 - `POST /api/ad-campaigns/:campaignId/creatives` — submit creative metadata for moderation.
 - `GET /api/ad-campaigns/:campaignId/creatives` — list advertiser-owned creatives.
-- `POST /api/ad-bookings` — reserve an approved/paid creative on an enabled display.
+- `GET/POST /api/admin/ad-displays` — platform-admin inventory listing and registration; new records are disabled until a real scene placement is attested.\n- `PATCH /api/admin/ad-displays/:displayId` — verify-and-enable a scene placement or disable it.\n- `POST /api/ad-bookings` — schedule an approved/paid creative on an enabled display.\n- Admin campaign review endpoint supports activate/pause only after review approval and server-recorded payment verification.
 - `GET /api/ad-displays/:displayKey/playlist?worldId=<uuid>&city=<city>` — read currently servable playlist items.
 - `POST /api/ad-playback-events` — idempotent playback telemetry.
 - `GET/PUT /api/ad-audio-preference` — user opt-in permission for ad audio; video still starts muted.
@@ -53,7 +53,7 @@ Build the server-side foundations for strategic in-world advertising displays an
 
 1. Run the migration against a disposable database with the full prior migration chain; production application is not authorized by this source change.
 2. Run Next.js build and smoke tests on a CI-enabled PR base.
-3. Connect the approved media uploader and asset signing/CDN resolver; the creative endpoint accepts storage keys, not raw file uploads.
+3. Connect the approved media uploader and asset signing/CDN resolver; the creative endpoint accepts storage keys, not raw file uploads. GIF metadata is stored but the current Unity player does not decode GIF; convert approved GIFs to MP4 before enabling them.
 4. Implement and test the client-side playlist player, weighted rotation scheduler, muted-by-default audio controls, one-audible-ad lock and glass-façade material binding in Unity.
 5. Connect emergency LiveKit publisher/viewer tokens to the actual Unity/mobile live player and emergency overlay; this branch provides token and targeting APIs, not the finished video UI.
 6. Add reliable push delivery/fallback polling, stream health checks, failover, recording retention policy and operator runbook.
