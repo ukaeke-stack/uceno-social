@@ -10,8 +10,8 @@
 
 ## 1. What was verified
 
-- The architecture branch is exactly one commit ahead of `main`, with no commits behind it at the time of comparison.
-- That one commit adds only `docs/architecture/UCENO_UNIFIED_ECOSYSTEM_ARCHITECTURE_V1.md` (240 lines); it changes no runtime code or schema.
+- At the initial architecture-only comparison, the branch was one commit ahead of `main`. After adding this reconciliation ledger, the branch is two commits ahead and zero commits behind the recorded `main` baseline.
+- The branch contains two documentation-only files: `docs/architecture/UCENO_UNIFIED_ECOSYSTEM_ARCHITECTURE_V1.md` (240 lines) and this ledger (103 lines). No runtime code or schema is changed.
 - The repository PR search returned 68 open pull requests in this snapshot (numbers: 2, 12, 24, 26, 28, 29, 37, 38, 44, 45, 46, 47, 49, 50, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 67, 68, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 96, 97, 99, 100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110). Most are drafts; several are dependency-stacked.
 - PR #110 is open and draft. It is not merged.
 - PR descriptions explicitly identify multiple uncompleted gates: Unity Editor/device verification, real imported city assets, migrations not applied to production, and external service configuration not completed.
