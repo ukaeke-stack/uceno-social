@@ -1,6 +1,6 @@
 -- Work Plan 20: immersive advertising and emergency broadcast foundations.
 -- Additive only. Apply only after review; never from an API request.
--- Campaigns remain unservable until both review and payment verification succeed.
+-- Campaigns remain unservable until approval, payment verification and creative moderation succeed.
 
 ALTER TABLE virtual_ad_campaigns
   ADD COLUMN IF NOT EXISTS payment_verified_at TIMESTAMPTZ,
@@ -50,12 +50,9 @@ AS $$
 DECLARE
   world_city TEXT;
 BEGIN
-  SELECT city_id INTO world_city
-  FROM virtual_worlds
-  WHERE id = NEW.world_id;
+  SELECT city_id INTO world_city FROM virtual_worlds WHERE id = NEW.world_id;
   IF NOT FOUND OR world_city IS DISTINCT FROM NEW.city_id THEN
-    RAISE EXCEPTION 'ad_display_city_must_match_world'
-      USING ERRCODE = '23514';
+    RAISE EXCEPTION 'ad_display_city_must_match_world' USING ERRCODE = '23514';
   END IF;
   RETURN NEW;
 END;
@@ -71,8 +68,7 @@ CREATE TABLE IF NOT EXISTS virtual_ad_creatives (
   asset_key TEXT NOT NULL,
   media_type TEXT NOT NULL CHECK (media_type IN ('image','video','animation')),
   mime_type TEXT NOT NULL CHECK (mime_type IN (
-    'image/jpeg','image/png','image/webp',
-    'video/mp4','image/gif'
+    'image/jpeg','image/png','image/webp','video/mp4','image/gif'
   )),
   duration_seconds INTEGER,
   slot_duration_seconds INTEGER NOT NULL DEFAULT 10
@@ -87,21 +83,15 @@ CREATE TABLE IF NOT EXISTS virtual_ad_creatives (
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   CHECK (
-    (media_type = 'image' AND mime_type IN ('image/jpeg','image/png','image/webp') AND duration_seconds IS NULL AND has_audio = FALSE)
+    (media_type = 'image' AND mime_type IN ('image/jpeg','image/png','image/webp')
+      AND duration_seconds IS NULL AND has_audio = FALSE)
     OR
-    (media_type = 'video' AND mime_type = 'video/mp4' AND duration_seconds BETWEEN 1 AND 180)
+    (media_type = 'video' AND mime_type = 'video/mp4'
+      AND duration_seconds IS NOT NULL AND duration_seconds BETWEEN 1 AND 180)
     OR
-    (media_type = 'animation' AND mime_type = 'image/gif' AND duration_seconds BETWEEN 1 AND 180 AND has_audio = FALSE)
-  ),
-  CHECK (
-    (media_type <> 'video')
-    OR (duration_seconds <= CASE
-      WHEN (SELECT advertiser_category FROM virtual_ad_campaigns WHERE id = campaign_id) = 'short_promo' THEN 30
-      WHEN (SELECT advertiser_category FROM virtual_ad_campaigns WHERE id = campaign_id) = 'standard_product' THEN 60
-      WHEN (SELECT advertiser_category FROM virtual_ad_campaigns WHERE id = campaign_id) IN ('product_demo','service_explanation') THEN 90
-      WHEN (SELECT advertiser_category FROM virtual_ad_campaigns WHERE id = campaign_id) = 'premium_business' THEN 120
-      ELSE 180
-    END)
+    (media_type = 'animation' AND mime_type = 'image/gif'
+      AND duration_seconds IS NOT NULL AND duration_seconds BETWEEN 1 AND 180
+      AND has_audio = FALSE)
   )
 );
 CREATE INDEX IF NOT EXISTS virtual_ad_creatives_campaign_idx
@@ -109,6 +99,41 @@ CREATE INDEX IF NOT EXISTS virtual_ad_creatives_campaign_idx
 CREATE INDEX IF NOT EXISTS virtual_ad_creatives_review_idx
   ON virtual_ad_creatives(moderation_status, created_at)
   WHERE moderation_status = 'pending';
+
+CREATE OR REPLACE FUNCTION enforce_virtual_ad_creative_duration()
+RETURNS trigger
+LANGUAGE plpgsql
+AS $$
+DECLARE
+  campaign_category TEXT;
+  duration_limit INTEGER;
+BEGIN
+  SELECT advertiser_category INTO campaign_category
+  FROM virtual_ad_campaigns WHERE id = NEW.campaign_id;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'ad_campaign_not_found' USING ERRCODE = '23503';
+  END IF;
+  duration_limit := CASE campaign_category
+    WHEN 'short_promo' THEN 30
+    WHEN 'standard_product' THEN 60
+    WHEN 'product_demo' THEN 90
+    WHEN 'service_explanation' THEN 90
+    WHEN 'premium_business' THEN 120
+    WHEN 'exclusive_takeover' THEN 180
+    ELSE 0
+  END;
+  IF NEW.media_type = 'video' AND NEW.duration_seconds > duration_limit THEN
+    RAISE EXCEPTION 'ad_video_duration_exceeds_campaign_category_limit'
+      USING ERRCODE = '23514';
+  END IF;
+  RETURN NEW;
+END;
+$$;
+DROP TRIGGER IF EXISTS virtual_ad_creative_duration_guard ON virtual_ad_creatives;
+CREATE TRIGGER virtual_ad_creative_duration_guard
+BEFORE INSERT OR UPDATE OF campaign_id, media_type, duration_seconds
+ON virtual_ad_creatives
+FOR EACH ROW EXECUTE FUNCTION enforce_virtual_ad_creative_duration();
 
 CREATE TABLE IF NOT EXISTS virtual_ad_display_bookings (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -142,28 +167,44 @@ DECLARE
   creative_campaign UUID;
   display_enabled BOOLEAN;
 BEGIN
-  SELECT world_id INTO campaign_world
-  FROM virtual_ad_campaigns WHERE id = NEW.campaign_id;
+  SELECT world_id INTO campaign_world FROM virtual_ad_campaigns WHERE id = NEW.campaign_id;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'ad_campaign_not_found' USING ERRCODE = '23503';
+  END IF;
   SELECT world_id, enabled INTO display_world, display_enabled
   FROM virtual_ad_displays WHERE id = NEW.display_id;
-  SELECT campaign_id INTO creative_campaign
-  FROM virtual_ad_creatives WHERE id = NEW.creative_id;
-
+  IF NOT FOUND OR NOT display_enabled THEN
+    RAISE EXCEPTION 'ad_display_not_enabled' USING ERRCODE = '23514';
+  END IF;
+  SELECT campaign_id INTO creative_campaign FROM virtual_ad_creatives WHERE id = NEW.creative_id;
   IF NOT FOUND OR creative_campaign IS DISTINCT FROM NEW.campaign_id THEN
     RAISE EXCEPTION 'ad_booking_creative_campaign_mismatch' USING ERRCODE = '23514';
   END IF;
   IF campaign_world IS NOT NULL AND campaign_world IS DISTINCT FROM display_world THEN
     RAISE EXCEPTION 'ad_campaign_world_must_match_display_world' USING ERRCODE = '23514';
   END IF;
-  IF NOT display_enabled THEN
-    RAISE EXCEPTION 'ad_display_not_enabled' USING ERRCODE = '23514';
+
+  -- Serialize bookings per display before checking exclusive takeovers.
+  PERFORM 1 FROM virtual_ad_displays WHERE id = NEW.display_id FOR UPDATE;
+  IF NEW.status IN ('reserved','active') AND EXISTS (
+    SELECT 1 FROM virtual_ad_display_bookings existing
+    WHERE existing.display_id = NEW.display_id
+      AND existing.id <> NEW.id
+      AND existing.status IN ('reserved','active')
+      AND (NEW.exclusive_takeover OR existing.exclusive_takeover)
+      AND tstzrange(existing.starts_at, existing.ends_at, '[)')
+          && tstzrange(NEW.starts_at, NEW.ends_at, '[)')
+  ) THEN
+    RAISE EXCEPTION 'exclusive_ad_takeover_conflicts_with_existing_booking'
+      USING ERRCODE = '23P01';
   END IF;
   RETURN NEW;
 END;
 $$;
 DROP TRIGGER IF EXISTS virtual_ad_booking_scope_guard ON virtual_ad_display_bookings;
 CREATE TRIGGER virtual_ad_booking_scope_guard
-BEFORE INSERT OR UPDATE OF campaign_id, display_id, creative_id ON virtual_ad_display_bookings
+BEFORE INSERT OR UPDATE OF campaign_id, display_id, creative_id, starts_at, ends_at, exclusive_takeover, status
+ON virtual_ad_display_bookings
 FOR EACH ROW EXECUTE FUNCTION enforce_virtual_ad_booking_scope();
 
 CREATE TABLE IF NOT EXISTS virtual_ad_playback_events (
@@ -174,7 +215,8 @@ CREATE TABLE IF NOT EXISTS virtual_ad_playback_events (
   creative_id UUID NOT NULL REFERENCES virtual_ad_creatives(id) ON DELETE CASCADE,
   user_id UUID REFERENCES users(id) ON DELETE SET NULL,
   event_type TEXT NOT NULL CHECK (event_type IN (
-    'impression','play_started','play_completed','click','audio_unmuted','audio_muted','playback_error'
+    'impression','play_started','play_completed','click',
+    'audio_unmuted','audio_muted','playback_error'
   )),
   occurred_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   metadata JSONB NOT NULL DEFAULT '{}'::jsonb
@@ -218,7 +260,7 @@ CREATE TABLE IF NOT EXISTS virtual_emergency_broadcast_targets (
     'meridian','solstice','verdant','nexus','aurora',
     'saffron','monsoon','eclipse','origin','atlas'
   )),
-  district_id TEXT,
+  district_id TEXT NOT NULL DEFAULT '*',
   PRIMARY KEY (broadcast_id, city_id, district_id)
 );
 CREATE INDEX IF NOT EXISTS virtual_emergency_broadcast_targets_city_idx
@@ -228,37 +270,23 @@ CREATE TABLE IF NOT EXISTS virtual_emergency_broadcast_audit (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   broadcast_id UUID REFERENCES virtual_emergency_broadcasts(id) ON DELETE SET NULL,
   actor_user_id UUID NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
-  action TEXT NOT NULL CHECK (action IN ('created','targeted','started','ended','cancelled','stream_failed')),
+  action TEXT NOT NULL CHECK (action IN (
+    'created','targeted','started','ended','cancelled','stream_failed'
+  )),
   detail JSONB NOT NULL DEFAULT '{}'::jsonb,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 CREATE INDEX IF NOT EXISTS virtual_emergency_broadcast_audit_broadcast_idx
   ON virtual_emergency_broadcast_audit(broadcast_id, created_at DESC);
 
--- The playlist view deliberately excludes unapproved, unpaid, unmoderated,
--- paused, expired, or disabled inventory. Payment verification is server-only.
 CREATE OR REPLACE VIEW virtual_ad_servable_playlist AS
 SELECT
-  b.id AS booking_id,
-  d.id AS display_id,
-  d.world_id,
-  d.city_id,
-  d.display_key,
-  c.id AS campaign_id,
-  c.advertiser_user_id,
-  cr.id AS creative_id,
-  cr.asset_key,
-  cr.media_type,
-  cr.mime_type,
-  cr.duration_seconds,
-  cr.slot_duration_seconds,
-  cr.has_audio,
-  cr.captions_asset_key,
-  b.frequency_weight,
-  b.max_plays_per_hour,
-  b.exclusive_takeover,
-  b.starts_at,
-  b.ends_at
+  b.id AS booking_id, d.id AS display_id, d.world_id, d.city_id, d.display_key,
+  c.id AS campaign_id, c.advertiser_user_id,
+  cr.id AS creative_id, cr.asset_key, cr.media_type, cr.mime_type,
+  cr.duration_seconds, cr.slot_duration_seconds, cr.has_audio,
+  cr.captions_asset_key, b.frequency_weight, b.max_plays_per_hour,
+  b.exclusive_takeover, b.starts_at, b.ends_at
 FROM virtual_ad_display_bookings b
 JOIN virtual_ad_displays d ON d.id = b.display_id
 JOIN virtual_ad_campaigns c ON c.id = b.campaign_id
@@ -271,7 +299,6 @@ WHERE d.enabled = TRUE
   AND c.payment_verified_at IS NOT NULL
   AND cr.moderation_status = 'approved';
 
--- Guard future activation. Existing draft campaigns are unaffected.
 CREATE OR REPLACE FUNCTION enforce_virtual_ad_campaign_activation()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -291,6 +318,6 @@ BEFORE INSERT OR UPDATE OF status, review_status, payment_verified_at
 ON virtual_ad_campaigns
 FOR EACH ROW EXECUTE FUNCTION enforce_virtual_ad_campaign_activation();
 
--- Emergency target scope and platform administrator authorization are enforced
--- by server routes; this table records the immutable city target set selected
--- at broadcast creation. No user/client can write these rows directly.
+-- Emergency target scope, administrator authorization, live-stream publication,
+-- and notification fan-out are enforced by server routes and the stream provider.
+-- This schema records target snapshots and an immutable administrative audit trail.
