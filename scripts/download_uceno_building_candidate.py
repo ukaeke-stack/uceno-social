@@ -71,6 +71,61 @@ def _checked_url(value: Any, expected_host: str | None = None) -> str:
     return value
 
 
+def _tevy_lod0_metadata(candidate: dict[str, Any], opener) -> dict[str, Any]:
+    """Fetch and validate Tevy's published metadata for the exact pinned GLB."""
+    metadata_url = _checked_url(candidate.get("metadata_url"), "tevy.dev")
+    source_url = _checked_url(candidate.get("source_url"), "tevy.dev")
+    download_url = _checked_url(candidate.get("download_url"), "tevy.dev")
+    source_parts = urlsplit(source_url)
+    download_parts = urlsplit(download_url)
+    metadata_parts = urlsplit(metadata_url)
+    source_match = re.fullmatch(r"/models/([a-z0-9-]+)", source_parts.path)
+    if not source_match or metadata_parts.path != source_parts.path + ".json":
+        raise ValueError("Tevy metadata URL must match the candidate model slug")
+    slug = source_match.group(1)
+    version_match = re.fullmatch(r"/models/" + re.escape(slug) + r"/v([1-9][0-9]*)/lod0\.glb", download_parts.path)
+    if not version_match:
+        raise ValueError("Tevy download URL must identify a pinned versioned LOD0 GLB")
+    expected_version = int(version_match.group(1))
+    request = Request(metadata_url, headers={
+        "User-Agent": "UCENO-Asset-Intake/1.0",
+        "Accept": "application/json",
+    })
+    with opener.open(request, timeout=30) as response:
+        _checked_url(response.geturl(), "tevy.dev")
+        content_type = response.headers.get("Content-Type", "").split(";", 1)[0].strip().lower()
+        if content_type and content_type not in {"application/json", "application/ld+json"}:
+            raise ValueError("Tevy metadata response has an unexpected content type")
+        raw = response.read(1024 * 1024 + 1)
+    if len(raw) > 1024 * 1024:
+        raise ValueError("Tevy metadata response exceeds the 1 MiB limit")
+    try:
+        metadata = json.loads(raw.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise ValueError("Tevy metadata response is not valid UTF-8 JSON") from exc
+    if not isinstance(metadata, dict) or metadata.get("schema") != 1:
+        raise ValueError("Tevy metadata schema is missing or unsupported")
+    if metadata.get("slug") != slug or metadata.get("version") != expected_version:
+        raise ValueError("Tevy metadata slug or pinned version does not match the candidate")
+    files = metadata.get("files")
+    if not isinstance(files, list):
+        raise ValueError("Tevy metadata files must be an array")
+    lod0 = [item for item in files if isinstance(item, dict) and item.get("lod") == 0]
+    if len(lod0) != 1:
+        raise ValueError("Tevy metadata must contain exactly one LOD0 file")
+    item = lod0[0]
+    expected_path = download_parts.path
+    if item.get("path") != expected_path:
+        raise ValueError("Tevy metadata LOD0 path does not match the pinned download URL")
+    size = item.get("bytes")
+    digest = item.get("sha256")
+    if not isinstance(size, int) or isinstance(size, bool) or size <= 0:
+        raise ValueError("Tevy metadata LOD0 byte size must be a positive integer")
+    if not isinstance(digest, str) or not re.fullmatch(r"[0-9a-f]{64}", digest):
+        raise ValueError("Tevy metadata LOD0 SHA-256 must be 64 lowercase hexadecimal characters")
+    return {"bytes": size, "sha256": digest, "version": expected_version, "metadata_url": metadata_url}
+
+
 def download_candidate(
     candidate: dict[str, Any],
     output_root: Path,
@@ -98,6 +153,7 @@ def download_candidate(
         "Accept": "model/gltf-binary, application/octet-stream",
     })
     opener = opener_factory(SameHostHTTPSRedirectHandler(source_host))
+    provider_metadata = _tevy_lod0_metadata(candidate, opener) if candidate.get("provider") == "tevy" else None
     digest = hashlib.sha256()
     total = 0
     fd, temporary_name = tempfile.mkstemp(prefix=".download-", suffix=".part", dir=destination)
@@ -132,11 +188,16 @@ def download_candidate(
 
         if total == 0:
             raise ValueError("download returned an empty file")
+        sha256 = digest.hexdigest()
+        if provider_metadata is not None:
+            if total != provider_metadata["bytes"]:
+                raise ValueError("download byte size does not match Tevy provider metadata")
+            if sha256 != provider_metadata["sha256"]:
+                raise ValueError("download SHA-256 does not match Tevy provider metadata")
         structural_errors = validate_glb_structure(temporary)
         if structural_errors:
             raise ValueError("downloaded GLB failed structural validation: " + "; ".join(structural_errors))
 
-        sha256 = digest.hexdigest()
         asset_path = destination / f"{sha256}.glb"
         manifest_path = destination / f"{sha256}.provenance.json"
         temporary_manifest = manifest_path.with_suffix(".json.part")
@@ -163,6 +224,9 @@ def download_candidate(
                 "https_source_and_same_host_redirects": True,
                 "size_limit": max_bytes,
                 "sha256_computed": True,
+                "provider_metadata_verified": provider_metadata is not None,
+                "provider_size_match": provider_metadata is not None,
+                "provider_sha256_match": provider_metadata is not None,
                 "glb_structure_valid": True,
                 "visual_review": False,
                 "license_review": False,
