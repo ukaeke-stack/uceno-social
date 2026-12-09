@@ -26,6 +26,7 @@ on:
       - 'unity/UCENOVirtualWorld/Assets/UCENO/Scripts/AvatarConversationSessionCoordinator.cs'
       - 'unity/UCENOVirtualWorld/Assets/UCENO/Scripts/AvatarRealtimeAudioPacketBuffer.cs'
       - 'unity/UCENOVirtualWorld/Tests/AvatarConversationCoordinator/**'
+      - 'unity/UCENOVirtualWorld/Tests/RealtimeAudioPacketBuffer/**'
       - 'unity/UCENOVirtualWorld/Assets/UCENO/Scripts/AvatarTimestampedFaceFrameScheduler.cs'
       - 'unity/UCENOVirtualWorld/Assets/UCENO/Scripts/AvatarAppearanceProfile.cs'
       - 'unity/UCENOVirtualWorld/Assets/UCENO/Scripts/AvatarWardrobeHud.cs'
@@ -40,6 +41,7 @@ on:
       - 'unity/UCENOVirtualWorld/Assets/UCENO/Scripts/AvatarRealtimeAudioPacketBuffer.cs'
       - 'unity/UCENOVirtualWorld/Assets/UCENO/Scripts/AvatarTimestampedFaceFrameScheduler.cs'
       - 'unity/UCENOVirtualWorld/Tests/AvatarConversationCoordinator/**'
+      - 'unity/UCENOVirtualWorld/Tests/RealtimeAudioPacketBuffer/**'
       - 'unity/UCENOVirtualWorld/Assets/UCENO/Animations/Imported/**'
       - 'unity/UCENOVirtualWorld/Assets/UCENO/Characters/Imported/**'
       - 'scripts/validate_uceno_humanoid_animation_contract.py'
@@ -82,3 +84,5 @@ jobs:
         run: python scripts/validate_uceno_humanoid_animation_contract.py
       - name: Run deterministic conversation lifecycle tests
         run: dotnet run --project unity/UCENOVirtualWorld/Tests/AvatarConversationCoordinator/AvatarConversationCoordinator.Tests.csproj --configuration Release
+      - name: Run realtime audio packet-buffer stress tests
+        run: dotnet run --project unity/UCENOVirtualWorld/Tests/RealtimeAudioPacketBuffer/RealtimeAudioPacketBuffer.Tests.csproj --configuration Release
