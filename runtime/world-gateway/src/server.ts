@@ -2443,6 +2443,14 @@ process.on("SIGTERM", async () => {
   if (agentRateLimitCleanup) clearInterval(agentRateLimitCleanup);
   processAuthority = false;
   for (const p of players.values()) p.socket.close(1001, "server_shutdown");
+
+  // Stop accepting connections first, then drain authorization work before
+  // closing PostgreSQL. A timed-out authorization still holds its lease.
+  const serverClosed = new Promise<void>(resolve => server.close(() => resolve()));
+  const authorizationDrained = await agentAuthorizationHttpHandler.drain(10_000);
+  if (!authorizationDrained)
+    console.error("agent_authorization_shutdown_drain_timeout");
+
   try {
     await sql`UPDATE virtual_world_instances SET owner_process_id = NULL,
       owner_lease_expires_at = NULL, heartbeat_at = NOW(), current_players = 0
@@ -2450,5 +2458,5 @@ process.on("SIGTERM", async () => {
         AND owner_generation = ${processGeneration}`;
   } catch (error) { console.error("instance_process_release_failed", error); }
   await sql.end({ timeout: 5 });
-  server.close();
+  await serverClosed;
 });

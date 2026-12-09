@@ -452,3 +452,13 @@
 - Added deterministic timing-configuration validation and an adapter test proving active leases renew and stop renewing after release.
 - This reduces the risk that legitimate long-running work outlives its concurrency accounting window. It does not provide hard cancellation: database-side statement/transaction deadlines, cancellation propagation, bounded shutdown/drain, and operational alerting for renewal failures remain required. A database outage can still prevent renewal; the feature remains disabled until production prerequisites and failure behavior are verified.
 - Source changes are on `feature/uceno-agent-authorization-lease-renewal`, stacked on the unvalidated HTTP deadline PR #93. Exact-head CI has not run yet. No production migration, secret, deployment, provider execution or APK build was performed.
+
+
+### 2026-12-09 Plan 7 — bounded graceful drain for agent authorization
+
+- Added a drain lifecycle to the internal agent-authorization HTTP handler. Once draining starts, new requests receive HTTP 503 with a stable `agent_authorization_draining` code.
+- The drain waits for active authorization handler operations, including operations whose client response already timed out. Such operations continue holding their distributed concurrency lease until the underlying authorization promise settles.
+- SIGTERM now stops accepting connections, closes world-player sockets, waits up to 10 seconds for authorization drain, and only then releases instance ownership and closes the PostgreSQL pool.
+- Added tests for rejection during drain, waiting for timed-out work, successful completion, and invalid drain timeout configuration.
+- This is bounded shutdown coordination, not a substitute for PostgreSQL statement deadlines or hard query cancellation. If the drain deadline expires, the process logs the condition and proceeds with bounded pool shutdown; outstanding database work may still be interrupted by process termination and its lease will expire naturally. Production authorization remains disabled pending the complete database execution/cancellation gate.
+- Changes are on `feature/uceno-agent-authorization-graceful-drain`, stacked on PR #111. Exact-head CI has not run yet; no production configuration or APK build was changed.
