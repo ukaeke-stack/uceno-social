@@ -51,6 +51,9 @@ public sealed class AdDisplayPlaylistClient : MonoBehaviour
     private PlaylistItem[] playlist = Array.Empty<PlaylistItem>();
     private bool displayViewed;
     private bool allowAdAudio = true;
+    private bool emergencyOverride;
+    private string currentHourKey = string.Empty;
+    private readonly Dictionary<string, int> playsThisHour = new Dictionary<string, int>();
     private Coroutine playbackLoop;
 
     private void Awake()
@@ -90,7 +93,10 @@ public sealed class AdDisplayPlaylistClient : MonoBehaviour
     public void SetEmergencyOverride(bool active)
     {
         emergencyOverride = active;
-        if (active) StopCurrentMedia();
+        if (active)
+        {
+            StopCurrentMedia();
+        }
     }
 
     /// <summary>Call after loading the account's ad-audio preference.</summary>
@@ -123,6 +129,13 @@ public sealed class AdDisplayPlaylistClient : MonoBehaviour
     {
         while (enabled)
         {
+            if (emergencyOverride)
+            {
+                StopCurrentMedia();
+                yield return new WaitForSeconds(1f);
+                continue;
+            }
+
             yield return FetchPlaylist();
             if (playlist.Length == 0)
             {
@@ -151,7 +164,7 @@ public sealed class AdDisplayPlaylistClient : MonoBehaviour
             }
             for (var i = 0; i < cycle.Count; i++)
             {
-                if (emergencyOverride) yield break;
+                if (emergencyOverride) break;
                 yield return PlayItem(cycle[i]);
                 if (!string.IsNullOrEmpty(cycle[i].bookingId))
                 {
