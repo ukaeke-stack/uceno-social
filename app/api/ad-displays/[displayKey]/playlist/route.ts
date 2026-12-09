@@ -33,6 +33,6 @@ export async function GET(request: NextRequest, context: { params: Promise<{ dis
     });
   } catch (error) {
     console.error("Billboard playlist unavailable", error);
-    return NextResponse.json({ error: "Advertising playlist unavailable. Apply migration 040." }, { status: 503 });
+    return NextResponse.json({ error: "Advertising playlist unavailable. Apply migration 044." }, { status: 503 });
   }
 }
