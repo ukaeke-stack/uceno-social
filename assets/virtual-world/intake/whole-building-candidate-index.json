@@ -293,7 +293,9 @@
       "inventory_source": "assets/virtual-world/intake/tevy-whole-building-candidates.json",
       "canonical_source_url": "https://tevy.dev/models/adobe-house",
       "canonical_download_url": "https://tevy.dev/models/adobe-house/v1/lod0.glb",
-      "counted_as_prefab": false
+      "counted_as_prefab": false,
+      "metadata_url": "https://tevy.dev/models/adobe-house.json",
+      "canonical_metadata_url": "https://tevy.dev/models/adobe-house.json"
     },
     {
       "id": "tevy-apartment-block-v2",
@@ -322,7 +324,9 @@
       "inventory_source": "assets/virtual-world/intake/tevy-whole-building-candidates.json",
       "canonical_source_url": "https://tevy.dev/models/apartment-block",
       "canonical_download_url": "https://tevy.dev/models/apartment-block/v2/lod0.glb",
-      "counted_as_prefab": false
+      "counted_as_prefab": false,
+      "metadata_url": "https://tevy.dev/models/apartment-block.json",
+      "canonical_metadata_url": "https://tevy.dev/models/apartment-block.json"
     },
     {
       "id": "tevy-factory-hall-v1",
@@ -351,7 +355,9 @@
       "inventory_source": "assets/virtual-world/intake/tevy-whole-building-candidates.json",
       "canonical_source_url": "https://tevy.dev/models/factory-hall",
       "canonical_download_url": "https://tevy.dev/models/factory-hall/v1/lod0.glb",
-      "counted_as_prefab": false
+      "counted_as_prefab": false,
+      "metadata_url": "https://tevy.dev/models/factory-hall.json",
+      "canonical_metadata_url": "https://tevy.dev/models/factory-hall.json"
     },
     {
       "id": "tevy-hospital-building-v2",
@@ -380,7 +386,9 @@
       "inventory_source": "assets/virtual-world/intake/tevy-whole-building-candidates.json",
       "canonical_source_url": "https://tevy.dev/models/hospital-building",
       "canonical_download_url": "https://tevy.dev/models/hospital-building/v2/lod0.glb",
-      "counted_as_prefab": false
+      "counted_as_prefab": false,
+      "metadata_url": "https://tevy.dev/models/hospital-building.json",
+      "canonical_metadata_url": "https://tevy.dev/models/hospital-building.json"
     },
     {
       "id": "tevy-lighthouse-v2",
@@ -409,7 +417,9 @@
       "inventory_source": "assets/virtual-world/intake/tevy-whole-building-candidates.json",
       "canonical_source_url": "https://tevy.dev/models/lighthouse",
       "canonical_download_url": "https://tevy.dev/models/lighthouse/v2/lod0.glb",
-      "counted_as_prefab": false
+      "counted_as_prefab": false,
+      "metadata_url": "https://tevy.dev/models/lighthouse.json",
+      "canonical_metadata_url": "https://tevy.dev/models/lighthouse.json"
     },
     {
       "id": "tevy-office-tower-v2",
@@ -438,7 +448,9 @@
       "inventory_source": "assets/virtual-world/intake/tevy-whole-building-candidates.json",
       "canonical_source_url": "https://tevy.dev/models/office-tower",
       "canonical_download_url": "https://tevy.dev/models/office-tower/v2/lod0.glb",
-      "counted_as_prefab": false
+      "counted_as_prefab": false,
+      "metadata_url": "https://tevy.dev/models/office-tower.json",
+      "canonical_metadata_url": "https://tevy.dev/models/office-tower.json"
     },
     {
       "id": "tevy-pencil-building-v1",
@@ -467,7 +479,9 @@
       "inventory_source": "assets/virtual-world/intake/tevy-whole-building-candidates.json",
       "canonical_source_url": "https://tevy.dev/models/pencil-building",
       "canonical_download_url": "https://tevy.dev/models/pencil-building/v1/lod0.glb",
-      "counted_as_prefab": false
+      "counted_as_prefab": false,
+      "metadata_url": "https://tevy.dev/models/pencil-building.json",
+      "canonical_metadata_url": "https://tevy.dev/models/pencil-building.json"
     },
     {
       "id": "tevy-school-building-v1",
@@ -496,7 +510,9 @@
       "inventory_source": "assets/virtual-world/intake/tevy-whole-building-candidates.json",
       "canonical_source_url": "https://tevy.dev/models/school-building",
       "canonical_download_url": "https://tevy.dev/models/school-building/v1/lod0.glb",
-      "counted_as_prefab": false
+      "counted_as_prefab": false,
+      "metadata_url": "https://tevy.dev/models/school-building.json",
+      "canonical_metadata_url": "https://tevy.dev/models/school-building.json"
     },
     {
       "id": "tevy-supermarket-shell-v2",
@@ -525,7 +541,9 @@
       "inventory_source": "assets/virtual-world/intake/tevy-whole-building-candidates.json",
       "canonical_source_url": "https://tevy.dev/models/supermarket-shell",
       "canonical_download_url": "https://tevy.dev/models/supermarket-shell/v2/lod0.glb",
-      "counted_as_prefab": false
+      "counted_as_prefab": false,
+      "metadata_url": "https://tevy.dev/models/supermarket-shell.json",
+      "canonical_metadata_url": "https://tevy.dev/models/supermarket-shell.json"
     },
     {
       "id": "tevy-timber-frame-house-v1",
@@ -554,7 +572,9 @@
       "inventory_source": "assets/virtual-world/intake/tevy-whole-building-candidates.json",
       "canonical_source_url": "https://tevy.dev/models/timber-frame-house",
       "canonical_download_url": "https://tevy.dev/models/timber-frame-house/v1/lod0.glb",
-      "counted_as_prefab": false
+      "counted_as_prefab": false,
+      "metadata_url": "https://tevy.dev/models/timber-frame-house.json",
+      "canonical_metadata_url": "https://tevy.dev/models/timber-frame-house.json"
     },
     {
       "id": "tevy-village-church-v2",
@@ -583,7 +603,9 @@
       "inventory_source": "assets/virtual-world/intake/tevy-whole-building-candidates.json",
       "canonical_source_url": "https://tevy.dev/models/village-church",
       "canonical_download_url": "https://tevy.dev/models/village-church/v2/lod0.glb",
-      "counted_as_prefab": false
+      "counted_as_prefab": false,
+      "metadata_url": "https://tevy.dev/models/village-church.json",
+      "canonical_metadata_url": "https://tevy.dev/models/village-church.json"
     },
     {
       "id": "tevy-village-house-v2",
@@ -612,7 +634,9 @@
       "inventory_source": "assets/virtual-world/intake/tevy-whole-building-candidates.json",
       "canonical_source_url": "https://tevy.dev/models/village-house",
       "canonical_download_url": "https://tevy.dev/models/village-house/v2/lod0.glb",
-      "counted_as_prefab": false
+      "counted_as_prefab": false,
+      "metadata_url": "https://tevy.dev/models/village-house.json",
+      "canonical_metadata_url": "https://tevy.dev/models/village-house.json"
     }
   ],
   "duplicate_groups": [],
