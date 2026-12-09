@@ -125,26 +125,30 @@ export async function POST(request: NextRequest) {
   const room = "uceno-emergency-" + crypto.randomUUID();
   try {
     const sql = getDb();
-    const created = await sql.begin(async tx => {
-      const rows = await tx`
+    const createdRows = await sql`
+      WITH created AS (
         INSERT INTO virtual_emergency_broadcasts
           (created_by, title, message, target_scope, status, stream_provider, stream_room, starts_at)
         VALUES (${auth.session.id}::uuid, ${title}, ${message}, ${scope},
           'live', 'livekit', ${room}, NOW())
-        RETURNING id, title, message, target_scope AS "targetScope", stream_room AS "streamRoom", starts_at AS "startsAt"
-      `;
-      const broadcast = rows[0];
-      for (const city of targets) await tx`
+        RETURNING id, title, message, target_scope AS "targetScope",
+          stream_room AS "streamRoom", starts_at AS "startsAt"
+      ), targets_inserted AS (
         INSERT INTO virtual_emergency_broadcast_targets(broadcast_id, city_id, district_id)
-        VALUES (${broadcast.id}::uuid, ${city}, '*')
-      `;
-      await tx`
+        SELECT created.id, target_city.city_id, '*'
+        FROM created CROSS JOIN unnest(${targets}::text[]) AS target_city(city_id)
+        RETURNING broadcast_id
+      ), audit_inserted AS (
         INSERT INTO virtual_emergency_broadcast_audit(broadcast_id, actor_user_id, action, detail)
-        VALUES (${broadcast.id}::uuid, ${auth.session.id}::uuid, 'started',
-          ${JSON.stringify({ scope, cities: targets })}::jsonb)
-      `;
-      return broadcast;
-    });
+        SELECT created.id, ${auth.session.id}::uuid, 'started',
+          ${JSON.stringify({ scope, cities: targets })}::jsonb
+        FROM created
+        RETURNING id
+      )
+      SELECT id, title, message, "targetScope", "streamRoom", "startsAt" FROM created
+    `;
+    const created = createdRows[0];
+    if (!created) throw new Error("Emergency broadcast insert returned no row");
     const publisherToken = await liveKitToken(auth.session.id, room, true);
     void notifyEmergencyBroadcast({ broadcastId: created.id, title, message, cityIds: targets })
       .catch(error => console.error("Emergency push fan-out failed; clients can still poll the live feed", error));
