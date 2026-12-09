@@ -86,6 +86,13 @@ public sealed class AdDisplayPlaylistClient : MonoBehaviour
         ApplyAudioPolicy();
     }
 
+    /// <summary>Emergency messages take precedence over every paid advertisement.</summary>
+    public void SetEmergencyOverride(bool active)
+    {
+        emergencyOverride = active;
+        if (active) StopCurrentMedia();
+    }
+
     /// <summary>Call after loading the account's ad-audio preference.</summary>
     public void SetUserAdAudioPreference(bool allowed)
     {
@@ -144,7 +151,7 @@ public sealed class AdDisplayPlaylistClient : MonoBehaviour
             }
             for (var i = 0; i < cycle.Count; i++)
             {
-                yield return PlayItem(cycle[i]);
+                if (emergencyOverride) yield break;\n                yield return PlayItem(cycle[i]);
                 if (!string.IsNullOrEmpty(cycle[i].bookingId))
                 {
                     playsThisHour.TryGetValue(cycle[i].bookingId, out var count);
@@ -215,7 +222,7 @@ public sealed class AdDisplayPlaylistClient : MonoBehaviour
             // Video audio is always muted on start; the only unmute path is a user gesture.
             if (audioPolicy != null) audioPolicy.UserRequestedMute();
             videoPlayer.Play();
-            while (videoPlayer.isPlaying) yield return null;
+            while (videoPlayer.isPlaying && !emergencyOverride) yield return null;
             videoPlayer.Stop();
         }
         else if (item.mediaType == "image")
@@ -232,7 +239,7 @@ public sealed class AdDisplayPlaylistClient : MonoBehaviour
                 }
                 imageSurface.texture = DownloadHandlerTexture.GetContent(request);
             }
-            yield return new WaitForSeconds(Mathf.Clamp(item.slotDurationSeconds, imageHoldSeconds, 180));
+            var imageEnd = Time.time + Mathf.Clamp(item.slotDurationSeconds, imageHoldSeconds, 180);\n            while (Time.time < imageEnd && !emergencyOverride) yield return null;
         }
         else if (item.mediaType == "animation")
         {
