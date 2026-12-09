@@ -17,6 +17,7 @@ public sealed class AdDisplayAudioPolicy : MonoBehaviour
 
     private bool isViewed;
     private bool userAllowsAdAudio = true;
+    private bool currentAdHasAudio;
 
     private void Awake()
     {
@@ -34,7 +35,7 @@ public sealed class AdDisplayAudioPolicy : MonoBehaviour
     /// <summary>Call only from an explicit user gesture on this advertisement's Unmute control.</summary>
     public void UserRequestedUnmute()
     {
-        if (!isViewed || !userAllowsAdAudio || audioSource == null) return;
+        if (!isViewed || !userAllowsAdAudio || !currentAdHasAudio || audioSource == null) return;
         if (activeAudibleDisplay != null && activeAudibleDisplay != this)
             activeAudibleDisplay.Mute();
         activeAudibleDisplay = this;
@@ -49,6 +50,13 @@ public sealed class AdDisplayAudioPolicy : MonoBehaviour
     {
         isViewed = viewed;
         if (!viewed) Mute();
+    }
+
+    /// <summary>Set from the active creative metadata before playback begins.</summary>
+    public void SetCurrentAdHasAudio(bool hasAudio)
+    {
+        currentAdHasAudio = hasAudio;
+        if (!hasAudio) Mute();
     }
 
     /// <summary>Apply the user's account-level permission to hear advertising audio.</summary>
