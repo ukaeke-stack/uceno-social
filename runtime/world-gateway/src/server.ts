@@ -354,6 +354,15 @@ const agentAuthorizationConcurrencyLimiter = createSharedAgentAuthorizationConcu
       return true;
     });
   },
+  renewLease: async leaseId => {
+    const rows = await sql`UPDATE virtual_world_agent_authorization_concurrency_leases
+      SET expires_at = clock_timestamp() + INTERVAL '120 seconds'
+      WHERE lease_id = ${leaseId}::uuid
+        AND expires_at > clock_timestamp()
+      RETURNING scope_key`;
+    // Both the global and peer scope rows must still exist and be renewed.
+    return rows.length === 2;
+  },
   releaseLease: async leaseId => {
     await sql`DELETE FROM virtual_world_agent_authorization_concurrency_leases
       WHERE lease_id = ${leaseId}::uuid`;
