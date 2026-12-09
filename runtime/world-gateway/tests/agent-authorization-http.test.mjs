@@ -20,7 +20,7 @@ async function withHttpHandler(options, run) {
   });
   const address = server.address();
   try {
-    await run(`http://127.0.0.1:${address.port}`);
+    await run(`http://127.0.0.1:${address.port}`, handler);
   } finally {
     await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
   }
@@ -276,5 +276,41 @@ test("rejects invalid authorization deadline configuration without invoking auth
     assert.equal(response.status, 503);
     assert.deepEqual(await response.json(), { error: "agent_authorization_unavailable" });
     assert.equal(calls, 0);
+  });
+});
+
+
+test("graceful drain rejects new work and waits for timed-out authorization to settle", async () => {
+  let finishAuthorization;
+  const authorization = new Promise(resolve => { finishAuthorization = resolve; });
+  await withHttpHandler(baseOptions({
+    authorizationTimeoutMs: 100,
+    authorize: async () => authorization,
+  }), async (url, handler) => {
+    const response = await post(url);
+    assert.equal(response.status, 504);
+
+    const drain = handler.drain(1_000);
+    const duringDrain = await post(url);
+    assert.equal(duringDrain.status, 503);
+    assert.deepEqual(await duringDrain.json(), { error: "agent_authorization_draining" });
+
+    let drained = false;
+    void drain.then(value => { drained = value; });
+    await new Promise(resolve => setTimeout(resolve, 20));
+    assert.equal(drained, false, "drain must wait for background authorization work");
+
+    finishAuthorization({
+      authenticated: true,
+      session: {},
+      authorization: { decision: { allowed: true, code: "authorized" } },
+    });
+    assert.equal(await drain, true);
+  });
+});
+
+test("graceful drain validates its timeout", async () => {
+  await withHttpHandler(baseOptions(), async (_url, handler) => {
+    await assert.rejects(handler.drain(-1), /drain timeout/);
   });
 });
