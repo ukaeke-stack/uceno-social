@@ -46,3 +46,12 @@ test("malformed identity API JSON cannot leave the Unity client stuck loading or
   assert.match(identityClient, /AvatarIdentitySaveResponse response = null;\s*try\s*\{\s*response = JsonUtility\.FromJson<AvatarIdentitySaveResponse>/);
   assert.match(identityClient, /Avatar identity service returned an unreadable save response\.";\s*saving = false/);
 });
+
+
+test("customization HUD exposes only server-approved avatar catalogue selections", () => {
+  assert.match(hud, /identitySync\.AvailableCharacters/);
+  assert.match(hud, /identitySync\.Select\(option\.characterId\)/);
+  assert.match(hud, /No approved character assets are published yet\./);
+  assert.match(hud, /identitySync\.IsSaving/);
+  assert.match(hud, /creatorSession == null \|\| !creatorSession\.IsActive/);
+});
