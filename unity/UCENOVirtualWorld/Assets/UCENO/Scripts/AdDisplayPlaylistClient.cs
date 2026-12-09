@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.Text;
 using UnityEngine;
 using UnityEngine.Networking;
@@ -120,9 +121,32 @@ public sealed class AdDisplayPlaylistClient : MonoBehaviour
                 continue;
             }
 
-            for (var i = 0; i < playlist.Length; i++)
+            var hourKey = DateTime.UtcNow.ToString("yyyyMMddHH");
+            if (currentHourKey != hourKey)
             {
-                yield return PlayItem(playlist[i]);
+                currentHourKey = hourKey;
+                playsThisHour.Clear();
+            }
+            var cycle = AdPlaylistRotationPolicy.BuildCycle(
+                playlist,
+                item => item.frequencyWeight,
+                item => item.maxPlaysPerHour,
+                item => playsThisHour.TryGetValue(item.bookingId, out var count) ? count : 0,
+                item => item.exclusiveTakeover,
+                Mathf.Clamp(playlist.Length * 12, 1, 120));
+            if (cycle.Count == 0)
+            {
+                yield return new WaitForSeconds(refreshSeconds);
+                continue;
+            }
+            for (var i = 0; i < cycle.Count; i++)
+            {
+                yield return PlayItem(cycle[i]);
+                if (!string.IsNullOrEmpty(cycle[i].bookingId))
+                {
+                    playsThisHour.TryGetValue(cycle[i].bookingId, out var count);
+                    playsThisHour[cycle[i].bookingId] = count + 1;
+                }
                 if (!enabled) yield break;
             }
             yield return new WaitForSeconds(1f);
