@@ -68,6 +68,7 @@ namespace UCENO.VirtualWorld
         private bool saving;
         private bool hasLoaded;
         private long identityVersion;
+        private int sessionGeneration;
         private string selectedCharacterId = string.Empty;
 
         public bool IsLoading => loading;
@@ -85,6 +86,9 @@ namespace UCENO.VirtualWorld
 
         public void Initialize(WorldSessionClient worldSession)
         {
+            sessionGeneration++;
+            loading = false;
+            saving = false;
             session = worldSession;
 
             // A session can be replaced after sign-out/account switching. Never
@@ -117,7 +121,9 @@ namespace UCENO.VirtualWorld
             }
             hasLoaded = false;
             SaveStatus = "Loading account avatar identity...";
-            StartCoroutine(LoadRoutine(completed));
+            int generation = sessionGeneration;
+            WorldSessionClient requestSession = session;
+            StartCoroutine(LoadRoutine(requestSession, generation, completed));
         }
 
         public void Select(string characterId, Action<bool, string> completed = null)
@@ -155,7 +161,9 @@ namespace UCENO.VirtualWorld
                 completed?.Invoke(true, null);
                 return;
             }
-            StartCoroutine(SaveRoutine(option, completed));
+            int generation = sessionGeneration;
+            WorldSessionClient requestSession = session;
+            StartCoroutine(SaveRoutine(requestSession, generation, option, completed));
         }
 
         public void ReloadAfterConflict(Action<bool, string> completed = null)
@@ -166,18 +174,25 @@ namespace UCENO.VirtualWorld
             Load(completed);
         }
 
-        private IEnumerator LoadRoutine(Action<bool, string> completed)
+        private IEnumerator LoadRoutine(WorldSessionClient requestSession, int generation,
+            Action<bool, string> completed)
         {
             loading = true;
             SaveStatus = "Loading account avatar identity...";
-            string url = IdentityUrl();
+            string url = IdentityUrl(requestSession);
             using (UnityWebRequest request = UnityWebRequest.Get(url))
             {
-                request.SetRequestHeader("Authorization", "Bearer " + session.AccessToken);
+                request.SetRequestHeader("Authorization", "Bearer " + requestSession.AccessToken);
                 request.SetRequestHeader("Accept", "application/json");
                 request.timeout = 15;
                 yield return request.SendWebRequest();
 
+                // Ignore responses from a session that was replaced while the request was in flight.
+                if (generation != sessionGeneration || requestSession != session)
+                {
+                    completed?.Invoke(false, "Authenticated session changed during avatar identity load.");
+                    yield break;
+                }
                 if (request.result != UnityWebRequest.Result.Success)
                 {
                     SaveStatus = "Avatar identity load failed (" + request.responseCode + ").";
@@ -237,7 +252,8 @@ namespace UCENO.VirtualWorld
             }
         }
 
-        private IEnumerator SaveRoutine(AvatarCharacterOption option, Action<bool, string> completed)
+        private IEnumerator SaveRoutine(WorldSessionClient requestSession, int generation,
+            AvatarCharacterOption option, Action<bool, string> completed)
         {
             saving = true;
             SaveStatus = "Saving account avatar selection...";
@@ -248,16 +264,22 @@ namespace UCENO.VirtualWorld
             });
             byte[] body = Encoding.UTF8.GetBytes(json);
 
-            using (UnityWebRequest request = new UnityWebRequest(IdentityUrl(), "PUT"))
+            using (UnityWebRequest request = new UnityWebRequest(IdentityUrl(requestSession), "PUT"))
             {
                 request.uploadHandler = new UploadHandlerRaw(body);
                 request.downloadHandler = new DownloadHandlerBuffer();
-                request.SetRequestHeader("Authorization", "Bearer " + session.AccessToken);
+                request.SetRequestHeader("Authorization", "Bearer " + requestSession.AccessToken);
                 request.SetRequestHeader("Content-Type", "application/json");
                 request.SetRequestHeader("Accept", "application/json");
                 request.timeout = 15;
                 yield return request.SendWebRequest();
 
+                // A late save response must never repopulate or mutate another account's identity.
+                if (generation != sessionGeneration || requestSession != session)
+                {
+                    completed?.Invoke(false, "Authenticated session changed during avatar identity save.");
+                    yield break;
+                }
                 if (request.responseCode == 409)
                 {
                     HasSaveConflict = true;
@@ -314,10 +336,10 @@ namespace UCENO.VirtualWorld
                 !string.IsNullOrWhiteSpace(session.WorldId);
         }
 
-        private string IdentityUrl()
+        private string IdentityUrl(WorldSessionClient requestSession)
         {
-            return session.ApiBaseUrl.TrimEnd('/') + "/api/worlds/" +
-                UnityWebRequest.EscapeURL(session.WorldId) + "/avatar-identity";
+            return requestSession.ApiBaseUrl.TrimEnd('/') + "/api/worlds/" +
+                UnityWebRequest.EscapeURL(requestSession.WorldId) + "/avatar-identity";
         }
 
         private AvatarCharacterOption FindCharacter(string characterId)
