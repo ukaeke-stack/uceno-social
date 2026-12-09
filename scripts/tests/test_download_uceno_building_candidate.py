@@ -30,8 +30,9 @@ def valid_glb():
 
 
 class FakeResponse:
-    def __init__(self, data, content_type="model/gltf-binary"):
+    def __init__(self, data, url, content_type):
         self.data = io.BytesIO(data)
+        self.url = url
         self.headers = {"Content-Type": content_type, "Content-Length": str(len(data))}
 
     def __enter__(self):
@@ -41,23 +42,39 @@ class FakeResponse:
         return False
 
     def geturl(self):
-        return "https://tevy.dev/models/house/v1/lod0.glb"
+        return self.url
 
     def read(self, size=-1):
         return self.data.read(size)
 
 
 class FakeOpener:
-    def __init__(self, response):
-        self.response = response
+    def __init__(self, data, metadata_override=None, content_type="model/gltf-binary"):
+        self.data = data
+        self.metadata_override = metadata_override
+        self.content_type = content_type
 
     def open(self, request, timeout=30):
-        return self.response
+        if request.full_url.endswith(".json"):
+            metadata = {
+                "schema": 1,
+                "slug": "house",
+                "version": 1,
+                "files": [{
+                    "lod": 0,
+                    "path": "/models/house/v1/lod0.glb",
+                    "bytes": len(self.data),
+                    "sha256": hashlib.sha256(self.data).hexdigest(),
+                }],
+            }
+            if self.metadata_override:
+                metadata.update(self.metadata_override)
+            return FakeResponse(json.dumps(metadata).encode(), request.full_url, "application/json")
+        return FakeResponse(self.data, "https://tevy.dev/models/house/v1/lod0.glb", self.content_type)
 
 
-def fake_factory(data, content_type="model/gltf-binary"):
-    response = FakeResponse(data, content_type)
-    return lambda handler: FakeOpener(response)
+def fake_factory(data, content_type="model/gltf-binary", metadata_override=None):
+    return lambda handler: FakeOpener(data, metadata_override, content_type)
 
 
 def candidate(**updates):
@@ -70,6 +87,7 @@ def candidate(**updates):
         "license": "CC0-1.0",
         "license_url": "https://tevy.dev/models/house",
         "source_url": "https://tevy.dev/models/house",
+        "metadata_url": "https://tevy.dev/models/house.json",
         "download_url": "https://tevy.dev/models/house/v1/lod0.glb",
     }
     value.update(updates)
@@ -87,6 +105,40 @@ class DownloadQuarantineTests(unittest.TestCase):
             self.assertEqual(result["state"], "downloaded_quarantined")
             self.assertFalse(result["checks"]["approved_prefab"])
             self.assertTrue(file_path.with_suffix(".provenance.json").is_file())
+
+    def test_records_provider_metadata_verification(self):
+        blob = valid_glb()
+        with tempfile.TemporaryDirectory() as tmp:
+            result = download_candidate(candidate(), Path(tmp), fake_factory(blob))
+            self.assertTrue(result["checks"]["provider_metadata_verified"])
+            self.assertTrue(result["checks"]["provider_size_match"])
+            self.assertTrue(result["checks"]["provider_sha256_match"])
+
+    def test_rejects_provider_byte_size_mismatch_and_cleans_temporary_file(self):
+        blob = valid_glb()
+        with tempfile.TemporaryDirectory() as tmp:
+            override = {"files": [{"lod": 0, "path": "/models/house/v1/lod0.glb",
+                "bytes": len(blob) + 1, "sha256": hashlib.sha256(blob).hexdigest()}]}
+            with self.assertRaisesRegex(ValueError, "byte size does not match"):
+                download_candidate(candidate(), Path(tmp), fake_factory(blob, metadata_override=override))
+            self.assertEqual(list((Path(tmp) / "tevy-house-v1").glob("*.glb")), [])
+            self.assertEqual(list((Path(tmp) / "tevy-house-v1").glob("*.part")), [])
+
+    def test_rejects_provider_sha256_mismatch_and_cleans_temporary_file(self):
+        blob = valid_glb()
+        with tempfile.TemporaryDirectory() as tmp:
+            override = {"files": [{"lod": 0, "path": "/models/house/v1/lod0.glb",
+                "bytes": len(blob), "sha256": "0" * 64}]}
+            with self.assertRaisesRegex(ValueError, "SHA-256 does not match"):
+                download_candidate(candidate(), Path(tmp), fake_factory(blob, metadata_override=override))
+            self.assertEqual(list((Path(tmp) / "tevy-house-v1").glob("*.glb")), [])
+            self.assertEqual(list((Path(tmp) / "tevy-house-v1").glob("*.part")), [])
+
+    def test_rejects_provider_metadata_version_mismatch(self):
+        blob = valid_glb()
+        with tempfile.TemporaryDirectory() as tmp:
+            with self.assertRaisesRegex(ValueError, "slug or pinned version"):
+                download_candidate(candidate(), Path(tmp), fake_factory(blob, metadata_override={"version": 2}))
 
     def test_manifest_write_failure_does_not_leave_orphaned_glb(self):
         blob = valid_glb()
