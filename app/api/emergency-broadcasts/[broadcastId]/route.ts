@@ -51,19 +51,20 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ b
       console.error("LiveKit emergency room termination failed", error);
       return false;
     });
-    const rows = await sql.begin(async tx => {
-      const ended = await tx`
+    const rows = await sql`
+      WITH ended AS (
         UPDATE virtual_emergency_broadcasts SET status = 'ended', ended_at = NOW(), ends_at = NOW()
         WHERE id = ${broadcastId}::uuid AND status = 'live'
-        RETURNING id, title, status, ended_at AS "endedAt"
-      `;
-      if (ended.length) await tx`
+        RETURNING id, title, status, ended_at
+      ), audit AS (
         INSERT INTO virtual_emergency_broadcast_audit(broadcast_id, actor_user_id, action, detail)
-        VALUES (${broadcastId}::uuid, ${session.id}::uuid, 'ended',
-          ${JSON.stringify({ streamTerminated })}::jsonb)
-      `;
-      return ended;
-    });
+        SELECT id, ${session.id}::uuid, 'ended',
+          ${JSON.stringify({ streamTerminated })}::jsonb
+        FROM ended
+        RETURNING broadcast_id
+      )
+      SELECT id, title, status, ended_at AS "endedAt" FROM ended
+    `;
     if (!rows.length) return NextResponse.json({ error: "Broadcast was already ended" }, { status: 409 });
     return NextResponse.json({ broadcast: rows[0], streamTerminated }, { headers: { "Cache-Control": "no-store, private" } });
   } catch (error) {
