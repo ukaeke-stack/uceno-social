@@ -41,7 +41,21 @@ export async function GET() {
           AND dispute_review_status IN ('pending','under_review')
         ORDER BY disputed_at ASC LIMIT 100`
     ]);
-    return NextResponse.json({ campaigns, disputes }, {
+    let creatives: unknown[] = [];
+    try {
+      creatives = await sql`SELECT cr.id, cr.campaign_id AS "campaignId",
+        c.advertiser_user_id AS "advertiserUserId", c.name AS "campaignName",
+        cr.media_type AS "mediaType", cr.mime_type AS "mimeType",
+        cr.duration_seconds AS "durationSeconds", cr.moderation_status AS "moderationStatus",
+        cr.created_at AS "createdAt"
+        FROM virtual_ad_creatives cr
+        JOIN virtual_ad_campaigns c ON c.id = cr.campaign_id
+        WHERE cr.moderation_status = 'pending'
+        ORDER BY cr.created_at ASC LIMIT 100`;
+    } catch (error) {
+      console.warn("Creative moderation queue unavailable until migration 040 is applied", error);
+    }
+    return NextResponse.json({ campaigns, disputes, creatives }, {
       headers: { "Cache-Control": "no-store, private" }
     });
   } catch (error) {
@@ -62,10 +76,11 @@ export async function PATCH(request: NextRequest) {
   } catch { return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 }); }
 
   const { type, id, decision, note } = body;
-  if ((type !== "campaign" && type !== "dispute") || typeof id !== "string" || !UUID.test(id) ||
+  if ((type !== "campaign" && type !== "dispute" && type !== "creative") || typeof id !== "string" || !UUID.test(id) ||
       typeof decision !== "string" ||
-      (type === "campaign" && !["approve", "reject"].includes(decision)) ||
+      (type === "campaign" && !["approve", "reject", "activate", "pause"].includes(decision)) ||
       (type === "dispute" && !["start_review", "mark_reviewed"].includes(decision)) ||
+      (type === "creative" && !["approve", "reject"].includes(decision)) ||
       (note !== undefined && (typeof note !== "string" || note.trim().length > 1000))) {
     return NextResponse.json({ error: "Invalid review action" }, { status: 400 });
   }
@@ -75,6 +90,28 @@ export async function PATCH(request: NextRequest) {
   try {
     const sql = getDb();
     if (type === "campaign") {
+      if (decision === "activate") {
+        const activated = await sql`
+          UPDATE virtual_ad_campaigns
+          SET status = 'active'
+          WHERE id = ${id}::uuid AND review_status = 'approved'
+            AND payment_verified_at IS NOT NULL
+            AND status IN ('draft','pending_review','paused')
+          RETURNING id, status, review_status AS "reviewStatus",
+            payment_verified_at AS "paymentVerifiedAt"
+        `;
+        if (!activated.length) return NextResponse.json({ error: "Campaign must be approved and payment-verified before activation" }, { status: 409 });
+        return NextResponse.json({ campaign: activated[0], serving: { activated: true } }, { headers: { "Cache-Control": "no-store, private" } });
+      }
+      if (decision === "pause") {
+        const paused = await sql`
+          UPDATE virtual_ad_campaigns SET status = 'paused'
+          WHERE id = ${id}::uuid AND status = 'active'
+          RETURNING id, status
+        `;
+        if (!paused.length) return NextResponse.json({ error: "Active campaign not found" }, { status: 409 });
+        return NextResponse.json({ campaign: paused[0], serving: { activated: false } }, { headers: { "Cache-Control": "no-store, private" } });
+      }
       const reviewStatus = decision === "approve" ? "approved" : "rejected";
       const rows = await sql`
         UPDATE virtual_ad_campaigns
@@ -92,6 +129,19 @@ export async function PATCH(request: NextRequest) {
         billing: { charged: false },
         serving: { activated: false, note: "Approval does not activate the campaign. Payment verification and ad-serving controls are not implemented." }
       }, { headers: { "Cache-Control": "no-store, private" } });
+    }
+
+    if (type === "creative") {
+      const moderationStatus = decision === "approve" ? "approved" : "rejected";
+      const rows = await sql`
+        UPDATE virtual_ad_creatives
+        SET moderation_status = ${moderationStatus}, updated_at = NOW()
+        WHERE id = ${id}::uuid AND moderation_status = 'pending'
+        RETURNING id, campaign_id AS "campaignId",
+          moderation_status AS "moderationStatus", updated_at AS "updatedAt"
+      `;
+      if (!rows.length) return NextResponse.json({ error: "Creative not found or no longer pending" }, { status: 409 });
+      return NextResponse.json({ creative: rows[0], serving: { activated: false, note: "Creative approval alone does not activate its campaign or verify payment." } }, { headers: { "Cache-Control": "no-store, private" } });
     }
 
     const reviewStatus = decision === "start_review" ? "under_review" : "reviewed";
