@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getDb } from "@/lib/db";
-import { readSession } from "@/lib/session";
+import { readWorldApiSession } from "@/lib/world-api-session";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -12,8 +12,8 @@ type Context = { params: Promise<{ displayKey: string }> };
 // The client receives only currently eligible bookings. Frequency caps are
 // checked against server-recorded play_started events, never client counters.
 export async function GET(request: NextRequest, context: Context) {
-  const session = await readSession();
-  if (!session) return NextResponse.json({ error: "Sign in required" }, { status: 401 });
+  const session = await readWorldApiSession(request);
+  if (!session) return NextResponse.json({ error: "A valid in-world session is required" }, { status: 401 });
 
   const { displayKey } = await context.params;
   const worldId = request.nextUrl.searchParams.get("worldId");
@@ -21,6 +21,9 @@ export async function GET(request: NextRequest, context: Context) {
   if (!displayKey || displayKey.length > 120 || !worldId || !UUID.test(worldId) ||
       !city || !CITY.test(city)) {
     return NextResponse.json({ error: "Invalid display, world, or city" }, { status: 400 });
+  }
+  if (worldId !== session.worldId) {
+    return NextResponse.json({ error: "The requested world does not match the authenticated world session" }, { status: 403 });
   }
 
   try {
