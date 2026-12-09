@@ -72,6 +72,6 @@ export async function POST(request: NextRequest) {
     if (message.includes("exclusive_ad_takeover_conflicts") || message.includes("23P01"))
       return NextResponse.json({ error: "This exclusive takeover conflicts with another reservation" }, { status: 409 });
     console.error("Advertising booking failed", error);
-    return NextResponse.json({ error: "Booking could not be created. Apply migration 040." }, { status: 503 });
+    return NextResponse.json({ error: "Booking could not be created. Apply migration 044." }, { status: 503 });
   }
 }
