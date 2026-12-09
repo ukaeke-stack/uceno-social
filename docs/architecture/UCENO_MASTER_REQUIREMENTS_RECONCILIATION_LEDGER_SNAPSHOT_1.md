@@ -101,3 +101,32 @@ These items must remain **unverified**, not silently promoted to complete.
 ## 7. Next execution unit
 
 The next engineering unit is a **PR dependency and mainline verification pass**: fetch each active PR's base/head SHA, changed files, review threads, exact-head checks and parent dependencies; group independent changes; select one low-risk, high-value stack for full validation. Do not start another parallel feature branch until this pass identifies a safe integration target.
+
+
+## 8. PR dependency and exact-head verification — follow-up pass (2026-12-09)
+
+The following PRs were checked against their current metadata and workflow runs. A green workflow is evidence only for the checks actually executed; it is not a blanket acceptance decision.
+
+| PR | Branch relationship | Exact-head workflow evidence | Decision |
+|---|---|---|---|
+| #89 Security remediation | Targets `main`, but branch is **diverged**: 9 commits ahead and 9 behind current main. | UCENO CI and UCENO Security Scanning both completed successfully on head `6e6b7ac`. | **Hold.** Rebase/reconcile with current main, rerun both workflows, then review package changes and security findings. The green runs predate the required reconciliation. |
+| #90 Gateway/city-audit sync | Targets `docs/uceno-avatar-creation-personalization`, not `main`; head is `feature/uceno-unity-foundation`. It is marked non-draft and mergeable, but has no submitted reviews in the inspected review list. | Head commit `7856127` has a mixed result set: several gateway/source tests pass, while Unity client/CI, city acquisition, and the nine-city imported-art gate fail in the returned run history. | **Do not merge as a completed avatar/city delivery.** Its target is a documentation branch and it carries unresolved Unity and genuine-asset gates. |
+| #96 Web lint/type cleanup | Targets `feature/uceno-unity-foundation`; its base SHA is older than the current foundation head. | Only the World Entry Gateway Source Contract workflow was returned for head `c9bca25`; no full CI result was established. | **Hold.** Reconcile the base, run full applicable CI on the updated exact head, and inspect the complete diff. |
+| #107 Transactional agent authorization | Targets `feature/uceno-agent-deadline-postgres-proof`; dependent stack, not `main`. | Four workflows completed successfully on head `3362592`: World Gateway Tests, World Gateway Activity Tests, World Gateway and Unity Client, and Home Interior Source Contract. | **Promising but not merge-ready.** These workflow names do not prove PostgreSQL grant/consent lock contention, revocation races, audit atomicity, or transaction rollback behavior. Require explicit database concurrency tests and full parent-stack validation. |
+| #101–104 Addressables lifecycle | Four-PR dependency chain: #101 targets Unity foundation; #102 targets #101's branch; #103 targets #102's branch; #104 targets #103's branch. | Head of #104 `10115c6` has successful content-delivery source checks and Unity Gateway/client workflow. | **Keep stacked.** This does not prove clean-install offline launch, real Addressables 2.7.6 catalog behavior, retries on Android, or device acceptance. Validate in Unity Editor and on a physical Android device. |
+| #108 and #109 Advertising/emergency broadcast | Both target Unity foundation, with overlapping but different branch heads and migration histories. | No exact-head workflow evidence was established in this pass for #109; previous notes for #108 report source checks only. | **Hold both.** Choose one canonical implementation after comparing full diffs and migrations; do not merge both overlapping migrations or assume source tests prove LiveKit delivery or real scene behavior. |
+| #110 Ecosystem architecture | Targets current `main`; branch is three commits ahead, zero behind, with two documentation files only. | No CI run was established for the latest documentation commit. | **Documentation proposal only.** It may receive ordinary documentation review; it is not implementation completion. |
+
+### Mainline safety conclusion
+
+No inspected candidate from this pass is approved for merge to `main`:
+
+- #89 needs reconciliation because its branch is diverged from current main.
+- #90 is a non-draft integration PR, but its base is another documentation branch and its head is the Unity foundation; its failed Unity and imported-art gates prohibit treating it as complete.
+- #96, #101–104 and #107 are dependent stacks with incomplete acceptance evidence.
+- #108/#109 overlap and have unresolved migration/implementation ownership.
+- #110 is documentation-only and remains a draft proposal.
+
+### Next bounded verification task
+
+Prioritize **PR #89 security remediation reconciliation** because it targets main and has successful CI/security runs on its current head, but first update it against current main and rerun checks. In parallel, do not start a second competing security branch. After #89 is reconciled, inspect #91's revocable-session migration and implementation as the next identity/security dependency. Production migrations remain prohibited until the complete ordered migration set is tested against a disposable PostgreSQL database and production schema state is independently confirmed.
