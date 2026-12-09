@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { SignJWT } from "jose";
+import { randomUUID } from "node:crypto";
+import { notifyEmergencyBroadcast } from "@/lib/notifications";
 import { getDb } from "@/lib/db";
 import { readSession } from "@/lib/session";
 
@@ -55,7 +57,7 @@ export async function GET(request: NextRequest) {
     `;
     const broadcasts = await Promise.all(rows.map(async row => ({
       ...row,
-      viewerToken: await liveKitToken(session.id, row.streamRoom, false),
+      viewerToken: await liveKitToken(session.id + "-" + randomUUID(), row.streamRoom, false),
       liveKitUrl: liveKitConfig()?.url ?? null
     })));
     return NextResponse.json({ broadcasts }, { headers: { "Cache-Control": "no-store, private" } });
@@ -113,6 +115,8 @@ export async function POST(request: NextRequest) {
       return broadcast;
     });
     const publisherToken = await liveKitToken(auth.session.id, room, true);
+    void notifyEmergencyBroadcast({ broadcastId: created.id, title, message, cityIds: targets })
+      .catch(error => console.error("Emergency push fan-out failed; clients can still poll the live feed", error));
     return NextResponse.json({
       broadcast: { ...created, cities: targets },
       liveKit: { url: cfg.url, room, publisherToken },
