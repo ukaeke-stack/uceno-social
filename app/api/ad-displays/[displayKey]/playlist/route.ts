@@ -9,7 +9,10 @@ export async function GET(request: NextRequest, context: { params: Promise<{ dis
   const { displayKey } = await context.params;
   if (!/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,119}$/.test(displayKey))
     return NextResponse.json({ error: "Invalid display key" }, { status: 400 });
-  const cityId = request.nextUrl.searchParams.get("city");\n  const worldId = request.nextUrl.searchParams.get("worldId");\n  if (!worldId || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(worldId))\n    return NextResponse.json({ error: "A valid worldId is required" }, { status: 400 });
+  const cityId = request.nextUrl.searchParams.get("city");
+  const worldId = request.nextUrl.searchParams.get("worldId");
+  if (!worldId || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(worldId))
+    return NextResponse.json({ error: "A valid worldId is required" }, { status: 400 });
   if (cityId && !["meridian","solstice","verdant","nexus","aurora","saffron","monsoon","eclipse","origin","atlas"].includes(cityId))
     return NextResponse.json({ error: "Invalid city" }, { status: 400 });
   try {
