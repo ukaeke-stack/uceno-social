@@ -48,6 +48,7 @@ on:
       - 'unity/UCENOVirtualWorld/Assets/UCENO/Scripts/AvatarPcmAudioDecoder.cs'
       - 'unity/UCENOVirtualWorld/Assets/UCENO/Scripts/AvatarRealtimeAudioUnitySink.cs'
       - 'unity/UCENOVirtualWorld/Assets/UCENO/Scripts/AvatarRealtimeAudioOutputDriver.cs'
+      - 'unity/UCENOVirtualWorld/Assets/UCENO/Scripts/AvatarRealtimeSpeechPlaybackBridge.cs'
       - 'unity/UCENOVirtualWorld/Assets/UCENO/Scripts/AvatarTimestampedFaceFrameScheduler.cs'
       - 'unity/UCENOVirtualWorld/Tests/AvatarConversationCoordinator/**'
       - 'unity/UCENOVirtualWorld/Tests/RealtimeAudioPacketBuffer/**'
