@@ -480,3 +480,10 @@
 - Exact-head CI for the preceding `9641aaac30c3808e88bb4e0eed30b908b4969078` revision completed successfully across gateway tests, activity tests, gateway/Unity build and home-interior source contract. The pool correction is a newer commit and requires its own exact-head CI run.
 - The existing workflow's PostgreSQL tests cover fencing/failover and authorization stores, but no test yet proves `statement_timeout` cancellation and connection reuse on the dedicated pool. Add that integration coverage before considering the deadline gate complete.
 - Production Neon startup-parameter compatibility, full dependency-branch reconciliation and end-to-end authorization deadline/cancellation remain unverified. Authorization remains disabled; no production changes or APK build.
+
+
+### 2026-12-10 Plan 7 — PostgreSQL deadline integration coverage added
+
+- Added a PostgreSQL-backed integration test to the existing CI suite. It verifies the authorization pool receives the configured server-side statement and idle-transaction limits, an over-deadline `pg_sleep` is cancelled with PostgreSQL SQLSTATE `57014`, the authorization connection remains reusable, and the general world pool retains its independent default timeout and can execute a longer statement.
+- Added the test to `npm run test:activity`, which runs against the workflow's PostgreSQL 16 service when `TEST_DATABASE_URL` is present. CI execution on the latest commit is pending; this is not yet a passing test result.
+- Neon production compatibility and the full authorization request deadline/cancellation chain remain separate operational gates. Production authorization stays disabled.
