@@ -347,5 +347,13 @@ class DownloadQuarantineTests(unittest.TestCase):
                 download_candidate(candidate(), Path(tmp), fake_factory(
                     blob, metadata_override={"schema": 2}))
 
+    def test_rejects_non_integer_provider_metadata_schema(self):
+        blob = valid_glb()
+        for schema in (1.0, True):
+            with self.subTest(schema=schema), tempfile.TemporaryDirectory() as tmp:
+                with self.assertRaisesRegex(ValueError, "schema is missing or unsupported"):
+                    download_candidate(candidate(), Path(tmp), fake_factory(
+                        blob, metadata_override={"schema": schema}))
+
 if __name__ == "__main__":
     unittest.main()
