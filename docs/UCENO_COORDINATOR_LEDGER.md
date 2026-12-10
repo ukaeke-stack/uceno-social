@@ -228,3 +228,41 @@ Resolve the live Tevy metadata schema and obtain one real Tevy GLB in quarantine
 
 ### Next milestone
 Obtain one real Tevy metadata response and one exact pinned GLB, verify provider byte count and SHA-256, quarantine the binary with provenance, independently inspect geometry/resources and real dimensions, then submit it for visual/licence review. Do not count it as a prefab until Unity import and scene validation pass. The 108-prefab and nine-city full-quality gate remains unchanged.
+
+
+---
+
+## Coordinator verification addendum — 2026-12-10 (manual continuation)
+
+### Run context and repository state
+
+- Trigger: manual continuation. Observed start reference from the GitHub/Composio session: 2026-12-10 08:48:25Z / 09:48:25 Africa/Lagos. Completion timestamp and elapsed wall-clock duration were not exposed; do not estimate.
+- Selected workstream: **1 — city asset acquisition and quality**, specifically hardening the existing whole-building GLB intake gate. This remains the critical dependency for the nine-city imported-art release gate.
+- PR #92 remains open, draft and unmerged. Current head before this change: `7316fd4b4e5571d9fecb3a8a5c0816c86e0abbdb`; base branch `feature/work-plan-9-rail-island-building-candidates` at `dbac85a0dd8ef20bab37df5cbb930a9785066777`. The PR contains 15 changed files and is stacked; do not merge it independently of its dependency chain.
+- The preceding exact-head workflow `48499479367` completed successfully on `7316fd4b4e5571d9fecb3a8a5c0816c86e0abbdb`: `build` passed, `polyhaven-discovery` passed, and `android-shell` was skipped. This does not verify Unity or Android runtime behavior.
+- At inspection, two repository workflows were in progress on `feature/uceno-photorealistic-human-intelligence`, not the asset-intake branch. Three queued runs reported in the old 2026-12-07 viseme branch. No in-progress or queued run was observed on the WP9 intake branch, so the scoped feature-branch update did not replace an active asset-acquisition run.
+
+### Defect found and fixed
+
+- `scripts/validate_uceno_building_intake.py` indexed `index_view["byteOffset"]` directly while validating indexed mesh alignment. glTF defines `bufferView.byteOffset` as optional with a default of zero; a valid indexed GLB omitting that property raised an uncaught `KeyError` instead of passing validation.
+- Added a regression fixture for an indexed triangle using a bufferView with omitted `byteOffset`. The test reproduced the pre-fix `KeyError`.
+- Fixed the alignment calculation to use `index_view.get("byteOffset", 0)`, preserving the glTF default without relaxing any asset-quality, licence, geometry, texture or provenance requirements.
+- Deterministic command after the fix: `python -m unittest scripts.tests.test_validate_uceno_building_intake` — **24 tests passed**. The targeted regression was run before the fix and failed with the expected `KeyError`, then passed as part of the 24-test suite.
+
+### Requirement ledger update
+
+| Requirement | Status | Evidence | Blocker / next action |
+|---|---|---|---|
+| GLB intake structural validation | **SOURCE FIXED; LOCAL TESTS PASSED; CI PENDING** | Reproduced the omitted-`byteOffset` crash; regression added; 24/24 validator tests passed locally in the remote workbench. | Verify the new commit's GitHub Actions jobs to completion and inspect any failure logs. |
+| Nine-city imported-art gate (108 prefabs, nine manifests) | **BLOCKED** | No qualifying Unity-imported prefabs or complete city manifests were verified in this run. | Obtain real downloadable building assets, verify provenance and binary integrity, review visually, import into Unity and produce genuine prefabs/manifests. |
+| Unity Editor, scene export, Addressables and Android | **NOT VERIFIED / BLOCKED** | No Unity licence, Editor compile, scene export, Addressables publication or device run was performed. | Continue source-side work; perform Editor and device acceptance only when a licensed environment is available. |
+
+### Throughput for this manual run
+
+- Files changed: 3 (`scripts/validate_uceno_building_intake.py`, `scripts/tests/test_validate_uceno_building_intake.py`, this ledger).
+- Tests: 1 new regression test; 24 validator tests passed after the fix; 1 pre-fix targeted run failed as expected to prove reproduction.
+- CI: preceding exact-head run had 2 jobs passed and 1 skipped; CI for this new commit is pending.
+- Defects fixed: 1 validator crash on a valid optional-field case.
+- Assets acquired/imported: 0. Prefabs/manifests approved: 0. No production or release actions performed.
+- Cumulative runtime baseline remains incomplete. Count only intervals with visible start and completion timestamps; no continuous 24-hour work is claimed.
+

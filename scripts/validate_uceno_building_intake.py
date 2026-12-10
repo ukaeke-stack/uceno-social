@@ -254,7 +254,7 @@ The intake gate rejects metadata-only claims, malformed containers, invalid vert
                                             isinstance(index_stride, int) and not isinstance(index_stride, bool)
                                             and index_stride >= component_size
                                             and index_required <= index_view["byteLength"]
-                                            and (index_view["byteOffset"] + index_offset) % component_size == 0
+                                            and (index_view.get("byteOffset", 0) + index_offset) % component_size == 0
                                         )
                                     else:
                                         valid_topology = False

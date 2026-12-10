@@ -23,16 +23,19 @@ def candidate(**updates):
     return value
 
 
-def make_glb(buffer_view_length=36, images=None, primitive_updates=None):
+def make_glb(buffer_view_length=36, images=None, primitive_updates=None, indexed=False):
+    primitive = {"attributes": {"POSITION": 0}}
+    accessors = [{"bufferView": 0, "componentType": 5126, "count": 3, "type": "VEC3"}]
+    if indexed:
+        primitive["indices"] = 1
+        accessors.append({"bufferView": 0, "componentType": 5123, "count": 3, "type": "SCALAR"})
+    primitive.update(primitive_updates or {})
     document = {
         "asset": {"version": "2.0"},
         "buffers": [{"byteLength": 36}],
         "bufferViews": [{"buffer": 0, "byteLength": buffer_view_length}],
-        "accessors": [{"bufferView": 0, "componentType": 5126, "count": 3, "type": "VEC3"}],
-        "meshes": [{"primitives": [{
-            "attributes": {"POSITION": 0},
-            **(primitive_updates or {}),
-        }]}],
+        "accessors": accessors,
+        "meshes": [{"primitives": [primitive]}],
         **({"images": images} if images is not None else {}),
     }
     encoded = json.dumps(document, separators=(",", ":")).encode("utf-8")
@@ -166,6 +169,18 @@ class BuildingIntakeTests(unittest.TestCase):
             )
             errors = validate_candidate(item, root)
             self.assertTrue(any("do not match" in error for error in errors))
+
+    def test_accepts_indexed_triangle_when_buffer_view_byte_offset_is_omitted(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            blob = make_glb(indexed=True)
+            (root / "house.glb").write_bytes(blob)
+            item = candidate(
+                state="downloaded_verified",
+                file={"path": "house.glb", "bytes": len(blob), "sha256": hashlib.sha256(blob).hexdigest()},
+                technical={"dimensions_m": [12, 8, 6], "polygon_count": 12000},
+            )
+            self.assertEqual(validate_candidate(item, root), [])
 
     def test_rejects_invalid_triangle_index_accessor_reference(self):
         with tempfile.TemporaryDirectory() as tmp:
