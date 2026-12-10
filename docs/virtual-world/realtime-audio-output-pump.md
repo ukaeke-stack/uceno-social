@@ -85,3 +85,16 @@ The branch now includes `AvatarRealtimeAudioUnitySink` and `AvatarRealtimeAudioO
 - The driver's `ChunkScheduled` event exposes the packet and exact DSP start. A caller with provider phoneme/viseme cues must use that event to call `AvatarSpeechDspTimeline.SubmitVisemeChunk` with the matching cue data and face generation.
 
 Limitations remain: the Unity sink supports PCM16 and PCM float32 only, mono/stereo, and the packet transport's sample-rate limits. It does not decode Opus, resample, capture microphone input, connect to a live AI provider, implement echo cancellation/noise suppression, or demonstrate audible output on a device. The source has not been compiled in Unity Editor or tested on Android. The .NET harness cannot compile UnityEngine-dependent files, so CI path filters trigger the existing source-contract workflow but do not prove Unity runtime behavior. A Unity build/device validation gate is still required.
+
+
+## Audio-to-viseme synchronization bridge
+
+`AvatarRealtimeSpeechPlaybackBridge` now provides an atomic provider-facing entry point for aligned output:
+
+1. The provider submits one output packet together with its matching ordered `AvatarSpeechVisemeCue` list, transition duration and face generation.
+2. The bridge validates and copies the cue list into a bounded pending map keyed by session, stream, utterance and packet sequence.
+3. Only after the cue payload is registered does it submit the audio packet to the thread-safe output driver.
+4. When Unity schedules the packet, the output driver emits the exact `AudioSettings.dspTime` value passed to `AudioSource.PlayScheduled`.
+5. The bridge consumes the matching cue list and calls `AvatarSpeechDspTimeline.SubmitVisemeChunk` using that exact DSP start and the packet's media duration. A missing or rejected cue payload cancels the utterance rather than allowing a silently desynchronized face timeline.
+
+The bridge rejects duplicate/missing aligned payloads, invalid cue ordering/weights/viseme identifiers, cue offsets outside the audio chunk, and pending-map overflow. Cancellation clears pending cues and resets the face scheduler. The provider must supply genuinely time-aligned phoneme/viseme cues; this code does not infer lip shapes from raw audio or synthesize phoneme timings. Provider integration and Unity/Android runtime validation are still outstanding.
