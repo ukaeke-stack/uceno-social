@@ -172,8 +172,12 @@ static class PacketBufferTests
             "utterance starts");
         Check(pump.TryEnqueue(OutputPacket("session-A", "stream-A", "utterance-A", 0)),
             "valid chunk queues");
+        int failureNotifications = 0;
+        pump.PlaybackFailed += () => failureNotifications++;
         Check(pump.Pump(1) == 0 && pump.State == AvatarAudioOutputState.Faulted,
             "non-finite DSP clock faults output rather than fabricating a timestamp");
+        Check(failureNotifications == 1,
+            "fault notifies the owner so dependent facial scheduling can be reset");
         Check(sink.Cancelled == 1 && !string.IsNullOrEmpty(pump.LastError),
             "fault cancels active utterance and records a bounded diagnostic");
         Check(!pump.TryEnqueue(OutputPacket("session-A", "stream-A", "utterance-A", 1)),
