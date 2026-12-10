@@ -81,6 +81,7 @@ static class Tests
         SchedulerSnapshotsSubmittedVisemeTimeline();
         CoarticulatedTimelineOwnsVisemeSubmissionExclusively();
         SchedulerAppendsContinuousSpeechChunks();
+        SchedulerTimelineCapacityRejectsAppendAtomically();
         AudioPacketValidationAndPayloadIsolation();
         AudioPacketQueueEnforcesPacketAndByteBounds();
         AudioPacketQueueTracksGapsAndRejectsReplay();
@@ -659,6 +660,36 @@ static class Tests
         Assert(scheduler.BufferedVisemeKeyframeCount == 4,
             "rejected overlap leaves the previously accepted timeline unchanged");
         Pass(nameof(SchedulerAppendsContinuousSpeechChunks));
+    }
+
+    private static void SchedulerTimelineCapacityRejectsAppendAtomically()
+    {
+        var (_, scheduler, driver) = CreateWithFaceDriver();
+        AudioSettings.dspTime = 130d;
+        int generation = scheduler.CurrentGeneration;
+        var initial = new AvatarVisemeKeyframe[AvatarVisemeCoarticulation.MaxKeyframes - 1];
+        for (int i = 0; i < initial.Length; i++)
+            initial[i] = new AvatarVisemeKeyframe(130.01d + i * 0.01d, AvatarViseme.A, 1f);
+
+        double initialEnd = initial[initial.Length - 1].DspTime + 0.02d;
+        Assert(scheduler.SubmitVisemeTimeline(initial, 0.005d, initialEnd, generation),
+            "timeline just below the keyframe limit is accepted");
+
+        var overflow = new[]
+        {
+            new AvatarVisemeKeyframe(initialEnd + 0.01d, AvatarViseme.O, 1f),
+            new AvatarVisemeKeyframe(initialEnd + 0.02d, AvatarViseme.E, 1f)
+        };
+        Assert(!scheduler.SubmitVisemeTimeline(overflow, 0.005d, initialEnd + 0.04d, generation),
+            "append that exceeds the total utterance keyframe budget is rejected");
+        Assert(scheduler.BufferedVisemeKeyframeCount == initial.Length,
+            "capacity rejection leaves every previously accepted keyframe intact");
+
+        AudioSettings.dspTime = initial[initial.Length - 1].DspTime;
+        TickScheduler(scheduler);
+        Assert(driver.LastBlend.FirstViseme == AvatarViseme.A,
+            "the original timeline remains evaluable after an oversized append is rejected");
+        Pass(nameof(SchedulerTimelineCapacityRejectsAppendAtomically));
     }
 
     private static void CoarticulatedTimelineOwnsVisemeSubmissionExclusively()
