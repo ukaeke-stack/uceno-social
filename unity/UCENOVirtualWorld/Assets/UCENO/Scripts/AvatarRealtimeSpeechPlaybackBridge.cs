@@ -16,7 +16,6 @@ namespace UCENO.VirtualWorld
 
         [SerializeField] private AvatarRealtimeAudioOutputDriver outputDriver;
         [SerializeField] private AvatarTimestampedFaceFrameScheduler faceScheduler;
-        [SerializeField, Min(0f)] private float defaultTransitionSeconds = 0.035f;
 
         private sealed class PendingVisemes
         {
@@ -43,7 +42,21 @@ namespace UCENO.VirtualWorld
                 return;
             }
 
-            outputDriver.ChunkScheduled += OnChunkScheduled;
+            SubscribeToOutput();
+        }
+
+        private void OnEnable()
+        {
+            SubscribeToOutput();
+        }
+
+        private void SubscribeToOutput()
+        {
+            if (outputDriver != null)
+            {
+                outputDriver.ChunkScheduled -= OnChunkScheduled;
+                outputDriver.ChunkScheduled += OnChunkScheduled;
+            }
         }
 
         public bool BeginUtterance(string sessionId, string streamId, string utteranceId)
@@ -82,6 +95,8 @@ namespace UCENO.VirtualWorld
                     cue.Weight < 0f || cue.Weight > 1f)
                     return false;
 
+                if (cue.OffsetSeconds >= packet.DurationMilliseconds / 1000d)
+                    return false;
                 copied[i] = cue;
                 previousOffset = cue.OffsetSeconds;
             }
