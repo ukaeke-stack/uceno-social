@@ -56,6 +56,8 @@ namespace UCENO.VirtualWorld
             {
                 outputDriver.ChunkScheduled -= OnChunkScheduled;
                 outputDriver.ChunkScheduled += OnChunkScheduled;
+                outputDriver.PlaybackFailed -= OnPlaybackFailed;
+                outputDriver.PlaybackFailed += OnPlaybackFailed;
             }
         }
 
@@ -154,6 +156,13 @@ namespace UCENO.VirtualWorld
             }
         }
 
+        private void OnPlaybackFailed()
+        {
+            ClearPendingVisemes();
+            if (faceScheduler != null)
+                faceScheduler.SubmitReset();
+        }
+
         public void CancelUtterance()
         {
             ClearPendingVisemes();
@@ -187,6 +196,7 @@ namespace UCENO.VirtualWorld
             if (outputDriver != null)
             {
                 outputDriver.ChunkScheduled -= OnChunkScheduled;
+                outputDriver.PlaybackFailed -= OnPlaybackFailed;
                 outputDriver.CancelUtterance();
             }
             if (faceScheduler != null)
@@ -196,7 +206,10 @@ namespace UCENO.VirtualWorld
         private void OnDestroy()
         {
             if (outputDriver != null)
+            {
                 outputDriver.ChunkScheduled -= OnChunkScheduled;
+                outputDriver.PlaybackFailed -= OnPlaybackFailed;
+            }
         }
     }
 }
