@@ -30,7 +30,7 @@ Overlapping, out-of-order, stale-generation or over-capacity chunks are rejected
 3. The Unity driver drains ingress and schedules output from the main thread.
 4. The sink's actual `PlayScheduled` DSP start is the only clock used to place corresponding viseme keyframes.
 5. Cancellation flushes pending ingress, clears pending cues, stops scheduled audio and advances/reset face generation.
-6. Sink errors, cue mismatch, invalid DSP time, queue overflow or timeline rejection fail closed.
+6. Sink errors, cue mismatch, invalid DSP time, queue overflow or timeline rejection fail closed. The pump emits a playback-failure notification after stopping the sink; the driver forwards it on the Unity main thread and the speech bridge clears pending cues and resets the face scheduler. This prevents a previously queued mouth timeline from continuing after audio has faulted.
 
 The conversation coordinator and playback bridge are not authentication or authorization systems. Server-side identity, permission, consent, audit, quotas and provider policy remain prerequisites before a real provider or world/business actions are connected.
 
