@@ -190,3 +190,41 @@ Resolve the live Tevy metadata schema and obtain one real Tevy GLB in quarantine
 - No visual review, independent licence review, dimension audit, or Unity import is claimed.
 - Keep PR #92 draft and unmerged. Maintain 21 candidate records and 0 approved prefabs; do not count supplementary Poly Haven props as buildings.
 - Next: confirm both workflows pass on the final branch head, then obtain and inspect one real Tevy metadata response and one real quarantined GLB.
+
+
+---
+
+## Work Plan 9 coordinator checkpoint — final intake CI confirmation — 2026-12-10
+
+### Repository state at inspection
+- PR #92 remains open, draft, unmerged and stacked on PR #84. Inspected head: `959dba559671bb8d1f70ca74feab867551b7a054`; GitHub reports mergeable. PR #84, #82 and #81 also remain open/draft/unmerged; their dependency chain is not cleared for merge.
+- The previously observed run `48478614532` was superseded by the latest head and is not used as final-head evidence.
+
+### Exact-head CI evidence
+- UCENO CI run [48479975473](https://github.com/ukaeke-stack/uceno-social/actions/runs/48479975473) completed successfully on head `959dba559671bb8d1f70ca74feab867551b7a054`.
+  - `polyhaven-discovery`: passed.
+  - `build`: passed, including web production build and public-route/authentication-boundary smoke checks.
+  - `android-shell`: skipped; no Android build/device verification is implied.
+- Whole-building intake run [48479975242](https://github.com/ukaeke-stack/uceno-social/actions/runs/48479975242) completed successfully on the same head.
+  - Intake validator compilation/tests, candidate-index determinism, secure GLB quarantine tests, Poly Haven coverage rules, and Tevy/Rail Island inventory validation all passed.
+- These checks verify source-side logic and synthetic fixtures. They do not verify a live Tevy metadata response, download a real GLB, or establish a qualifying imported asset.
+
+### Requirement ledger state
+| Requirement | Status | Evidence | Blocker / next action |
+|---|---|---|---|
+| Candidate inventory and secure intake implementation | **SOURCE + EXACT-HEAD CI VERIFIED** | 21 candidate records; both exact-head workflows above passed. | Execute a real provider metadata + GLB retrieval and inspect the resulting quarantine manifest. |
+| Nine-city whole-building imported-art gate | **BLOCKED** | Zero approved prefabs; no verified real GLB quarantine or Unity imports. | Acquire genuine full-building assets with measured dimensions, source/licence evidence and city fit; then visual review and Unity import. |
+| Poly Haven supplementary discovery | **DISCOVERY + CI VERIFIED; NOT BUILDING COVERAGE** | Latest full CI discovery job passed; previous artifact inspection found zero whole-building candidates. | Keep props/environment candidates separate from whole-building acceptance. |
+| Unity scenes, Addressables and Android lifecycle | **NOT VERIFIED** | Android shell job skipped; no licensed Unity Editor evidence. | Requires Unity-capable environment for import, scene and device acceptance. |
+
+### Throughput accounting for this observed run
+- Scheduled run count for this date: **not reliably enumerable** from the available repository/automation telemetry. This is the first checkpoint in this run context; do not combine it with earlier manual sessions.
+- Start time supplied by runtime: **2026-12-10 07:51:51 UTC / 08:51:51 Africa/Lagos**.
+- Completion time and observed elapsed duration: **not exposed**; cumulative runtime remains unmeasured. Historical telemetry is incomplete.
+- Repository files changed in this checkpoint: **1 ledger file**. Tests added/changed locally: **0**. CI workflows passed: **2**; jobs passed: **4** (3 UCENO CI jobs including discovery/build, plus 1 intake job); jobs skipped: **1** (Android shell); failed: **0**; pending: **0**.
+- Requirements advanced: intake implementation moved to exact-head CI-verified. No asset acquisition, visual approval, import, Addressables publication, production, or device requirement advanced.
+- Defects fixed in this checkpoint: **0**. This was evidence reconciliation, not new code repair.
+- No PR merge, deployment, production migration, secret change, payment activation, escrow activation, APK build, or Unity Editor/device verification was performed.
+
+### Next milestone
+Obtain one real Tevy metadata response and one exact pinned GLB, verify provider byte count and SHA-256, quarantine the binary with provenance, independently inspect geometry/resources and real dimensions, then submit it for visual/licence review. Do not count it as a prefab until Unity import and scene validation pass. The 108-prefab and nine-city full-quality gate remains unchanged.
