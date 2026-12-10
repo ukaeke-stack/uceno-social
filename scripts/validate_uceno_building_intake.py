@@ -48,6 +48,38 @@ def _https(value: Any) -> bool:
 
 
 
+def _valid_ktx2(data: bytes) -> bool:
+    """Check the KTX2 identifier, header, level index, DFD and payload bounds."""
+    identifier = bytes((0xAB, 0x4B, 0x54, 0x58, 0x20, 0x32, 0x30, 0xBB, 0x0D, 0x0A, 0x1A, 0x0A))
+    if len(data) < 132 or not data.startswith(identifier):
+        return False
+    try:
+        fields = struct.unpack_from("<13I2Q", data, 12)
+        (vk_format, type_size, width, height, depth, layers, faces, levels,
+         supercompression, dfd_offset, dfd_length, kvd_offset, kvd_length,
+         sgd_offset, sgd_length) = fields
+        if (type_size not in (1, 2, 4) or width < 1 or height < 1
+                or depth not in (0, 1) or faces not in (1, 6) or levels < 1
+                or supercompression not in (0, 1, 2, 3)):
+            return False
+        level_index_end = 80 + levels * 24
+        if level_index_end > len(data) or dfd_offset < level_index_end or dfd_length < 28:
+            return False
+        if dfd_offset + dfd_length > len(data) or struct.unpack_from("<I", data, dfd_offset)[0] < 28:
+            return False
+        if kvd_length and (kvd_offset < level_index_end or kvd_offset + kvd_length > len(data)):
+            return False
+        if sgd_length and (sgd_offset < level_index_end or sgd_offset + sgd_length > len(data)):
+            return False
+        for index in range(levels):
+            offset, length, uncompressed = struct.unpack_from("<QQQ", data, 80 + index * 24)
+            if length < 1 or uncompressed < 1 or offset < level_index_end or offset + length > len(data):
+                return False
+        return True
+    except (struct.error, ValueError):
+        return False
+
+
 def validate_glb_structure(path: Path) -> list[str]:
     """Validate the downloaded file as a self-contained glTF 2.0 binary container.
 
@@ -144,8 +176,8 @@ The intake gate rejects metadata-only claims, malformed containers, invalid vert
                 continue
             image_view = image.get("bufferView")
             if (not isinstance(image_view, int) or isinstance(image_view, bool)
-                    or image_view < 0 or image.get("mimeType") not in ("image/png", "image/jpeg")):
-                return ["file: bufferView-backed images require a valid bufferView and PNG/JPEG mimeType"]
+                    or image_view < 0 or image.get("mimeType") not in ("image/png", "image/jpeg", "image/ktx2")):
+                return ["file: bufferView-backed images require a valid bufferView and PNG/JPEG/KTX2 mimeType"]
 
         buffer_views = document.get("bufferViews", [])
         if not isinstance(buffer_views, list):
@@ -178,12 +210,35 @@ The intake gate rejects metadata-only claims, malformed containers, invalid vert
                 image_bytes = binary_chunks[0][image_start:image_end]
                 mime_type = image["mimeType"]
                 valid_signature = (
-                    image_bytes.startswith(bytes((0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A)))
+                    _valid_ktx2(image_bytes) if mime_type == "image/ktx2"
+                    else image_bytes.startswith(bytes((0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A)))
                     if mime_type == "image/png"
                     else image_bytes.startswith(bytes((0xFF, 0xD8, 0xFF)))
                 )
                 if not valid_signature:
-                    return ["file: embedded image bytes do not match their declared PNG/JPEG MIME type"]
+                    return ["file: embedded image bytes do not match their declared PNG/JPEG/KTX2 format"]
+
+        if not images:
+            return ["file: building GLB must contain at least one embedded texture image"]
+        textures = document.get("textures", [])
+        if not isinstance(textures, list) or not textures:
+            return ["file: building GLB must reference at least one embedded texture"]
+        referenced_images = set()
+        for texture in textures:
+            if not isinstance(texture, dict):
+                return ["file: GLB texture entry must be an object"]
+            source_index = texture.get("source")
+            extensions = texture.get("extensions", {})
+            basisu = extensions.get("KHR_texture_basisu", {}) if isinstance(extensions, dict) else {}
+            if source_index is None and isinstance(basisu, dict):
+                source_index = basisu.get("source")
+            if (not isinstance(source_index, int) or isinstance(source_index, bool)
+                    or source_index < 0 or source_index >= len(images)):
+                return ["file: texture must reference an embedded image source"]
+            referenced_images.add(source_index)
+        if any(images[index].get("mimeType") == "image/ktx2" for index in referenced_images):
+            if "KHR_texture_basisu" not in document.get("extensionsUsed", []):
+                return ["file: KTX2 textures require KHR_texture_basisu in extensionsUsed"]
 
         meshes = document.get("meshes")
         accessors = document.get("accessors")
