@@ -53,5 +53,8 @@ test("customization HUD exposes only server-approved avatar catalogue selections
   assert.match(hud, /identitySync\.Select\(option\.characterId\)/);
   assert.match(hud, /No approved character assets are published yet\./);
   assert.match(hud, /identitySync\.IsSaving/);
-  assert.match(hud, /creatorSession == null \|\| !creatorSession\.IsActive/);
+  const selectionGuard = hud.match(/bool canSelect = ([^;]+);/);
+  assert.ok(selectionGuard, "catalogue selection must have an explicit interaction guard");
+  assert.match(selectionGuard[1], /!identitySync\.IsLoading && !identitySync\.IsSaving/);
+  assert.doesNotMatch(selectionGuard[1], /creatorSession/);
 });
