@@ -109,3 +109,58 @@ This addendum supersedes older snapshot rows above where current repository evid
 ### Next milestone
 
 Obtain a real quarantined GLB and its generated provenance manifest from one exact Tevy candidate; independently inspect the file, checksum, embedded resources and structural validation result. Then determine whether the source is suitable for human visual review. This milestone still does not satisfy the 108-prefab gate. Preserve full city quality and the ten-city product vision.
+
+
+---
+
+## Work Plan 9 coordinator checkpoint — 2026-12-10
+
+**Scope:** inspect latest PR #92 state and independently inspect its latest Poly Haven discovery artifact.
+
+### Repository and CI evidence
+
+- PR #92 remains open and draft, stacked on PR #84. Latest inspected head before this checkpoint: `37c55270fb180e500a729119f1480128beb45a17`; GitHub reported mergeable after the previous transient `false` result. No merge performed.
+- Push-triggered UCENO CI run [48380606790](https://github.com/ukaeke-stack/uceno-social/actions/runs/48380606790) completed successfully on that head.
+- Build job passed web build and production route/authentication smoke checks.
+- Poly Haven discovery job passed compilation, tests, and live catalogue discovery.
+- Android shell job was skipped; this is not Android build or device evidence.
+- The run produced artifact `uceno-polyhaven-city-candidate-discovery`, artifact ID `16322463973`, SHA-256 `6164594ab361787f474daba354c018580975ea2d5dbf379e5c20d3aeae7985ef`. The ZIP was downloaded and its JSON payload inspected.
+
+### Discovery artifact findings
+
+- Live catalogue count: **522** models.
+- Candidate report: **114** records across functional roles: 52 interior, 28 vegetation, 25 terrain, 6 landmark, 2 street furniture, and 1 transport/industrial.
+- Building screen: **113** records classified `not-building-category`, **1** rejected as a component/modular title, and **0** whole-building candidates.
+- City coverage: 5 of 9 cities have no candidates at all (AtlasFrontier, AuroraHeights, EclipseCentral, MonsoonHarbour, NexusDelta). The other four have only partial non-building candidates. **All 9 cities have zero whole-building candidates.**
+- Release gate in the artifact remains: 0 approved assets, 0 imported prefabs, 0 source manifests, no Unity import, no completed visual review, incomplete city coverage.
+- Interpretation: this Poly Haven discovery pipeline may support environment dressing (vegetation, terrain, interiors and a few landmarks), but it does not advance the whole-building prefab requirement. Do not present the 114 records as buildings or as city-complete content.
+
+### Requirement ledger update
+
+| Requirement | Status | Evidence | Next action |
+|---|---|---|---|
+| Tevy metadata adapter | **UNVERIFIED against live schema** | Official guide confirms metadata/version/file-hash concepts, but not exact JSON field nesting; direct metadata endpoint response remains unavailable to this retrieval path. | Obtain one real metadata JSON response; map exact shape before claiming compatibility. |
+| Poly Haven environment candidates | **DISCOVERY VERIFIED; coverage incomplete** | Artifact 16322463973 inspected; 114 candidates, 522 catalogue records, 0 whole-building candidates. | Retain only as supplementary environment/prop discovery; improve theme coverage if useful. |
+| Nine-city whole-building gate | **BLOCKED** | 0 whole-building candidates in Poly Haven artifact; Tevy/Rail Island remain unreviewed candidates only. | Prioritize providers with actual complete-building downloads and verified rights/source hashes. |
+| Unity import and visual acceptance | **NOT VERIFIED** | Android CI skipped; no licensed Unity Editor/import evidence. | Requires licensed Unity environment and real quarantined asset files. |
+
+### Concrete work completed
+
+- Downloaded and inspected the Poly Haven CI artifact; this is discovery JSON, not a model download.
+- Updated PR #92 description to include the latest CI evidence, artifact ID/hash, the true 114-record role breakdown, zero whole-building results, and explicit Android skip status.
+- No repository source code, candidate index, asset, manifest, prefab, Unity scene, or production system was changed in this checkpoint.
+- No workflow dispatch was performed; the available GitHub interface has no workflow-dispatch action.
+- No PR was merged, no production migration/deployment was run, and no APK was built.
+
+### Throughput accounting
+
+- Files changed in this checkpoint: **0**.
+- PR description updated: **1**.
+- CI runs observed on the latest head: **1 passed**; jobs: 2 passed, 1 skipped.
+- Artifact downloaded and inspected: **1**.
+- New tests run locally: **0**.
+- Runtime duration: **not exposed**; do not infer elapsed time or continuous background work.
+
+### Next milestone
+
+Resolve the live Tevy metadata schema and obtain one real Tevy GLB in quarantine, or replace/augment the source with a provider whose full-building file and hash can be directly verified. Keep Poly Haven supplementary. The 108-prefab gate and ten-city visual-quality target remain unchanged.
