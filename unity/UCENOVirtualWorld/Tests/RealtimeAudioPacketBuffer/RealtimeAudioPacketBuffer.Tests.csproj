@@ -8,5 +8,6 @@
   <ItemGroup>
     <Compile Include="../../Assets/UCENO/Scripts/AvatarRealtimeAudioPacketBuffer.cs" Link="AvatarRealtimeAudioPacketBuffer.cs" />
     <Compile Include="../../Assets/UCENO/Scripts/AvatarRealtimeAudioOutputPump.cs" Link="AvatarRealtimeAudioOutputPump.cs" />
+    <Compile Include="../../Assets/UCENO/Scripts/AvatarPcmAudioDecoder.cs" Link="AvatarPcmAudioDecoder.cs" />
   </ItemGroup>
 </Project>
