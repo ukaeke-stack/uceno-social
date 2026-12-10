@@ -28,6 +28,7 @@ namespace UCENO.VirtualWorld
         private AvatarRealtimeAudioOutputPump pump;
         private int pendingCount;
         private int generation;
+        private int acceptingIngress;
         private bool ready;
 
         public event Action<AvatarRealtimeAudioPacket, double> ChunkScheduled;
@@ -47,6 +48,7 @@ namespace UCENO.VirtualWorld
                 playbackSink, maxQueuedPackets, maxQueuedBytes, maxQueuedDurationMilliseconds);
             pump.ChunkScheduled += ForwardChunkScheduled;
             ready = true;
+            Volatile.Write(ref acceptingIngress, 1);
         }
 
         public bool BeginUtterance(string sessionId, string streamId, string utteranceId)
@@ -62,7 +64,7 @@ namespace UCENO.VirtualWorld
         /// <summary>Thread-safe provider ingress; Unity APIs are only touched from Update.</summary>
         public bool SubmitOutputPacket(AvatarRealtimeAudioPacket packet)
         {
-            if (!ready || packet == null) return false;
+            if (Volatile.Read(ref acceptingIngress) != 1 || packet == null) return false;
             int count = Interlocked.Increment(ref pendingCount);
             if (count > MaxPendingProviderPackets)
             {
@@ -120,8 +122,14 @@ namespace UCENO.VirtualWorld
                 Interlocked.Decrement(ref pendingCount);
         }
 
+        private void OnEnable()
+        {
+            if (ready) Volatile.Write(ref acceptingIngress, 1);
+        }
+
         private void OnDisable()
         {
+            Volatile.Write(ref acceptingIngress, 0);
             if (!ready) return;
             Interlocked.Increment(ref generation);
             ClearProviderIngress();
