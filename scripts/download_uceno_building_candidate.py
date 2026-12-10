@@ -103,8 +103,8 @@ def _tevy_lod0_metadata(candidate: dict[str, Any], opener) -> dict[str, Any]:
         metadata = json.loads(raw.decode("utf-8"))
     except (UnicodeDecodeError, json.JSONDecodeError) as exc:
         raise ValueError("Tevy metadata response is not valid UTF-8 JSON") from exc
-    if (not isinstance(metadata, dict) or isinstance(metadata.get("schema"), bool)
-            or metadata.get("schema") != 1):
+    schema = metadata.get("schema") if isinstance(metadata, dict) else None
+    if not isinstance(metadata, dict) or isinstance(schema, bool) or not isinstance(schema, int) or schema != 1:
         raise ValueError("Tevy metadata schema is missing or unsupported")
     current_version = metadata.get("version")
     if (metadata.get("slug") != slug or isinstance(current_version, bool)
