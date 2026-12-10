@@ -354,6 +354,7 @@ for token in (
     "SpeechTimelineRejectsMalformedChunksAtomically",
     "SpeechTimelineCapacityRejectionIsAtomic",
     "SchedulerAppendsContinuousSpeechChunks",
+    "SchedulerTimelineCapacityRejectsAppendAtomically",
 ):
     require(token in conversation_tests, "deterministic conversation test case is missing: " + token)
 print("- Deterministic conversation lifecycle test cases are present.")
