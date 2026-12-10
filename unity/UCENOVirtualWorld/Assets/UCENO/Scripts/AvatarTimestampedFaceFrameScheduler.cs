@@ -176,7 +176,9 @@ namespace UCENO.VirtualWorld
         {
             if (keyframes == null || keyframes.Count == 0 ||
                 keyframes.Count > AvatarVisemeCoarticulation.MaxKeyframes ||
-                double.IsNaN(endDspTime) || double.IsInfinity(endDspTime))
+                double.IsNaN(endDspTime) || double.IsInfinity(endDspTime) ||
+                double.IsNaN(transitionSeconds) || double.IsInfinity(transitionSeconds) ||
+                transitionSeconds < 0d)
                 return false;
 
             // Snapshot caller-owned input once so validation and scheduling operate
@@ -197,6 +199,33 @@ namespace UCENO.VirtualWorld
                     snapshot[0].DspTime <= lastAppliedDspTime ||
                     endDspTime <= latestObservedDspTime || endDspTime <= lastAppliedDspTime)
                     return false;
+
+                if (coarticulationActive)
+                {
+                    // Audio is delivered in multiple packets. Replacing this timeline
+                    // for every packet discards the still-pending mouth shapes from the
+                    // previous packet. Append only strictly later keyframes and keep
+                    // one transition policy for the continuous utterance.
+                    if (System.Math.Abs(transitionSeconds - coarticulationTransitionSeconds) > 0.000001d ||
+                        visemeTimeline.Count == 0 ||
+                        snapshot[0].DspTime <= visemeTimeline[visemeTimeline.Count - 1].DspTime ||
+                        visemeTimeline.Count + snapshot.Length > AvatarVisemeCoarticulation.MaxKeyframes ||
+                        endDspTime <= visemeTimelineEndDspTime)
+                        return false;
+
+                    for (int i = 0; i < snapshot.Length; i++)
+                    {
+                        if (snapshot[i].DspTime <= latestObservedDspTime ||
+                            snapshot[i].DspTime <= lastAppliedDspTime ||
+                            (i > 0 && snapshot[i].DspTime <= snapshot[i - 1].DspTime))
+                            return false;
+                    }
+
+                    for (int i = 0; i < snapshot.Length; i++)
+                        visemeTimeline.Add(snapshot[i]);
+                    visemeTimelineEndDspTime = endDspTime;
+                    return true;
+                }
 
                 visemeTimeline.Clear();
                 for (int i = 0; i < snapshot.Length; i++)
