@@ -32,6 +32,7 @@ namespace UCENO.VirtualWorld
         private bool ready;
 
         public event Action<AvatarRealtimeAudioPacket, double> ChunkScheduled;
+        public event Action PlaybackFailed;
 
         private void Awake()
         {
@@ -47,6 +48,7 @@ namespace UCENO.VirtualWorld
             pump = new AvatarRealtimeAudioOutputPump(
                 playbackSink, maxQueuedPackets, maxQueuedBytes, maxQueuedDurationMilliseconds);
             pump.ChunkScheduled += ForwardChunkScheduled;
+            pump.PlaybackFailed += ForwardPlaybackFailed;
             ready = true;
             Volatile.Write(ref acceptingIngress, 1);
         }
@@ -116,6 +118,11 @@ namespace UCENO.VirtualWorld
             ChunkScheduled?.Invoke(packet, dspStart);
         }
 
+        private void ForwardPlaybackFailed()
+        {
+            PlaybackFailed?.Invoke();
+        }
+
         private void ClearProviderIngress()
         {
             while (providerIngress.TryDequeue(out _))
@@ -138,7 +145,11 @@ namespace UCENO.VirtualWorld
 
         private void OnDestroy()
         {
-            if (pump != null) pump.ChunkScheduled -= ForwardChunkScheduled;
+            if (pump != null)
+            {
+                pump.ChunkScheduled -= ForwardChunkScheduled;
+                pump.PlaybackFailed -= ForwardPlaybackFailed;
+            }
         }
     }
 }
