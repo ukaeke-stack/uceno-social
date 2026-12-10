@@ -462,3 +462,55 @@
 - Added tests for rejection during drain, waiting for timed-out work, successful completion, and invalid drain timeout configuration.
 - This is bounded shutdown coordination, not a substitute for PostgreSQL statement deadlines or hard query cancellation. If the drain deadline expires, the process logs the condition and proceeds with bounded pool shutdown; outstanding database work may still be interrupted by process termination and its lease will expire naturally. Production authorization remains disabled pending the complete database execution/cancellation gate.
 - Changes are on `feature/uceno-agent-authorization-graceful-drain`, stacked on PR #111. Exact-head CI has not run yet; no production configuration or APK build was changed.
+
+
+### 2026-12-09 Plan 7 — PostgreSQL-side authorization statement deadlines
+
+- Separated authorization grant, consent, replay-consumption and audit queries onto a dedicated PostgreSQL pool. The shared world-gateway pool retains its existing execution policy; authorization timeouts cannot silently change simulation, relay, persistence or ownership queries.
+- Configured PostgreSQL startup parameters on the dedicated pool: `statement_timeout = 5000ms` and `idle_in_transaction_session_timeout = 5000ms`. PostgreSQL enforces the statement deadline server-side and cancels an overlong statement; the idle-transaction limit bounds abandoned transactions.
+- Confirmed the runtime dependency is `postgres@3.4.9`. This version does not expose the newer `query_timeout` or `AbortSignal` query API, so neither is used or claimed. The server-side statement deadline is the compatible execution bound for this dependency.
+- The authorization pool is closed on process fencing, startup/restore failure and SIGTERM shutdown. Authorization remains disabled in production.
+- Remaining limitations: these are per-statement limits, not one end-to-end database transaction budget; they do not guarantee cancellation if the network/proxy stops responding, and cooperative cancellation between authorization stages is still required. Verify that the production Neon connection path accepts both startup parameters and run live PostgreSQL timeout/cancellation tests before enabling the feature. No production migration, secret, deployment, provider execution or APK build was performed.
+- Source changes are on `feature/uceno-agent-postgres-statement-deadlines`, stacked on PR #112. Exact-head CI is pending.
+
+
+### 2026-12-10 Plan 7 — rate limiter pool correction and exact-head validation
+
+- Review of the dedicated-pool diff found the authorization rate-limit counter still using the general world-gateway pool. Routed that query to `agentAuthorizationSql` as well; rate limiting, concurrency leases, cleanup, replay, grants, consent and audit now all use the authorization pool.
+- Exact-head CI for the preceding `9641aaac30c3808e88bb4e0eed30b908b4969078` revision completed successfully across gateway tests, activity tests, gateway/Unity build and home-interior source contract. The pool correction is a newer commit and requires its own exact-head CI run.
+- The existing workflow's PostgreSQL tests cover fencing/failover and authorization stores, but no test yet proves `statement_timeout` cancellation and connection reuse on the dedicated pool. Add that integration coverage before considering the deadline gate complete.
+- Production Neon startup-parameter compatibility, full dependency-branch reconciliation and end-to-end authorization deadline/cancellation remain unverified. Authorization remains disabled; no production changes or APK build.
+
+
+### 2026-12-10 Plan 7 — PostgreSQL deadline integration coverage added
+
+- Added a PostgreSQL-backed integration test to the existing CI suite. It verifies the authorization pool receives the configured server-side statement and idle-transaction limits, an over-deadline `pg_sleep` is cancelled with PostgreSQL SQLSTATE `57014`, the authorization connection remains reusable, and the general world pool retains its independent default timeout and can execute a longer statement.
+- Added the test to `npm run test:activity`, which runs against the workflow's PostgreSQL 16 service when `TEST_DATABASE_URL` is present. CI execution on the latest commit is pending; this is not yet a passing test result.
+- Neon production compatibility and the full authorization request deadline/cancellation chain remain separate operational gates. Production authorization stays disabled.
+
+
+### 2026-12-10 Plan 7 — authorization PostgreSQL deadline test passed
+
+- Exact PR #113 head `da5c6e6f5a50c36a141a5325291dd66d7ca368de` completed all four required workflows successfully: World Gateway Tests, World Gateway Activity Tests, World Gateway and Unity Client, and Home Interior Source Contract.
+- The PostgreSQL 16-backed activity suite executed the new authorization deadline integration test (not skipped): `ok 50`. It verified the authorization pool's statement and idle-transaction timeout settings, server cancellation of `pg_sleep` (SQLSTATE 57014), connection reuse after cancellation, and independent behavior of the general world pool.
+- Activity suite totals: 248 passed, 0 failed, 0 skipped. Gateway build/fencing/failover tests and Unity source validation also passed.
+- This validates the tested postgres-js configuration against PostgreSQL 16. It does not yet prove Neon/proxy compatibility or enforce one end-to-end authorization budget across multiple statements and network waits.
+- PR #93 remains open/draft and has no workflow runs associated with its current head `2b92791bbdb3e9dca9ae72c5ab3030ac64da3c4b`. Do not treat mergeability as validation. No PRs merged; production authorization remains disabled.
+
+
+### 2026-12-10 Plan 7 — Neon pooled-connection compatibility review
+
+- Reviewed Neon’s current connection-error guidance against the new authorization-pool startup configuration. Neon documents that pooled PgBouncer connections reject startup parameters outside its supported set; the supported set includes `application_name`, but not `statement_timeout` or `idle_in_transaction_session_timeout`. Therefore the current dedicated-pool startup configuration is **not safe to assume compatible with a Neon pooled connection string**.
+- The PostgreSQL 16 CI integration test proves server behavior on a direct PostgreSQL test service only. It does not establish that the production Neon URL is direct or that Neon’s pooler will accept these parameters. Do not enable authorization against a pooled URL with this configuration.
+- Required resolution before activation: verify the production connection mode without exposing credentials; either provide a separately managed direct Neon URL for the authorization pool (with bounded pool size and connection-budget review), or redesign the stores so each operation applies transaction-local limits through a supported pooled-connection path and test that exact path. Do not weaken or silently drop the timeout settings.
+- The 5-second `idle_in_transaction_session_timeout` also needs workload testing because PostgreSQL terminates sessions that remain idle inside a transaction beyond that limit. Keep transactions short and verify this does not interrupt legitimate authorization transactions.
+- This is a deployment compatibility blocker, not a CI failure. No Neon connection was attempted, no secrets were read or changed, no production migration/deployment occurred, and authorization remains disabled.
+
+
+### 2026-12-10 Plan 7 — refine Neon timeout remediation
+
+- Correction to the preceding compatibility note: switching from Neon pooled to direct connection is **not by itself a verified fix**. Neon documentation confirms pooled PgBouncer rejects unsupported startup parameters. A currently open Neon issue also reports timeout GUCs supplied through driver startup configuration not taking effect on both direct and pooled Neon endpoints; the issue discussion attributes this to the Neon proxy's startup-parameter forwarding. Treat direct-endpoint startup configuration as unverified until tested against the actual project.
+- Preferred implementation direction: give the authorization pool a separate least-privilege PostgreSQL login role and a separate `AGENT_AUTHORIZATION_DATABASE_URL`; configure role-level defaults for `statement_timeout = '5s'` and `idle_in_transaction_session_timeout = '5s'` with `ALTER ROLE ... SET`. PostgreSQL applies role defaults at login, and Neon documents role-level configuration for idle-in-transaction timeout. This avoids relying on unsupported client startup parameters and isolates the limits from the general world-gateway pool.
+- Required runtime gate: when agent authorization is enabled, fail startup unless the dedicated URL is present; connect through that exact URL and verify `SHOW statement_timeout` and `SHOW idle_in_transaction_session_timeout` return the intended values before accepting traffic. Also test an over-deadline query and connection recovery through the same Neon endpoint/role. Do not log the URL or credentials.
+- This direction still needs implementation, least-privilege grants for migrations 040–046, Neon verification, and CI tests. It is not yet implemented. Keep the current startup-parameter configuration out of production and keep `UCENO_AGENT_AUTHORIZATION_ENABLED` disabled.
+- Sources reviewed: Neon connection errors and pooling documentation; PostgreSQL `ALTER ROLE` and client timeout documentation. The Neon proxy timeout issue remains open as of this review. No production database, secret, deployment, or APK was changed.
