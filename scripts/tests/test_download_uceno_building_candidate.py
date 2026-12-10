@@ -287,7 +287,7 @@ class DownloadQuarantineTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             with self.assertRaisesRegex(ValueError, "path does not match"):
                 download_candidate(candidate(), Path(tmp), fake_factory(
-                    blob, metadata_override={"files": [record]}))
+                    blob, metadata_override={"versions": [{"version": 1, "files": [record]}]}))
 
     def test_rejects_metadata_url_for_another_model_slug(self):
         blob = valid_glb()
