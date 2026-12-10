@@ -23,7 +23,7 @@ def candidate(**updates):
     return value
 
 
-def make_glb(buffer_view_length=36, images=None, primitive_updates=None):
+def make_glb(buffer_view_length=36, images=None, primitive_updates=None, indexed=False):
     ktx2_identifier = bytes((0xAB, 0x4B, 0x54, 0x58, 0x20, 0x32, 0x30, 0xBB, 0x0D, 0x0A, 0x1A, 0x0A))
     ktx2_header = struct.pack("<12s13I2Q", ktx2_identifier, 37, 1, 4, 4, 0, 0, 1, 1, 0, 104, 28, 0, 0, 0, 0)
     ktx2_level = struct.pack("<QQQ", 132, 4, 4)
@@ -31,6 +31,12 @@ def make_glb(buffer_view_length=36, images=None, primitive_updates=None):
     ktx2 = ktx2_header + ktx2_level + ktx2_dfd + bytes((1, 2, 3, 4))
     default_ktx2 = images is None
     image_entries = [{"bufferView": 1, "mimeType": "image/ktx2"}] if default_ktx2 else images
+    primitive = {"attributes": {"POSITION": 0}}
+    accessors = [{"bufferView": 0, "componentType": 5126, "count": 3, "type": "VEC3"}]
+    if indexed:
+        primitive["indices"] = 1
+        accessors.append({"bufferView": 0, "componentType": 5123, "count": 3, "type": "SCALAR"})
+    primitive.update(primitive_updates or {})
     document = {
         "asset": {"version": "2.0"},
         "buffers": [{"byteLength": 36 + len(ktx2)}],
@@ -38,11 +44,8 @@ def make_glb(buffer_view_length=36, images=None, primitive_updates=None):
             {"buffer": 0, "byteLength": buffer_view_length},
             {"buffer": 0, "byteOffset": 36, "byteLength": len(ktx2)},
         ],
-        "accessors": [{"bufferView": 0, "componentType": 5126, "count": 3, "type": "VEC3"}],
-        "meshes": [{"primitives": [{
-            "attributes": {"POSITION": 0},
-            **(primitive_updates or {}),
-        }]}],
+        "accessors": accessors,
+        "meshes": [{"primitives": [primitive]}],
         "images": image_entries,
         "textures": [{"extensions": {"KHR_texture_basisu": {"source": 0}}}] if default_ktx2 else [{"source": 0}],
         **({"extensionsUsed": ["KHR_texture_basisu"]} if default_ktx2 else {}),
