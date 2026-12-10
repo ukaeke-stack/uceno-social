@@ -827,6 +827,10 @@ namespace UCENO.VirtualWorld
                     localPlayer.SetServerAuthority(true);
                 }
                 ConnectionStatus = "ONLINE";
+                // A district download or acknowledgement may have been interrupted by a
+                // transport outage. Resume it only after the gateway welcomes this session.
+                if (!string.IsNullOrEmpty(pendingDistrictId) && !districtDownloadRunning)
+                    BeginDistrictContentDownload();
                 if (!entryContextConsumed && session != null)
                 {
                     bool requested = false;
@@ -842,7 +846,18 @@ namespace UCENO.VirtualWorld
 
             if (packet.type == "district_content_required")
             {
-                pendingDistrictId = packet.districtId ?? "";
+                string nextDistrictId = packet.districtId ?? "";
+                string nextNonce = packet.nonce ?? "";
+                // A reconnect can deliver a fresh transition after the previous
+                // acknowledgement expired. Release its unused scene lease instead
+                // of retaining an orphaned resident district indefinitely.
+                if ((pendingDistrictId != nextDistrictId || pendingDistrictNonce != nextNonce) &&
+                    !string.IsNullOrEmpty(pendingDistrictResidentLabel) &&
+                    pendingDistrictResidentLabel != activeDistrictLabel)
+                    contentDelivery?.ReleaseContent(pendingDistrictResidentLabel);
+                if (pendingDistrictId != nextDistrictId || pendingDistrictNonce != nextNonce)
+                    pendingDistrictResidentLabel = "";
+                pendingDistrictId = nextDistrictId;
                 pendingDistrictNonce = packet.nonce ?? "";
                 pendingDistrictLabel = packet.contentLabel ?? "";
                 pendingDistrictName = packet.districtName ?? "new district";
@@ -888,7 +903,10 @@ namespace UCENO.VirtualWorld
             {
                 if (packet.districtId == pendingDistrictId && packet.nonce == pendingDistrictNonce)
                 {
-                    if (!string.IsNullOrEmpty(pendingDistrictResidentLabel))
+                    // A retry may be acknowledging content that is already the active
+                    // district. Cancellation must not release the active district's lease.
+                    if (!string.IsNullOrEmpty(pendingDistrictResidentLabel) &&
+                        pendingDistrictResidentLabel != activeDistrictLabel)
                         contentDelivery?.ReleaseContent(pendingDistrictResidentLabel);
                     pendingDistrictResidentLabel = "";
                     pendingDistrictId = "";
