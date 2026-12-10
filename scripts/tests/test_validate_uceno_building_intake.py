@@ -254,5 +254,50 @@ class BuildingIntakeTests(unittest.TestCase):
             self.assertTrue(any("duplicate candidate id" in error for error in errors))
 
 
+    def test_rejects_textureless_building_glb(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            invalid = make_glb(images=[])
+            (root / "house.glb").write_bytes(invalid)
+            item = candidate(
+                state="downloaded_verified",
+                file={"path": "house.glb", "bytes": len(invalid), "sha256": hashlib.sha256(invalid).hexdigest()},
+                technical={"dimensions_m": [12, 8, 6], "polygon_count": 12000},
+            )
+            self.assertTrue(any("at least one embedded texture image" in error
+                                for error in validate_candidate(item, root)))
+
+    def test_rejects_ktx2_without_basisu_extension_declaration(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            invalid = make_glb(images=[{"bufferView": 1, "mimeType": "image/ktx2"}])
+            (root / "house.glb").write_bytes(invalid)
+            item = candidate(
+                state="downloaded_verified",
+                file={"path": "house.glb", "bytes": len(invalid), "sha256": hashlib.sha256(invalid).hexdigest()},
+                technical={"dimensions_m": [12, 8, 6], "polygon_count": 12000},
+            )
+            errors = validate_candidate(item, root)
+            self.assertTrue(any("KHR_texture_basisu" in error for error in errors))
+
+    def test_rejects_corrupt_ktx2_payload_signature(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            blob = bytearray(make_glb())
+            json_length = struct.unpack_from("<I", blob, 12)[0]
+            binary_chunk_header = 20 + json_length
+            binary_start = binary_chunk_header + 8
+            blob[binary_start + 36] = 0
+            invalid = bytes(blob)
+            (root / "house.glb").write_bytes(invalid)
+            item = candidate(
+                state="downloaded_verified",
+                file={"path": "house.glb", "bytes": len(invalid), "sha256": hashlib.sha256(invalid).hexdigest()},
+                technical={"dimensions_m": [12, 8, 6], "polygon_count": 12000},
+            )
+            errors = validate_candidate(item, root)
+            self.assertTrue(any("KTX2 format" in error for error in errors))
+
+
 if ( __name__ == "__main__"):
     unittest.main()
