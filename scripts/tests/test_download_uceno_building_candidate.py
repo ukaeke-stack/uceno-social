@@ -56,16 +56,27 @@ class FakeOpener:
 
     def open(self, request, timeout=30):
         if request.full_url.endswith(".json"):
+            pinned_v1 = {
+                "lod": 0,
+                "path": "/models/house/v1/lod0.glb",
+                "bytes": len(self.data),
+                "sha256": hashlib.sha256(self.data).hexdigest(),
+            }
+            latest_v2 = {
+                "lod": 0,
+                "path": "/models/house/v2/lod0.glb",
+                "bytes": len(self.data) + 1,
+                "sha256": "f" * 64,
+            }
             metadata = {
                 "schema": 1,
                 "slug": "house",
-                "version": 1,
-                "files": [{
-                    "lod": 0,
-                    "path": "/models/house/v1/lod0.glb",
-                    "bytes": len(self.data),
-                    "sha256": hashlib.sha256(self.data).hexdigest(),
-                }],
+                "version": 2,
+                "files": [latest_v2],
+                "versions": [
+                    {"version": 2, "files": [latest_v2]},
+                    {"version": 1, "files": [pinned_v1]},
+                ],
             }
             if self.metadata_override:
                 metadata.update(self.metadata_override)
@@ -137,8 +148,8 @@ class DownloadQuarantineTests(unittest.TestCase):
     def test_rejects_provider_metadata_version_mismatch(self):
         blob = valid_glb()
         with tempfile.TemporaryDirectory() as tmp:
-            with self.assertRaisesRegex(ValueError, "slug or pinned version"):
-                download_candidate(candidate(), Path(tmp), fake_factory(blob, metadata_override={"version": 2}))
+            with self.assertRaisesRegex(ValueError, "exactly one record for the pinned version"):
+                download_candidate(candidate(), Path(tmp), fake_factory(blob, metadata_override={"versions": [{"version": 2, "files": []}]}))
 
     def test_manifest_write_failure_does_not_leave_orphaned_glb(self):
         blob = valid_glb()
@@ -258,7 +269,7 @@ class DownloadQuarantineTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             with self.assertRaisesRegex(ValueError, "SHA-256"):
                 download_candidate(candidate(), Path(tmp), fake_factory(
-                    blob, metadata_override={"files": [record]}))
+                    blob, metadata_override={"versions": [{"version": 1, "files": [record]}]}))
 
     def test_rejects_malformed_provider_sha256(self):
         blob = valid_glb()
@@ -291,6 +302,25 @@ class DownloadQuarantineTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "slug or pinned version"):
                 download_candidate(candidate(), Path(tmp), fake_factory(
                     blob, metadata_override={"slug": "other"}))
+
+    def test_selects_pinned_version_files_not_latest_top_level_files(self):
+        blob = valid_glb()
+        with tempfile.TemporaryDirectory() as tmp:
+            result = download_candidate(candidate(), Path(tmp), fake_factory(blob))
+            self.assertTrue(result["checks"]["provider_metadata_verified"])
+            self.assertEqual(result["file"]["bytes"], len(blob))
+
+    def test_rejects_duplicate_pinned_version_records(self):
+        blob = valid_glb()
+        record = {"lod": 0, "path": "/models/house/v1/lod0.glb",
+                  "bytes": len(blob), "sha256": hashlib.sha256(blob).hexdigest()}
+        with tempfile.TemporaryDirectory() as tmp:
+            with self.assertRaisesRegex(ValueError, "exactly one record for the pinned version"):
+                download_candidate(candidate(), Path(tmp), fake_factory(
+                    blob, metadata_override={"versions": [
+                        {"version": 1, "files": [record]},
+                        {"version": 1, "files": [record]},
+                    ]}))
 
     def test_rejects_unsupported_provider_metadata_schema(self):
         blob = valid_glb()
