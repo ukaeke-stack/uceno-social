@@ -106,12 +106,26 @@ def _tevy_lod0_metadata(candidate: dict[str, Any], opener) -> dict[str, Any]:
     if (not isinstance(metadata, dict) or isinstance(metadata.get("schema"), bool)
             or metadata.get("schema") != 1):
         raise ValueError("Tevy metadata schema is missing or unsupported")
-    if (metadata.get("slug") != slug or isinstance(metadata.get("version"), bool)
-            or metadata.get("version") != expected_version):
+    current_version = metadata.get("version")
+    if (metadata.get("slug") != slug or isinstance(current_version, bool)
+            or not isinstance(current_version, int) or current_version < expected_version):
         raise ValueError("Tevy metadata slug or pinned version does not match the candidate")
-    files = metadata.get("files")
+    # Tevy's published schema keeps latest-version files at the top level and
+    # the immutable per-version file records inside versions[].files. Resolve
+    # the candidate's pinned version from that history; never compare an older
+    # pinned URL against the latest top-level files array.
+    versions = metadata.get("versions")
+    if not isinstance(versions, list):
+        raise ValueError("Tevy metadata versions must be an array")
+    matching_versions = [version for version in versions
+                         if isinstance(version, dict)
+                         and not isinstance(version.get("version"), bool)
+                         and version.get("version") == expected_version]
+    if len(matching_versions) != 1:
+        raise ValueError("Tevy metadata must contain exactly one record for the pinned version")
+    files = matching_versions[0].get("files")
     if not isinstance(files, list):
-        raise ValueError("Tevy metadata files must be an array")
+        raise ValueError("Tevy pinned-version files must be an array")
     lod0 = [item for item in files if isinstance(item, dict)
             and not isinstance(item.get("lod"), bool) and item.get("lod") == 0]
     if len(lod0) != 1:
