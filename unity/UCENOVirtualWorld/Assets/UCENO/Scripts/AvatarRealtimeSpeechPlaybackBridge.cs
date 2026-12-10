@@ -61,9 +61,11 @@ namespace UCENO.VirtualWorld
 
         public bool BeginUtterance(string sessionId, string streamId, string utteranceId)
         {
+            if (outputDriver == null ||
+                !outputDriver.BeginUtterance(sessionId, streamId, utteranceId))
+                return false;
             ClearPendingVisemes();
-            return outputDriver != null &&
-                   outputDriver.BeginUtterance(sessionId, streamId, utteranceId);
+            return true;
         }
 
         /// <summary>
@@ -183,7 +185,12 @@ namespace UCENO.VirtualWorld
         {
             ClearPendingVisemes();
             if (outputDriver != null)
+            {
                 outputDriver.ChunkScheduled -= OnChunkScheduled;
+                outputDriver.CancelUtterance();
+            }
+            if (faceScheduler != null)
+                faceScheduler.SubmitReset();
         }
 
         private void OnDestroy()
