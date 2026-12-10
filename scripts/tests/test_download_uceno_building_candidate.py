@@ -322,6 +322,24 @@ class DownloadQuarantineTests(unittest.TestCase):
                         {"version": 1, "files": [record]},
                     ]}))
 
+    def test_rejects_non_integer_pinned_version_number(self):
+        blob = valid_glb()
+        record = {"lod": 0, "path": "/models/house/v1/lod0.glb",
+                  "bytes": len(blob), "sha256": hashlib.sha256(blob).hexdigest()}
+        with tempfile.TemporaryDirectory() as tmp:
+            with self.assertRaisesRegex(ValueError, "exactly one record for the pinned version"):
+                download_candidate(candidate(), Path(tmp), fake_factory(
+                    blob, metadata_override={"versions": [{"version": 1.0, "files": [record]}]}))
+
+    def test_rejects_non_integer_lod_number(self):
+        blob = valid_glb()
+        record = {"lod": 0.0, "path": "/models/house/v1/lod0.glb",
+                  "bytes": len(blob), "sha256": hashlib.sha256(blob).hexdigest()}
+        with tempfile.TemporaryDirectory() as tmp:
+            with self.assertRaisesRegex(ValueError, "exactly one LOD0"):
+                download_candidate(candidate(), Path(tmp), fake_factory(
+                    blob, metadata_override={"versions": [{"version": 1, "files": [record]}]}))
+
     def test_rejects_unsupported_provider_metadata_schema(self):
         blob = valid_glb()
         with tempfile.TemporaryDirectory() as tmp:
