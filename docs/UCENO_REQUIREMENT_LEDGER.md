@@ -496,3 +496,12 @@
 - Activity suite totals: 248 passed, 0 failed, 0 skipped. Gateway build/fencing/failover tests and Unity source validation also passed.
 - This validates the tested postgres-js configuration against PostgreSQL 16. It does not yet prove Neon/proxy compatibility or enforce one end-to-end authorization budget across multiple statements and network waits.
 - PR #93 remains open/draft and has no workflow runs associated with its current head `2b92791bbdb3e9dca9ae72c5ab3030ac64da3c4b`. Do not treat mergeability as validation. No PRs merged; production authorization remains disabled.
+
+
+### 2026-12-10 Plan 7 — Neon pooled-connection compatibility review
+
+- Reviewed Neon’s current connection-error guidance against the new authorization-pool startup configuration. Neon documents that pooled PgBouncer connections reject startup parameters outside its supported set; the supported set includes `application_name`, but not `statement_timeout` or `idle_in_transaction_session_timeout`. Therefore the current dedicated-pool startup configuration is **not safe to assume compatible with a Neon pooled connection string**.
+- The PostgreSQL 16 CI integration test proves server behavior on a direct PostgreSQL test service only. It does not establish that the production Neon URL is direct or that Neon’s pooler will accept these parameters. Do not enable authorization against a pooled URL with this configuration.
+- Required resolution before activation: verify the production connection mode without exposing credentials; either provide a separately managed direct Neon URL for the authorization pool (with bounded pool size and connection-budget review), or redesign the stores so each operation applies transaction-local limits through a supported pooled-connection path and test that exact path. Do not weaken or silently drop the timeout settings.
+- The 5-second `idle_in_transaction_session_timeout` also needs workload testing because PostgreSQL terminates sessions that remain idle inside a transaction beyond that limit. Keep transactions short and verify this does not interrupt legitimate authorization transactions.
+- This is a deployment compatibility blocker, not a CI failure. No Neon connection was attempted, no secrets were read or changed, no production migration/deployment occurred, and authorization remains disabled.
