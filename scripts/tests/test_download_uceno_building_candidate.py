@@ -128,8 +128,8 @@ class DownloadQuarantineTests(unittest.TestCase):
     def test_rejects_provider_byte_size_mismatch_and_cleans_temporary_file(self):
         blob = valid_glb()
         with tempfile.TemporaryDirectory() as tmp:
-            override = {"files": [{"lod": 0, "path": "/models/house/v1/lod0.glb",
-                "bytes": len(blob) + 1, "sha256": hashlib.sha256(blob).hexdigest()}]}
+            override = {"versions": [{"version": 1, "files": [{"lod": 0, "path": "/models/house/v1/lod0.glb",
+                "bytes": len(blob) + 1, "sha256": hashlib.sha256(blob).hexdigest()}]}]}
             with self.assertRaisesRegex(ValueError, "byte size does not match"):
                 download_candidate(candidate(), Path(tmp), fake_factory(blob, metadata_override=override))
             self.assertEqual(list((Path(tmp) / "tevy-house-v1").glob("*.glb")), [])
@@ -138,8 +138,8 @@ class DownloadQuarantineTests(unittest.TestCase):
     def test_rejects_provider_sha256_mismatch_and_cleans_temporary_file(self):
         blob = valid_glb()
         with tempfile.TemporaryDirectory() as tmp:
-            override = {"files": [{"lod": 0, "path": "/models/house/v1/lod0.glb",
-                "bytes": len(blob), "sha256": "0" * 64}]}
+            override = {"versions": [{"version": 1, "files": [{"lod": 0, "path": "/models/house/v1/lod0.glb",
+                "bytes": len(blob), "sha256": "0" * 64}]}]}
             with self.assertRaisesRegex(ValueError, "SHA-256 does not match"):
                 download_candidate(candidate(), Path(tmp), fake_factory(blob, metadata_override=override))
             self.assertEqual(list((Path(tmp) / "tevy-house-v1").glob("*.glb")), [])
@@ -261,7 +261,7 @@ class DownloadQuarantineTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             with self.assertRaisesRegex(ValueError, "exactly one LOD0"):
                 download_candidate(candidate(), Path(tmp), fake_factory(
-                    blob, metadata_override={"files": [record, record]}))
+                    blob, metadata_override={"versions": [{"version": 1, "files": [record, record]}]}))
 
     def test_rejects_missing_provider_sha256(self):
         blob = valid_glb()
@@ -278,7 +278,7 @@ class DownloadQuarantineTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             with self.assertRaisesRegex(ValueError, "SHA-256"):
                 download_candidate(candidate(), Path(tmp), fake_factory(
-                    blob, metadata_override={"files": [record]}))
+                    blob, metadata_override={"versions": [{"version": 1, "files": [record]}]}))
 
     def test_rejects_provider_lod0_path_mismatch(self):
         blob = valid_glb()
