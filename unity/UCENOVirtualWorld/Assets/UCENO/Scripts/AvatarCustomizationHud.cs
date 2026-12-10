@@ -231,8 +231,10 @@ namespace UCENO.VirtualWorld
             Rect content = new Rect(0f, 0f, viewport.width - 18f, count * rowHeight);
             characterScroll = GUI.BeginScrollView(viewport, characterScroll, content);
 
-            bool canSelect = !identitySync.IsLoading && !identitySync.IsSaving &&
-                (creatorSession == null || !creatorSession.IsActive);
+            // Identity selection is independent of the reversible appearance preview.
+            // The creator session starts whenever this panel opens, so coupling
+            // selection to its active flag would disable every catalogue choice.
+            bool canSelect = !identitySync.IsLoading && !identitySync.IsSaving;
             bool previousEnabled = GUI.enabled;
             GUI.enabled = previousEnabled && canSelect;
             for (int i = 0; i < count; i++)
