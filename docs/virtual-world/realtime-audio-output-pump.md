@@ -71,3 +71,17 @@ The decoder is platform-neutral and has deterministic harness coverage for signe
 AvatarUnityPcmPlaybackSink is the Unity-side implementation of IAvatarAudioPlaybackSink. It decodes each output packet through AvatarPcmAudioDecoder, creates a short-lived AudioClip and dedicated AudioSource, and schedules that source with AudioSource.PlayScheduled using AudioSettings.dspTime plus a configurable lead. It returns the exact scheduled start timestamp to the output pump; consecutive chunks are placed on a contiguous DSP timeline. Dedicated sources prevent assigning a later clip from replacing an already scheduled clip. Cancellation and session stop call AudioSource.Stop for every matching queued chunk, then release its clip and GameObject. Completed chunks are reclaimed from Update after their DSP end time.
 
 This component must be called on Unity's main thread. Provider/network threads must not call Unity APIs; they should hand packets to a main-thread queue before invoking the pump. It currently supports PCM16 and PCM float32 only, does not resample, does not implement Opus, and does not yet bind provider phoneme cues to the face scheduler automatically. The sink has not been compiled in Unity or exercised on an Android device in this environment. The next integration must add a single-owner main-thread pump driver, verify cancellation and audio focus on target devices, and submit matching viseme cues against each returned DSP start without replacing still-active future face timelines.
+
+
+## Unity playback integration added
+
+The branch now includes `AvatarRealtimeAudioUnitySink` and `AvatarRealtimeAudioOutputDriver`:
+
+- The sink decodes PCM16/PCM float32 packets, creates short-lived Unity `AudioClip` instances, and schedules each chunk with `AudioSource.PlayScheduled`.
+- The exact DSP timestamp passed to `PlayScheduled` is returned to the output pump. Chunks for the same utterance are scheduled contiguously, with a small configurable lead time when the queue is empty.
+- Scheduled clips are retained until their scheduled DSP end plus a cleanup margin. This is measured against `AudioSettings.dspTime`, not enqueue wall-clock time, so delayed queue drains do not destroy clips before playback.
+- Utterance cancellation and session shutdown stop and release scheduled sources, including chunks that have not started yet.
+- The driver accepts immutable provider packets through a bounded `ConcurrentQueue`; provider callbacks can submit from worker threads, while Unity audio APIs and pump scheduling run from `Update` on the main thread. It rejects stale-generation ingress after cancellation/restart.
+- The driver's `ChunkScheduled` event exposes the packet and exact DSP start. A caller with provider phoneme/viseme cues must use that event to call `AvatarSpeechDspTimeline.SubmitVisemeChunk` with the matching cue data and face generation.
+
+Limitations remain: the Unity sink supports PCM16 and PCM float32 only, mono/stereo, and the packet transport's sample-rate limits. It does not decode Opus, resample, capture microphone input, connect to a live AI provider, implement echo cancellation/noise suppression, or demonstrate audible output on a device. The source has not been compiled in Unity Editor or tested on Android. The .NET harness cannot compile UnityEngine-dependent files, so CI path filters trigger the existing source-contract workflow but do not prove Unity runtime behavior. A Unity build/device validation gate is still required.
