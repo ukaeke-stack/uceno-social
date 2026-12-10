@@ -80,6 +80,7 @@ static class Tests
         SchedulerResetInvalidatesCoarticulatedTimeline();
         SchedulerSnapshotsSubmittedVisemeTimeline();
         CoarticulatedTimelineOwnsVisemeSubmissionExclusively();
+        SchedulerAppendsContinuousSpeechChunks();
         AudioPacketValidationAndPayloadIsolation();
         AudioPacketQueueEnforcesPacketAndByteBounds();
         AudioPacketQueueTracksGapsAndRejectsReplay();
@@ -627,6 +628,37 @@ static class Tests
         Assert(driver.LastBlend.SecondViseme == AvatarViseme.O,
             "scheduler evaluates its private snapshot rather than caller-mutated memory");
         Pass(nameof(SchedulerSnapshotsSubmittedVisemeTimeline));
+    }
+
+    private static void SchedulerAppendsContinuousSpeechChunks()
+    {
+        var (_, scheduler, _) = CreateWithFaceDriver();
+        AudioSettings.dspTime = 120d;
+        int generation = scheduler.CurrentGeneration;
+        var first = new[]
+        {
+            new AvatarVisemeKeyframe(120.1d, AvatarViseme.A, 1f),
+            new AvatarVisemeKeyframe(120.2d, AvatarViseme.O, 1f)
+        };
+        var second = new[]
+        {
+            new AvatarVisemeKeyframe(120.4d, AvatarViseme.E, 1f),
+            new AvatarVisemeKeyframe(120.5d, AvatarViseme.U, 1f)
+        };
+
+        Assert(scheduler.SubmitVisemeTimeline(first, 0.05d, 120.3d, generation),
+            "first audio chunk establishes the speech timeline");
+        Assert(scheduler.SubmitVisemeTimeline(second, 0.05d, 120.6d, generation),
+            "later audio chunk appends to the active speech timeline");
+        Assert(scheduler.BufferedVisemeKeyframeCount == 4,
+            "appending preserves all earlier keyframes instead of replacing them");
+        Assert(!scheduler.SubmitVisemeTimeline(
+            new[] { new AvatarVisemeKeyframe(120.45d, AvatarViseme.A, 1f) },
+            0.05d, 120.7d, generation),
+            "overlapping or out-of-order chunks are rejected atomically");
+        Assert(scheduler.BufferedVisemeKeyframeCount == 4,
+            "rejected overlap leaves the previously accepted timeline unchanged");
+        Pass(nameof(SchedulerAppendsContinuousSpeechChunks));
     }
 
     private static void CoarticulatedTimelineOwnsVisemeSubmissionExclusively()
