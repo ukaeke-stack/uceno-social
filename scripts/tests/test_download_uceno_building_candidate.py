@@ -1,4 +1,5 @@
 import hashlib
+import struct
 import io
 import json
 import tempfile
