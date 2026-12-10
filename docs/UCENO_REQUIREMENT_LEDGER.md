@@ -487,3 +487,12 @@
 - Added a PostgreSQL-backed integration test to the existing CI suite. It verifies the authorization pool receives the configured server-side statement and idle-transaction limits, an over-deadline `pg_sleep` is cancelled with PostgreSQL SQLSTATE `57014`, the authorization connection remains reusable, and the general world pool retains its independent default timeout and can execute a longer statement.
 - Added the test to `npm run test:activity`, which runs against the workflow's PostgreSQL 16 service when `TEST_DATABASE_URL` is present. CI execution on the latest commit is pending; this is not yet a passing test result.
 - Neon production compatibility and the full authorization request deadline/cancellation chain remain separate operational gates. Production authorization stays disabled.
+
+
+### 2026-12-10 Plan 7 — authorization PostgreSQL deadline test passed
+
+- Exact PR #113 head `da5c6e6f5a50c36a141a5325291dd66d7ca368de` completed all four required workflows successfully: World Gateway Tests, World Gateway Activity Tests, World Gateway and Unity Client, and Home Interior Source Contract.
+- The PostgreSQL 16-backed activity suite executed the new authorization deadline integration test (not skipped): `ok 50`. It verified the authorization pool's statement and idle-transaction timeout settings, server cancellation of `pg_sleep` (SQLSTATE 57014), connection reuse after cancellation, and independent behavior of the general world pool.
+- Activity suite totals: 248 passed, 0 failed, 0 skipped. Gateway build/fencing/failover tests and Unity source validation also passed.
+- This validates the tested postgres-js configuration against PostgreSQL 16. It does not yet prove Neon/proxy compatibility or enforce one end-to-end authorization budget across multiple statements and network waits.
+- PR #93 remains open/draft and has no workflow runs associated with its current head `2b92791bbdb3e9dca9ae72c5ab3030ac64da3c4b`. Do not treat mergeability as validation. No PRs merged; production authorization remains disabled.
