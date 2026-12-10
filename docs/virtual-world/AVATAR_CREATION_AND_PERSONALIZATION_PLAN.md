@@ -506,3 +506,15 @@ The account identity GET now preserves the stored character ID even if that cata
 - No Unity Editor compilation, genuine FBX import, manifest generation, Addressables publication, runtime spawn test, database migration, production deployment, or Virtual World Android device test occurred.
 
 **Plan 6 remains IN PROGRESS.** Avatar-specific lint and 16 client-contract tests are green at the latest head; the full web build and synchronization PR remain blocked. The next safe work is to prepare and test the spawn adapter contract against real imported asset metadata once the Unity import/Addressables inputs exist, while preserving the empty catalogue and all acceptance gates.
+
+
+## 2026-12-10 — fix creator HUD selection lockout
+
+- A UI lifecycle review found a concrete regression in the catalogue selector: opening the customization panel automatically starts `AvatarCreatorSession`, while the catalogue buttons were disabled whenever that session was active. This meant the character-selection list was always disabled during normal use, even when the identity request was idle.
+- Removed the preview-session condition from the catalogue interaction guard. Selection remains disabled while identity load/save requests are active; appearance preview remains reversible and separately managed. This avoids coupling account identity selection to palette-preview state.
+- Added a source-contract regression assertion that the catalogue selection guard depends on identity request state and does not depend on `creatorSession`.
+- Commits: `e8f9fc816b08c1ccaa51de5bc34f8d94416d7a35` (HUD fix), `fa41bd28cf1dc4641dad08001726e78a6254e658` (regression test).
+- The fix does not create a spawn path: selecting a catalogue character still persists account identity only. Actual avatar instantiation remains blocked on verified imported rig metadata and Addressables prefab entries.
+- CI for these two commits is pending; no Unity Editor/device test was possible.
+
+**Plan 6 remains IN PROGRESS.** The catalogue selection control is now enabled during the normal creator session lifecycle, subject to identity request state. Await fresh CI to verify the fix and regression test.
