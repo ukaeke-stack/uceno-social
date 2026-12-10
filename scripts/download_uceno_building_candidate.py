@@ -119,6 +119,7 @@ def _tevy_lod0_metadata(candidate: dict[str, Any], opener) -> dict[str, Any]:
         raise ValueError("Tevy metadata versions must be an array")
     matching_versions = [version for version in versions
                          if isinstance(version, dict)
+                         and isinstance(version.get("version"), int)
                          and not isinstance(version.get("version"), bool)
                          and version.get("version") == expected_version]
     if len(matching_versions) != 1:
@@ -127,6 +128,7 @@ def _tevy_lod0_metadata(candidate: dict[str, Any], opener) -> dict[str, Any]:
     if not isinstance(files, list):
         raise ValueError("Tevy pinned-version files must be an array")
     lod0 = [item for item in files if isinstance(item, dict)
+            and isinstance(item.get("lod"), int)
             and not isinstance(item.get("lod"), bool) and item.get("lod") == 0]
     if len(lod0) != 1:
         raise ValueError("Tevy metadata must contain exactly one LOD0 file")
