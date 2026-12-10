@@ -114,7 +114,7 @@ namespace UCENO.VirtualWorld
                 double duration = (double)frames / packet.SampleRateHz;
                 scheduledStartDspTime = start;
                 nextDspStartByUtterance[key] = start + duration;
-                StartCoroutine(ReleaseAfterPlayback(key, chunk, duration + 0.35d));
+                StartCoroutine(ReleaseAfterPlayback(key, chunk, start + duration + 0.35d));
                 return true;
             }
             catch (Exception)
@@ -125,9 +125,14 @@ namespace UCENO.VirtualWorld
             }
         }
 
-        private IEnumerator ReleaseAfterPlayback(string key, ScheduledChunk chunk, double delaySeconds)
+        private IEnumerator ReleaseAfterPlayback(string key, ScheduledChunk chunk, double scheduledEndDspTime)
         {
-            yield return new WaitForSecondsRealtime((float)Math.Max(0.05d, delaySeconds));
+            // Wait against the same DSP clock as PlayScheduled. A backlog can place
+            // a chunk well in the future; a wall-clock delay from enqueue time would
+            // otherwise destroy its clip before playback begins.
+            while (chunk.Source != null && AudioSettings.dspTime < scheduledEndDspTime)
+                yield return null;
+
             RemoveChunk(key, chunk, false);
         }
 
