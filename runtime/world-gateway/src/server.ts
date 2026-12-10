@@ -313,7 +313,7 @@ const agentAuthorizationSql = postgres(DATABASE_URL, {
 const agentAuthorizationRateLimiter = createSharedAgentAuthorizationRateLimiter({
   secret: TOKEN_SECRET,
   consume: async peerKeyHash => {
-    const rows = await sql<{ requestCount: number }[]>`
+    const rows = await agentAuthorizationSql<{ requestCount: number }[]>`
       INSERT INTO virtual_world_agent_authorization_rate_limits (
         peer_key_hash, window_started_at, request_count, updated_at
       ) VALUES (${peerKeyHash}, clock_timestamp(), 1, clock_timestamp())
