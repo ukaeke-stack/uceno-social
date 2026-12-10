@@ -143,7 +143,10 @@ namespace UCENO.VirtualWorld
             {
                 list.Remove(chunk);
                 if (list.Count == 0)
+                {
                     chunksByUtterance.Remove(key);
+                    nextDspStartByUtterance.Remove(key);
+                }
             }
 
             if (chunk.Source != null)
