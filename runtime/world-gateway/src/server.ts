@@ -304,8 +304,8 @@ const agentAuthorizationSql = postgres(DATABASE_URL, {
   connect_timeout: 10,
   connection: {
     application_name: "uceno-agent-authorization",
-    statement_timeout: "5000ms",
-    idle_in_transaction_session_timeout: "5000ms",
+    statement_timeout: 5000,
+    idle_in_transaction_session_timeout: 5000,
   },
 });
 // Atomic PostgreSQL fixed-window counter shared by every gateway instance.
