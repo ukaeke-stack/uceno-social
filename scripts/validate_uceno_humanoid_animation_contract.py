@@ -19,6 +19,7 @@ FACE_SCHEDULER = ASSETS / "Scripts/AvatarTimestampedFaceFrameScheduler.cs"
 SPEECH_TIMELINE = ASSETS / "Scripts/AvatarSpeechDspTimeline.cs"
 COARTICULATION = ASSETS / "Scripts/AvatarVisemeCoarticulation.cs"
 CONVERSATION = ASSETS / "Scripts/AvatarConversationSessionCoordinator.cs"
+SPEECH_BRIDGE = ASSETS / "Scripts/AvatarRealtimeSpeechPlaybackBridge.cs"
 CONVERSATION_TESTS = ROOT / "unity/UCENOVirtualWorld/Tests/AvatarConversationCoordinator/Program.cs"
 CONVERSATION_PROJECT = ROOT / "unity/UCENOVirtualWorld/Tests/AvatarConversationCoordinator/AvatarConversationCoordinator.Tests.csproj"
 ANIMATION_ROOT = ASSETS / "Animations/Imported"
@@ -29,7 +30,7 @@ def require(condition: bool, message: str) -> None:
     if not condition:
         raise SystemExit("UCENO humanoid animation source contract failed: " + message)
 
-if not all(path.is_file() for path in (VALIDATOR, README, LOCOMOTION, CROWD_LOD, EXPRESSIONS, FACIAL, FACE_SCHEDULER, SPEECH_TIMELINE, COARTICULATION, CONVERSATION, CONVERSATION_TESTS, CONVERSATION_PROJECT, APPEARANCE, WARDROBE_HUD, WARDROBE_CONTROLLER, WARDROBE_CATALOG, WARDROBE_SYNC)):
+if not all(path.is_file() for path in (VALIDATOR, README, LOCOMOTION, CROWD_LOD, EXPRESSIONS, FACIAL, FACE_SCHEDULER, SPEECH_TIMELINE, COARTICULATION, CONVERSATION, SPEECH_BRIDGE, CONVERSATION_TESTS, CONVERSATION_PROJECT, APPEARANCE, WARDROBE_HUD, WARDROBE_CONTROLLER, WARDROBE_CATALOG, WARDROBE_SYNC)):
     raise SystemExit("UCENO humanoid animation validator, runtime drivers or import instructions are missing.")
 
 source = VALIDATOR.read_text(encoding="utf-8")
@@ -43,6 +44,7 @@ speech_timeline = SPEECH_TIMELINE.read_text(encoding="utf-8")
 coarticulation = COARTICULATION.read_text(encoding="utf-8")
 conversation_project = CONVERSATION_PROJECT.read_text(encoding="utf-8")
 conversation = CONVERSATION.read_text(encoding="utf-8")
+speech_bridge = SPEECH_BRIDGE.read_text(encoding="utf-8")
 conversation_tests = CONVERSATION_TESTS.read_text(encoding="utf-8")
 appearance = APPEARANCE.read_text(encoding="utf-8")
 wardrobe_hud = WARDROBE_HUD.read_text(encoding="utf-8")
@@ -351,3 +353,17 @@ for token in (
 ):
     require(token in conversation_tests, "deterministic conversation test case is missing: " + token)
 print("- Deterministic conversation lifecycle test cases are present.")
+
+for token in (
+    "SubmitAlignedOutputChunk(",
+    "pendingVisemes.Add(key",
+    "outputDriver.SubmitOutputPacket(packet)",
+    "AvatarSpeechDspTimeline.SubmitVisemeChunk(",
+    "CancelUtterance();",
+    "faceScheduler.SubmitReset()",
+):
+    require(token in speech_bridge, "aligned speech bridge is missing fail-closed synchronization behavior: " + token)
+require("outputDriver.CancelUtterance();" not in speech_bridge.split("private void OnChunkScheduled", 1)[1].split("public void CancelUtterance", 1)[0],
+        "speech bridge must reset facial state when aligned scheduling fails")
+print("- Audio/viseme bridge fail-closed cancellation contract is present.")
+
