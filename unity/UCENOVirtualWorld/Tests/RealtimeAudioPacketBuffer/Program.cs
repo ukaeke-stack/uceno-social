@@ -236,6 +236,99 @@ static class PacketBufferTests
         Pass(nameof(OutputTeardownSurvivesSinkExceptions));
     }
 
+
+    private static AvatarRealtimeAudioPacket PcmPacket(
+        AvatarAudioCodec codec, AvatarAudioSampleFormat format, byte[] bytes,
+        int sampleRate, int durationMs, AvatarAudioDirection direction = AvatarAudioDirection.Output)
+    {
+        Check(AvatarRealtimeAudioPacket.TryCreate(
+            "decode-session", "decode-stream", direction == AvatarAudioDirection.Output ? "decode-utterance" : null,
+            0, direction, codec, format, sampleRate, 1, durationMs, bytes, 4096, out var packet),
+            "decoder test packet should satisfy transport validation");
+        return packet;
+    }
+
+    private static void Pcm16DecodesLittleEndianToNormalizedFloat()
+    {
+        var bytes = new byte[32];
+        short[] source = { short.MinValue, -16384, -1, 0, 1, 16384, 30000, short.MaxValue,
+                           -32768, 1234, -2345, 2222, 7777, -7777, 42, -42 };
+        for (int i = 0; i < source.Length; i++)
+        {
+            bytes[i * 2] = (byte)(source[i] & 0xff);
+            bytes[i * 2 + 1] = (byte)((source[i] >> 8) & 0xff);
+        }
+
+        Check(AvatarPcmAudioDecoder.TryDecode(
+            PcmPacket(AvatarAudioCodec.Pcm16, AvatarAudioSampleFormat.Signed16, bytes, 8000, 2),
+            out var decoded, out var error), "PCM16 decodes: " + error);
+        Check(decoded.Length == source.Length, "decoded PCM16 sample count matches");
+        for (int i = 0; i < source.Length; i++)
+            Check(Math.Abs(decoded[i] - source[i] / 32768f) < 0.000001f,
+                "PCM16 sample normalization and signed little-endian conversion are exact");
+        Pass(nameof(Pcm16DecodesLittleEndianToNormalizedFloat));
+    }
+
+    private static void PcmFloat32ClampsAndRejectsNonFiniteSamples()
+    {
+        byte[] Encode(params float[] values)
+        {
+            var bytes = new byte[values.Length * 4];
+            for (int i = 0; i < values.Length; i++)
+            {
+                var union = new FloatBitsForTest { Value = values[i] };
+                int bits = union.Bits;
+                bytes[i * 4] = (byte)bits;
+                bytes[i * 4 + 1] = (byte)(bits >> 8);
+                bytes[i * 4 + 2] = (byte)(bits >> 16);
+                bytes[i * 4 + 3] = (byte)(bits >> 24);
+            }
+            return bytes;
+        }
+
+        var valid = PcmPacket(AvatarAudioCodec.PcmFloat32, AvatarAudioSampleFormat.Float32,
+            Encode(0.5f, -0.5f, 2f, -2f, 0f, 1f, -1f, 0.25f), 8000, 1);
+        Check(AvatarPcmAudioDecoder.TryDecode(valid, out var decoded, out var error),
+            "finite float PCM decodes: " + error);
+        Check(decoded[0] == 0.5f && decoded[1] == -0.5f &&
+              decoded[2] == 1f && decoded[3] == -1f,
+            "float PCM is clipped to the normalized playback range");
+
+        var invalid = PcmPacket(AvatarAudioCodec.PcmFloat32, AvatarAudioSampleFormat.Float32,
+            Encode(0f, 0f, 0f, 0f, float.NaN, 0f, 0f, 0f), 8000, 1);
+        Check(!AvatarPcmAudioDecoder.TryDecode(invalid, out var rejected, out _)
+              && rejected == null, "non-finite float PCM rejects the entire chunk atomically");
+        Pass(nameof(PcmFloat32ClampsAndRejectsNonFiniteSamples));
+    }
+
+    [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Explicit)]
+    private struct FloatBitsForTest
+    {
+        [System.Runtime.InteropServices.FieldOffset(0)] public int Bits;
+        [System.Runtime.InteropServices.FieldOffset(0)] public float Value;
+    }
+
+    private static void PcmDecoderRejectsUnsupportedDirectionCodecAndOversize()
+    {
+        var input = PcmPacket(AvatarAudioCodec.Pcm16, AvatarAudioSampleFormat.Signed16,
+            new byte[32], 8000, 2, AvatarAudioDirection.Input);
+        Check(!AvatarPcmAudioDecoder.TryDecode(input, out _, out _),
+            "input-direction audio cannot enter output decoder");
+
+        Check(AvatarRealtimeAudioPacket.TryCreate(
+            "decode-session", "opus-stream", "decode-utterance", 0, AvatarAudioDirection.Output,
+            AvatarAudioCodec.Opus, AvatarAudioSampleFormat.Encoded, 16000, 1, 20,
+            new byte[] { 1, 2, 3 }, 64, out var opus), "valid opaque Opus packet is transportable");
+        Check(!AvatarPcmAudioDecoder.TryDecode(opus, out _, out var opusError)
+              && opusError.Contains("Opus"), "Opus is never misinterpreted as PCM");
+
+        var pcm = PcmPacket(AvatarAudioCodec.Pcm16, AvatarAudioSampleFormat.Signed16,
+            new byte[32], 8000, 2);
+        Check(!AvatarPcmAudioDecoder.TryDecode(pcm, out var oversized, out _, 8)
+              && oversized == null, "decoded sample ceiling is enforced before allocation");
+        Pass(nameof(PcmDecoderRejectsUnsupportedDirectionCodecAndOversize));
+    }
+
     public static int Main()
     {
         SessionAndStreamIdentityAreIsolated();
@@ -245,6 +338,9 @@ static class PacketBufferTests
         OutputPumpFailsClosedOnInvalidPlaybackClock();
         OutputCancellationIsIdempotentAndRejectsLateChunks();
         OutputTeardownSurvivesSinkExceptions();
+        Pcm16DecodesLittleEndianToNormalizedFloat();
+        PcmFloat32ClampsAndRejectsNonFiniteSamples();
+        PcmDecoderRejectsUnsupportedDirectionCodecAndOversize();
         Console.WriteLine($"RESULT: {passed} realtime audio packet-buffer stress tests passed.");
         return 0;
     }
