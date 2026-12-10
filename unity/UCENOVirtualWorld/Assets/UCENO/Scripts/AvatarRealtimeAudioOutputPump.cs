@@ -46,6 +46,7 @@ namespace UCENO.VirtualWorld
         /// Subscribers should submit the matching viseme chunk against this clock.
         /// </summary>
         public event Action<AvatarRealtimeAudioPacket, double> ChunkScheduled;
+        public event Action PlaybackFailed;
 
         public AvatarRealtimeAudioOutputPump(
             IAvatarAudioPlaybackSink playbackSink,
@@ -207,6 +208,15 @@ namespace UCENO.VirtualWorld
             catch (Exception exception)
             {
                 LastError += " Cancellation also failed: " + exception.GetType().Name;
+            }
+
+            try
+            {
+                PlaybackFailed?.Invoke();
+            }
+            catch (Exception exception)
+            {
+                LastError += " Failure subscriber also failed: " + exception.GetType().Name;
             }
             finally
             {
