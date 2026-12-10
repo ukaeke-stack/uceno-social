@@ -27,6 +27,7 @@ on:
       - 'unity/UCENOVirtualWorld/Assets/UCENO/Scripts/AvatarRealtimeAudioPacketBuffer.cs'
       - 'unity/UCENOVirtualWorld/Assets/UCENO/Scripts/AvatarRealtimeAudioOutputPump.cs'
       - 'unity/UCENOVirtualWorld/Assets/UCENO/Scripts/AvatarPcmAudioDecoder.cs'
+      - 'unity/UCENOVirtualWorld/Assets/UCENO/Scripts/AvatarUnityPcmPlaybackSink.cs'
       - 'unity/UCENOVirtualWorld/Tests/AvatarConversationCoordinator/**'
       - 'unity/UCENOVirtualWorld/Tests/RealtimeAudioPacketBuffer/**'
       - 'unity/UCENOVirtualWorld/Assets/UCENO/Scripts/AvatarTimestampedFaceFrameScheduler.cs'
