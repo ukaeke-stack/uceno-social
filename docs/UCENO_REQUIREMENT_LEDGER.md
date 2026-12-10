@@ -472,3 +472,11 @@
 - The authorization pool is closed on process fencing, startup/restore failure and SIGTERM shutdown. Authorization remains disabled in production.
 - Remaining limitations: these are per-statement limits, not one end-to-end database transaction budget; they do not guarantee cancellation if the network/proxy stops responding, and cooperative cancellation between authorization stages is still required. Verify that the production Neon connection path accepts both startup parameters and run live PostgreSQL timeout/cancellation tests before enabling the feature. No production migration, secret, deployment, provider execution or APK build was performed.
 - Source changes are on `feature/uceno-agent-postgres-statement-deadlines`, stacked on PR #112. Exact-head CI is pending.
+
+
+### 2026-12-10 Plan 7 — rate limiter pool correction and exact-head validation
+
+- Review of the dedicated-pool diff found the authorization rate-limit counter still using the general world-gateway pool. Routed that query to `agentAuthorizationSql` as well; rate limiting, concurrency leases, cleanup, replay, grants, consent and audit now all use the authorization pool.
+- Exact-head CI for the preceding `9641aaac30c3808e88bb4e0eed30b908b4969078` revision completed successfully across gateway tests, activity tests, gateway/Unity build and home-interior source contract. The pool correction is a newer commit and requires its own exact-head CI run.
+- The existing workflow's PostgreSQL tests cover fencing/failover and authorization stores, but no test yet proves `statement_timeout` cancellation and connection reuse on the dedicated pool. Add that integration coverage before considering the deadline gate complete.
+- Production Neon startup-parameter compatibility, full dependency-branch reconciliation and end-to-end authorization deadline/cancellation remain unverified. Authorization remains disabled; no production changes or APK build.
