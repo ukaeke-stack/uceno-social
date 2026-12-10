@@ -133,7 +133,7 @@ namespace UCENO.VirtualWorld
                 if (!pendingVisemes.TryGetValue(key, out aligned))
                 {
                     Debug.LogError("Scheduled UCENO speech chunk has no matching viseme payload.", this);
-                    outputDriver.CancelUtterance();
+                    CancelUtterance();
                     return;
                 }
                 pendingVisemes.Remove(key);
@@ -150,7 +150,7 @@ namespace UCENO.VirtualWorld
             if (submitted != aligned.Cues.Length)
             {
                 Debug.LogError("UCENO rejected an audio-aligned viseme timeline; cancelling utterance.", this);
-                outputDriver.CancelUtterance();
+                CancelUtterance();
             }
         }
 
