@@ -164,3 +164,29 @@ Obtain a real quarantined GLB and its generated provenance manifest from one exa
 ### Next milestone
 
 Resolve the live Tevy metadata schema and obtain one real Tevy GLB in quarantine, or replace/augment the source with a provider whose full-building file and hash can be directly verified. Keep Poly Haven supplementary. The 108-prefab gate and ten-city visual-quality target remain unchanged.
+
+
+---
+
+## Work Plan 9 coordinator checkpoint — Tevy version-history adapter — 2026-12-10
+
+### Source-schema evidence
+- Reviewed Tevy's public upstream source repository, not just its marketing/agent guide.
+- `site/src/lib/models.ts` defines schema 1 model metadata. The top-level `files` array describes the current version; each `versions[]` record contains its own `files[]`. Each file record carries `lod`, `path`, `bytes`, `sha256`, and `triangles`.
+- `site/scripts/fetch.mjs` iterates `item.versions.flatMap(v => v.files)` and verifies every retrieved file against `file.sha256`. This confirms that immutable historical version file records belong under `versions[].files`.
+- The live `/models/<slug>.json` response itself remains inaccessible to this retrieval path. This is now upstream-source-backed schema alignment, not a claim that the production endpoint or a real GLB download has been tested.
+
+### Engineering changes
+- Corrected `scripts/download_uceno_building_candidate.py` to select the exact pinned version from `metadata.versions[].files`, rather than incorrectly expecting the top-level current `version` and `files` to equal the candidate's pinned version.
+- Added strict integer validation for version and LOD fields; booleans and floating-point lookalikes are rejected.
+- Updated quarantine tests to model a current v2 metadata record while downloading pinned v1, and added checks for duplicate/missing pinned-version records and non-integer metadata fields.
+- The first run against the partially updated fixtures failed; logs identified stale fixtures still writing only the top-level `files` array. Those fixtures were corrected. Do not count that failed run as a production downloader defect.
+- Intake workflow run [48478533733](https://github.com/ukaeke-stack/uceno-social/actions/runs/48478533733) passed on intermediate head `1b70a513c6bc56b5549fd2ee461a98d6e8f03356`, including the secure quarantine test suite and both candidate inventory validators.
+- Strict-integer hardening and its regression tests were added after that passing run. The newer CI run must complete on the final head before this change is considered validated.
+
+### Current limits and next gate
+- No live Tevy metadata response or real GLB has yet passed end-to-end retrieval and quarantine.
+- Rail Island's nine candidate records still lack indexed direct download URLs.
+- No visual review, independent licence review, dimension audit, or Unity import is claimed.
+- Keep PR #92 draft and unmerged. Maintain 21 candidate records and 0 approved prefabs; do not count supplementary Poly Haven props as buildings.
+- Next: confirm both workflows pass on the final branch head, then obtain and inspect one real Tevy metadata response and one real quarantined GLB.
