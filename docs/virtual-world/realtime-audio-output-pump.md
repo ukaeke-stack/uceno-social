@@ -51,3 +51,16 @@ Run from the repository root:
 - Unity Editor compilation, real character/audio scene test and Android profiling.
 
 A passing fake-sink test validates control logic only. It does not establish audible playback, synchronized facial animation, production streaming, or release readiness.
+
+
+## PCM decoding boundary
+
+AvatarPcmAudioDecoder now provides the first concrete codec boundary for the output path:
+
+- Decodes little-endian signed PCM16 into normalized interleaved float samples.
+- Decodes little-endian PCM float32, rejects NaN/infinity, and clamps finite overshoot to [-1, 1].
+- Checks direction, codec/sample-format agreement, packet dimensions and a configurable decoded-sample ceiling before allocating the output array.
+- Rejects Opus explicitly. Opus packets remain transportable, but require a separately implemented and validated Opus decoder; encoded bytes are never treated as PCM.
+- Returns no partial sample array on failure.
+
+The decoder is platform-neutral and has deterministic harness coverage for signed boundaries, byte order, normalization, float clipping, non-finite rejection, direction, unsupported codecs and allocation limits. It is not a Unity playback sink: no AudioClip, AudioSource, PlayScheduled, resampling, device routing, codec negotiation or audible playback is implemented by this change. The next integration must consume decoded samples in a Unity-owned sink, schedule the clip on AudioSettings.dspTime, and pass that exact start timestamp to AvatarSpeechDspTimeline; tests must verify sample/channel alignment, underruns, cancellation of already scheduled audio, and face/audio drift.
