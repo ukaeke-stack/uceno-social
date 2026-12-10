@@ -20,6 +20,8 @@ SPEECH_TIMELINE = ASSETS / "Scripts/AvatarSpeechDspTimeline.cs"
 COARTICULATION = ASSETS / "Scripts/AvatarVisemeCoarticulation.cs"
 CONVERSATION = ASSETS / "Scripts/AvatarConversationSessionCoordinator.cs"
 SPEECH_BRIDGE = ASSETS / "Scripts/AvatarRealtimeSpeechPlaybackBridge.cs"
+AUDIO_PUMP = ASSETS / "Scripts/AvatarRealtimeAudioOutputPump.cs"
+AUDIO_DRIVER = ASSETS / "Scripts/AvatarRealtimeAudioOutputDriver.cs"
 CONVERSATION_TESTS = ROOT / "unity/UCENOVirtualWorld/Tests/AvatarConversationCoordinator/Program.cs"
 CONVERSATION_PROJECT = ROOT / "unity/UCENOVirtualWorld/Tests/AvatarConversationCoordinator/AvatarConversationCoordinator.Tests.csproj"
 ANIMATION_ROOT = ASSETS / "Animations/Imported"
@@ -30,7 +32,7 @@ def require(condition: bool, message: str) -> None:
     if not condition:
         raise SystemExit("UCENO humanoid animation source contract failed: " + message)
 
-if not all(path.is_file() for path in (VALIDATOR, README, LOCOMOTION, CROWD_LOD, EXPRESSIONS, FACIAL, FACE_SCHEDULER, SPEECH_TIMELINE, COARTICULATION, CONVERSATION, SPEECH_BRIDGE, CONVERSATION_TESTS, CONVERSATION_PROJECT, APPEARANCE, WARDROBE_HUD, WARDROBE_CONTROLLER, WARDROBE_CATALOG, WARDROBE_SYNC)):
+if not all(path.is_file() for path in (VALIDATOR, README, LOCOMOTION, CROWD_LOD, EXPRESSIONS, FACIAL, FACE_SCHEDULER, SPEECH_TIMELINE, COARTICULATION, CONVERSATION, SPEECH_BRIDGE, AUDIO_PUMP, AUDIO_DRIVER, CONVERSATION_TESTS, CONVERSATION_PROJECT, APPEARANCE, WARDROBE_HUD, WARDROBE_CONTROLLER, WARDROBE_CATALOG, WARDROBE_SYNC)):
     raise SystemExit("UCENO humanoid animation validator, runtime drivers or import instructions are missing.")
 
 source = VALIDATOR.read_text(encoding="utf-8")
@@ -45,6 +47,8 @@ coarticulation = COARTICULATION.read_text(encoding="utf-8")
 conversation_project = CONVERSATION_PROJECT.read_text(encoding="utf-8")
 conversation = CONVERSATION.read_text(encoding="utf-8")
 speech_bridge = SPEECH_BRIDGE.read_text(encoding="utf-8")
+audio_pump = AUDIO_PUMP.read_text(encoding="utf-8")
+audio_driver = AUDIO_DRIVER.read_text(encoding="utf-8")
 conversation_tests = CONVERSATION_TESTS.read_text(encoding="utf-8")
 appearance = APPEARANCE.read_text(encoding="utf-8")
 wardrobe_hud = WARDROBE_HUD.read_text(encoding="utf-8")
@@ -366,4 +370,15 @@ for token in (
 require("outputDriver.CancelUtterance();" not in speech_bridge.split("private void OnChunkScheduled", 1)[1].split("public void CancelUtterance", 1)[0],
         "speech bridge must reset facial state when aligned scheduling fails")
 print("- Audio/viseme bridge fail-closed cancellation contract is present.")
+
+for token in ("public event Action PlaybackFailed;", "PlaybackFailed?.Invoke();"):
+    require(token in audio_pump, "audio pump must publish playback faults: " + token)
+for token in ("pump.PlaybackFailed += ForwardPlaybackFailed;", "PlaybackFailed?.Invoke();"):
+    require(token in audio_driver, "audio driver must forward playback faults: " + token)
+require("outputDriver.PlaybackFailed += OnPlaybackFailed;" in speech_bridge and
+        "private void OnPlaybackFailed()" in speech_bridge and
+        "faceScheduler.SubmitReset();" in speech_bridge.split("private void OnPlaybackFailed()", 1)[1].split("public void CancelUtterance", 1)[0],
+        "speech bridge must clear queued visemes after mid-utterance playback failure")
+print("- Mid-utterance audio failure resets the facial timeline.")
+
 
