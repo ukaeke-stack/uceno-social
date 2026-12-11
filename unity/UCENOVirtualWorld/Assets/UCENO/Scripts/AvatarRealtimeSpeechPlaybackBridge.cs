@@ -78,7 +78,8 @@ namespace UCENO.VirtualWorld
             AvatarRealtimeAudioPacket packet,
             IReadOnlyList<AvatarSpeechVisemeCue> cues,
             float transitionSeconds,
-            int faceGeneration)
+            int faceGeneration,
+            int outputGeneration)
         {
             if (outputDriver == null || packet == null || cues == null ||
                 packet.Direction != AvatarAudioDirection.Output ||
@@ -119,7 +120,7 @@ namespace UCENO.VirtualWorld
                 });
             }
 
-            if (outputDriver.SubmitOutputPacket(packet))
+            if (outputDriver.SubmitOutputPacket(packet, outputGeneration))
                 return true;
 
             lock (gate) pendingVisemes.Remove(key);
