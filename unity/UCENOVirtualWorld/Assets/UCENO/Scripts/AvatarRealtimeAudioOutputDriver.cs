@@ -25,6 +25,7 @@ namespace UCENO.VirtualWorld
 
         private readonly ConcurrentQueue<PendingPacket> providerIngress =
             new ConcurrentQueue<PendingPacket>();
+        private readonly object ingressGate = new object();
         private AvatarRealtimeAudioOutputPump pump;
         private int pendingCount;
         private int generation;
@@ -33,6 +34,9 @@ namespace UCENO.VirtualWorld
 
         public event Action<AvatarRealtimeAudioPacket, double> ChunkScheduled;
         public event Action PlaybackFailed;
+
+        /// <summary>Capture after BeginUtterance and pass back on every provider callback.</summary>
+        public int IngressGeneration => Volatile.Read(ref generation);
 
         private void Awake()
         {
@@ -58,43 +62,59 @@ namespace UCENO.VirtualWorld
             if (!ready || !pump.BeginUtterance(sessionId, streamId, utteranceId))
                 return false;
 
-            Interlocked.Increment(ref generation);
-            ClearProviderIngress();
-            return true;
+            lock (ingressGate)
+            {
+                Interlocked.Increment(ref generation);
+                ClearProviderIngressLocked();
+                return true;
+            }
         }
 
         /// <summary>Thread-safe provider ingress; Unity APIs are only touched from Update.</summary>
-        public bool SubmitOutputPacket(AvatarRealtimeAudioPacket packet)
+        public bool SubmitOutputPacket(AvatarRealtimeAudioPacket packet, int expectedGeneration)
         {
-            if (Volatile.Read(ref acceptingIngress) != 1 || packet == null) return false;
-            int count = Interlocked.Increment(ref pendingCount);
-            if (count > MaxPendingProviderPackets)
+            if (packet == null) return false;
+            lock (ingressGate)
             {
-                Interlocked.Decrement(ref pendingCount);
-                return false;
-            }
+                if (Volatile.Read(ref acceptingIngress) != 1 ||
+                    expectedGeneration != Volatile.Read(ref generation))
+                    return false;
 
-            providerIngress.Enqueue(new PendingPacket
-            {
-                Packet = packet,
-                Generation = Volatile.Read(ref generation)
-            });
-            return true;
+                int count = Interlocked.Increment(ref pendingCount);
+                if (count > MaxPendingProviderPackets)
+                {
+                    Interlocked.Decrement(ref pendingCount);
+                    return false;
+                }
+
+                providerIngress.Enqueue(new PendingPacket
+                {
+                    Packet = packet,
+                    Generation = expectedGeneration
+                });
+                return true;
+            }
         }
 
         public void CancelUtterance()
         {
             if (!ready) return;
-            Interlocked.Increment(ref generation);
-            ClearProviderIngress();
+            lock (ingressGate)
+            {
+                Interlocked.Increment(ref generation);
+                ClearProviderIngressLocked();
+            }
             pump.CancelUtterance();
         }
 
         public void CloseSession()
         {
             if (!ready) return;
-            Interlocked.Increment(ref generation);
-            ClearProviderIngress();
+            lock (ingressGate)
+            {
+                Interlocked.Increment(ref generation);
+                ClearProviderIngressLocked();
+            }
             pump.CloseSession();
         }
 
@@ -123,7 +143,7 @@ namespace UCENO.VirtualWorld
             PlaybackFailed?.Invoke();
         }
 
-        private void ClearProviderIngress()
+        private void ClearProviderIngressLocked()
         {
             while (providerIngress.TryDequeue(out _))
                 Interlocked.Decrement(ref pendingCount);
@@ -138,8 +158,11 @@ namespace UCENO.VirtualWorld
         {
             Volatile.Write(ref acceptingIngress, 0);
             if (!ready) return;
-            Interlocked.Increment(ref generation);
-            ClearProviderIngress();
+            lock (ingressGate)
+            {
+                Interlocked.Increment(ref generation);
+                ClearProviderIngressLocked();
+            }
             pump.CloseSession();
         }
 
