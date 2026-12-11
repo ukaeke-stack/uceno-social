@@ -361,6 +361,10 @@ print("- Deterministic conversation lifecycle test cases are present.")
 
 for token in (
     "SubmitAlignedOutputChunk(",
+    "IngressGeneration",
+    "SubmitOutputPacket(AvatarRealtimeAudioPacket packet, int expectedGeneration)",
+    "expectedGeneration != Volatile.Read(ref generation)",
+    "lock (ingressGate)",
     "pendingVisemes.Add(key",
     "outputDriver.SubmitOutputPacket(packet)",
     "AvatarSpeechDspTimeline.SubmitVisemeChunk(",
