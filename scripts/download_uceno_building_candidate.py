@@ -103,17 +103,22 @@ def _tevy_lod0_metadata(candidate: dict[str, Any], opener) -> dict[str, Any]:
         metadata = json.loads(raw.decode("utf-8"))
     except (UnicodeDecodeError, json.JSONDecodeError) as exc:
         raise ValueError("Tevy metadata response is not valid UTF-8 JSON") from exc
-    schema = metadata.get("schema") if isinstance(metadata, dict) else None
-    if not isinstance(metadata, dict) or isinstance(schema, bool) or not isinstance(schema, int) or schema != 1:
-        raise ValueError("Tevy metadata schema is missing or unsupported")
+    if not isinstance(metadata, dict):
+        raise ValueError("Tevy metadata response must be a JSON object")
+    # Tevy's public documentation guarantees version history and per-file
+    # LOD, byte size and SHA-256. It does not document a mandatory schema or
+    # slug field, so validate those only when the provider supplies them.
+    schema = metadata.get("schema")
+    if schema is not None and (isinstance(schema, bool) or not isinstance(schema, int) or schema != 1):
+        raise ValueError("Tevy metadata schema is unsupported")
+    metadata_slug = metadata.get("slug")
+    if metadata_slug is not None and metadata_slug != slug:
+        raise ValueError("Tevy metadata slug does not match the candidate")
     current_version = metadata.get("version")
-    if (metadata.get("slug") != slug or isinstance(current_version, bool)
-            or not isinstance(current_version, int) or current_version < expected_version):
-        raise ValueError("Tevy metadata slug or pinned version does not match the candidate")
-    # Tevy's published schema keeps latest-version files at the top level and
-    # the immutable per-version file records inside versions[].files. Resolve
-    # the candidate's pinned version from that history; never compare an older
-    # pinned URL against the latest top-level files array.
+    if current_version is not None and (
+            isinstance(current_version, bool) or not isinstance(current_version, int)
+            or current_version < expected_version):
+        raise ValueError("Tevy metadata latest version is invalid or older than the pinned candidate")
     versions = metadata.get("versions")
     if not isinstance(versions, list):
         raise ValueError("Tevy metadata versions must be an array")
@@ -133,10 +138,18 @@ def _tevy_lod0_metadata(candidate: dict[str, Any], opener) -> dict[str, Any]:
     if len(lod0) != 1:
         raise ValueError("Tevy metadata must contain exactly one LOD0 file")
     item = lod0[0]
-    expected_path = download_parts.path
-    if item.get("path") != expected_path:
-        raise ValueError("Tevy metadata LOD0 path does not match the pinned download URL")
-    size = item.get("bytes")
+    declared_path = item.get("path", item.get("url"))
+    if declared_path is not None:
+        if not isinstance(declared_path, str):
+            raise ValueError("Tevy metadata LOD0 path must be a string")
+        expected_path = download_parts.path
+        if declared_path.startswith("https://"):
+            declared_parts = urlsplit(declared_path)
+            if declared_parts.hostname != "tevy.dev" or declared_parts.path != expected_path:
+                raise ValueError("Tevy metadata LOD0 URL does not match the pinned download URL")
+        elif declared_path != expected_path:
+            raise ValueError("Tevy metadata LOD0 path does not match the pinned download URL")
+    size = item.get("bytes", item.get("size"))
     digest = item.get("sha256")
     if not isinstance(size, int) or isinstance(size, bool) or size <= 0:
         raise ValueError("Tevy metadata LOD0 byte size must be a positive integer")
