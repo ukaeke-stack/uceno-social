@@ -24,6 +24,13 @@ def candidate(**updates):
 
 
 def make_glb(buffer_view_length=36, images=None, primitive_updates=None, indexed=False):
+    ktx2_identifier = bytes((0xAB, 0x4B, 0x54, 0x58, 0x20, 0x32, 0x30, 0xBB, 0x0D, 0x0A, 0x1A, 0x0A))
+    ktx2_header = struct.pack("<12s13I2Q", ktx2_identifier, 37, 1, 4, 4, 0, 0, 1, 1, 0, 104, 28, 0, 0, 0, 0)
+    ktx2_level = struct.pack("<QQQ", 132, 4, 4)
+    ktx2_dfd = struct.pack("<I", 28) + bytes(24)
+    ktx2 = ktx2_header + ktx2_level + ktx2_dfd + bytes((1, 2, 3, 4))
+    default_ktx2 = images is None
+    image_entries = [{"bufferView": 1, "mimeType": "image/ktx2"}] if default_ktx2 else images
     primitive = {"attributes": {"POSITION": 0}}
     accessors = [{"bufferView": 0, "componentType": 5126, "count": 3, "type": "VEC3"}]
     if indexed:
@@ -32,15 +39,20 @@ def make_glb(buffer_view_length=36, images=None, primitive_updates=None, indexed
     primitive.update(primitive_updates or {})
     document = {
         "asset": {"version": "2.0"},
-        "buffers": [{"byteLength": 36}],
-        "bufferViews": [{"buffer": 0, "byteLength": buffer_view_length}],
+        "buffers": [{"byteLength": 36 + len(ktx2)}],
+        "bufferViews": [
+            {"buffer": 0, "byteLength": buffer_view_length},
+            {"buffer": 0, "byteOffset": 36, "byteLength": len(ktx2)},
+        ],
         "accessors": accessors,
         "meshes": [{"primitives": [primitive]}],
-        **({"images": images} if images is not None else {}),
+        "images": image_entries,
+        "textures": [{"extensions": {"KHR_texture_basisu": {"source": 0}}}] if default_ktx2 else [{"source": 0}],
+        **({"extensionsUsed": ["KHR_texture_basisu"]} if default_ktx2 else {}),
     }
     encoded = json.dumps(document, separators=(",", ":")).encode("utf-8")
     encoded += b" " * ((4 - len(encoded) % 4) % 4)
-    binary = b"\0" * 36
+    binary = bytes(36) + ktx2
     chunks = struct.pack("<II", len(encoded), 0x4E4F534A) + encoded
     chunks += struct.pack("<II", len(binary), 0x004E4942) + binary
     return struct.pack("<4sII", b"glTF", 2, 12 + len(chunks)) + chunks
@@ -255,6 +267,51 @@ class BuildingIntakeTests(unittest.TestCase):
             path.write_text(json.dumps([candidate(), candidate()]), encoding="utf-8")
             errors = validate_file(path, Path(tmp))
             self.assertTrue(any("duplicate candidate id" in error for error in errors))
+
+
+    def test_rejects_textureless_building_glb(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            invalid = make_glb(images=[])
+            (root / "house.glb").write_bytes(invalid)
+            item = candidate(
+                state="downloaded_verified",
+                file={"path": "house.glb", "bytes": len(invalid), "sha256": hashlib.sha256(invalid).hexdigest()},
+                technical={"dimensions_m": [12, 8, 6], "polygon_count": 12000},
+            )
+            self.assertTrue(any("at least one embedded texture image" in error
+                                for error in validate_candidate(item, root)))
+
+    def test_rejects_ktx2_without_basisu_extension_declaration(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            invalid = make_glb(images=[{"bufferView": 1, "mimeType": "image/ktx2"}])
+            (root / "house.glb").write_bytes(invalid)
+            item = candidate(
+                state="downloaded_verified",
+                file={"path": "house.glb", "bytes": len(invalid), "sha256": hashlib.sha256(invalid).hexdigest()},
+                technical={"dimensions_m": [12, 8, 6], "polygon_count": 12000},
+            )
+            errors = validate_candidate(item, root)
+            self.assertTrue(any("KHR_texture_basisu" in error for error in errors))
+
+    def test_rejects_corrupt_ktx2_payload_signature(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            blob = bytearray(make_glb())
+            json_length = struct.unpack_from("<I", blob, 12)[0]
+            binary_chunk_header = 20 + json_length
+            binary_start = binary_chunk_header + 8
+            blob[binary_start + 36] = 0
+            invalid = bytes(blob)
+            (root / "house.glb").write_bytes(invalid)
+            item = candidate(
+                state="downloaded_verified",
+                file={"path": "house.glb", "bytes": len(invalid), "sha256": hashlib.sha256(invalid).hexdigest()},
+                technical={"dimensions_m": [12, 8, 6], "polygon_count": 12000},
+            )
+            errors = validate_candidate(item, root)
+            self.assertTrue(any("KTX2 format" in error for error in errors))
 
 
 if ( __name__ == "__main__"):

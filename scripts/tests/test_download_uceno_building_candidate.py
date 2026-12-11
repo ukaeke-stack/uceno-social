@@ -1,4 +1,5 @@
 import hashlib
+import struct
 import io
 import json
 import tempfile
@@ -13,17 +14,27 @@ from scripts.download_uceno_building_candidate import (
 
 
 def valid_glb():
-    import struct
+    ktx2_identifier = bytes((0xAB, 0x4B, 0x54, 0x58, 0x20, 0x32, 0x30, 0xBB, 0x0D, 0x0A, 0x1A, 0x0A))
+    ktx2_header = struct.pack("<12s13I2Q", ktx2_identifier, 37, 1, 4, 4, 0, 0, 1, 1, 0, 104, 28, 0, 0, 0, 0)
+    ktx2_level = struct.pack("<QQQ", 132, 4, 4)
+    ktx2_dfd = struct.pack("<I", 28) + bytes(24)
+    ktx2 = ktx2_header + ktx2_level + ktx2_dfd + bytes((1, 2, 3, 4))
+    binary = bytes(36) + ktx2
     document = {
         "asset": {"version": "2.0"},
-        "buffers": [{"byteLength": 36}],
-        "bufferViews": [{"buffer": 0, "byteLength": 36}],
+        "buffers": [{"byteLength": len(binary)}],
+        "bufferViews": [
+            {"buffer": 0, "byteLength": 36},
+            {"buffer": 0, "byteOffset": 36, "byteLength": len(ktx2)},
+        ],
         "accessors": [{"bufferView": 0, "componentType": 5126, "count": 3, "type": "VEC3"}],
         "meshes": [{"primitives": [{"attributes": {"POSITION": 0}}]}],
+        "images": [{"bufferView": 1, "mimeType": "image/ktx2"}],
+        "textures": [{"extensions": {"KHR_texture_basisu": {"source": 0}}}],
+        "extensionsUsed": ["KHR_texture_basisu"],
     }
     encoded = json.dumps(document, separators=(",", ":")).encode()
     encoded += b" " * ((4 - len(encoded) % 4) % 4)
-    binary = b"\0" * 36
     chunks = struct.pack("<II", len(encoded), 0x4E4F534A) + encoded
     chunks += struct.pack("<II", len(binary), 0x004E4942) + binary
     return struct.pack("<4sII", b"glTF", 2, 12 + len(chunks)) + chunks
@@ -337,6 +348,38 @@ class DownloadQuarantineTests(unittest.TestCase):
                   "bytes": len(blob), "sha256": hashlib.sha256(blob).hexdigest()}
         with tempfile.TemporaryDirectory() as tmp:
             with self.assertRaisesRegex(ValueError, "exactly one LOD0"):
+                download_candidate(candidate(), Path(tmp), fake_factory(
+                    blob, metadata_override={"versions": [{"version": 1, "files": [record]}]}))
+
+    def test_accepts_documented_version_history_without_undocumented_schema_or_slug(self):
+        blob = valid_glb()
+        record = {
+            "lod": 0,
+            "url": "https://tevy.dev/models/house/v1/lod0.glb",
+            "size": len(blob),
+            "sha256": hashlib.sha256(blob).hexdigest(),
+        }
+        override = {
+            "schema": None,
+            "slug": None,
+            "versions": [{"version": 1, "files": [record]}],
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            result = download_candidate(candidate(), Path(tmp),
+                                        fake_factory(blob, metadata_override=override))
+            self.assertTrue(result["checks"]["provider_metadata_verified"])
+            self.assertEqual(result["file"]["bytes"], len(blob))
+
+    def test_rejects_documented_metadata_file_url_for_another_asset(self):
+        blob = valid_glb()
+        record = {
+            "lod": 0,
+            "url": "https://tevy.dev/models/other/v1/lod0.glb",
+            "size": len(blob),
+            "sha256": hashlib.sha256(blob).hexdigest(),
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            with self.assertRaisesRegex(ValueError, "URL does not match"):
                 download_candidate(candidate(), Path(tmp), fake_factory(
                     blob, metadata_override={"versions": [{"version": 1, "files": [record]}]}))
 

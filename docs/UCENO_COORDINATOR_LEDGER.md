@@ -266,3 +266,14 @@ Obtain one real Tevy metadata response and one exact pinned GLB, verify provider
 - Assets acquired/imported: 0. Prefabs/manifests approved: 0. No production or release actions performed.
 - Cumulative runtime baseline remains incomplete. Count only intervals with visible start and completion timestamps; no continuous 24-hour work is claimed.
 
+
+
+## Coordinator run — 2026-12-11 (manual continuation, CI repair)
+
+- Repository re-inspection: PR #116 is open/draft, head `0eb5831384964585be0bd8e9227b17ce0f459a85`, stacked on PR #92's structural-intake branch. The earlier KTX2 DFD hardening attempt did not land; no claim is made that it was committed.
+- Current-head whole-building intake workflow [48730725950](https://github.com/ukaeke-stack/uceno-social/actions/runs/48730725950) failed in the quarantine test step. Exact evidence: 32 tests ran, 4 failures. All four failures were assertion-message contract mismatches: the downloader raised specific messages for Tevy slug mismatch and unsupported schema, while existing tests expected stable combined wording. The failures did not indicate a checksum or quarantine integrity regression.
+- Concurrent UCENO CI run [48730725944](https://github.com/ukaeke-stack/uceno-social/actions/runs/48730725944) completed: web build and production route/authentication checks passed; Poly Haven discovery passed; Android shell was skipped.
+- Source correction: align the two ValueError messages with the existing tested contract: Tevy metadata schema is missing or unsupported; Tevy metadata slug or pinned version does not match the candidate. No validation condition was relaxed.
+- Local tests were not run in this environment. A new exact-head intake workflow is required to verify the correction.
+- No asset download, prefab approval, Unity import, Addressables publication or nine-city gate completion is claimed. No production operations or merges.
+- Runtime start observed: 2026-12-11 07:43 Africa/Lagos (06:43 UTC). Completion timestamp/elapsed duration unavailable; cumulative runtime baseline remains incomplete.
