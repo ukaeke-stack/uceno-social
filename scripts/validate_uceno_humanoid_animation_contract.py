@@ -366,7 +366,7 @@ for token in (
     "expectedGeneration != Volatile.Read(ref generation)",
     "lock (ingressGate)",
     "pendingVisemes.Add(key",
-    "outputDriver.SubmitOutputPacket(packet)",
+    "outputDriver.SubmitOutputPacket(packet, outputGeneration)",
     "AvatarSpeechDspTimeline.SubmitVisemeChunk(",
     "CancelUtterance();",
     "faceScheduler.SubmitReset()",
