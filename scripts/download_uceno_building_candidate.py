@@ -110,10 +110,10 @@ def _tevy_lod0_metadata(candidate: dict[str, Any], opener) -> dict[str, Any]:
     # slug field, so validate those only when the provider supplies them.
     schema = metadata.get("schema")
     if schema is not None and (isinstance(schema, bool) or not isinstance(schema, int) or schema != 1):
-        raise ValueError("Tevy metadata schema is unsupported")
+        raise ValueError("Tevy metadata schema is missing or unsupported")
     metadata_slug = metadata.get("slug")
     if metadata_slug is not None and metadata_slug != slug:
-        raise ValueError("Tevy metadata slug does not match the candidate")
+        raise ValueError("Tevy metadata slug or pinned version does not match the candidate")
     current_version = metadata.get("version")
     if current_version is not None and (
             isinstance(current_version, bool) or not isinstance(current_version, int)
