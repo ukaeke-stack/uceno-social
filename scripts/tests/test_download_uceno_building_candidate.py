@@ -351,6 +351,38 @@ class DownloadQuarantineTests(unittest.TestCase):
                 download_candidate(candidate(), Path(tmp), fake_factory(
                     blob, metadata_override={"versions": [{"version": 1, "files": [record]}]}))
 
+    def test_accepts_documented_version_history_without_undocumented_schema_or_slug(self):
+        blob = valid_glb()
+        record = {
+            "lod": 0,
+            "url": "https://tevy.dev/models/house/v1/lod0.glb",
+            "size": len(blob),
+            "sha256": hashlib.sha256(blob).hexdigest(),
+        }
+        override = {
+            "schema": None,
+            "slug": None,
+            "versions": [{"version": 1, "files": [record]}],
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            result = download_candidate(candidate(), Path(tmp),
+                                        fake_factory(blob, metadata_override=override))
+            self.assertTrue(result["checks"]["provider_metadata_verified"])
+            self.assertEqual(result["file"]["bytes"], len(blob))
+
+    def test_rejects_documented_metadata_file_url_for_another_asset(self):
+        blob = valid_glb()
+        record = {
+            "lod": 0,
+            "url": "https://tevy.dev/models/other/v1/lod0.glb",
+            "size": len(blob),
+            "sha256": hashlib.sha256(blob).hexdigest(),
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            with self.assertRaisesRegex(ValueError, "URL does not match"):
+                download_candidate(candidate(), Path(tmp), fake_factory(
+                    blob, metadata_override={"versions": [{"version": 1, "files": [record]}]}))
+
     def test_rejects_unsupported_provider_metadata_schema(self):
         blob = valid_glb()
         with tempfile.TemporaryDirectory() as tmp:
