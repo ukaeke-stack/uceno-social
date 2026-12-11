@@ -359,9 +359,13 @@ for token in (
     require(token in conversation_tests, "deterministic conversation test case is missing: " + token)
 print("- Deterministic conversation lifecycle test cases are present.")
 
+require("IngressGeneration" in audio_driver and
+        "SubmitOutputPacket(AvatarRealtimeAudioPacket packet, int expectedGeneration)" in audio_driver and
+        "expectedGeneration != Volatile.Read(ref generation)" in audio_driver,
+        "audio provider ingress must reject callbacks from a stale utterance generation")
+
 for token in (
     "SubmitAlignedOutputChunk(",
-    "IngressGeneration",
     "SubmitOutputPacket(AvatarRealtimeAudioPacket packet, int expectedGeneration)",
     "expectedGeneration != Volatile.Read(ref generation)",
     "lock (ingressGate)",
