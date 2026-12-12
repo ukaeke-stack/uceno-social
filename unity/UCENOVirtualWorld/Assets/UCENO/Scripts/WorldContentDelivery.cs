@@ -612,6 +612,58 @@ namespace UCENO.VirtualWorld
             completed?.Invoke(false, lastError);
         }
 
+        /// <summary>
+        /// Checks both the configured Unity AssetBundle cache quota and, on Android,
+        /// physical free bytes on the exact active cache volume. Cache quota alone
+        /// does not prove that the underlying filesystem has sufficient space.
+        /// </summary>
+        private bool HasCacheCapacity(long downloadBytes, out string error)
+        {
+            error = null;
+            if (!Caching.ready)
+            {
+                error = "Storage check unavailable: Unity AssetBundle caching is not ready.";
+                return false;
+            }
+
+            Cache cache = Caching.currentCacheForWriting;
+            if (!cache.valid || !cache.ready || cache.readOnly || cache.spaceFree < 0 ||
+                string.IsNullOrWhiteSpace(cache.path))
+            {
+                error = "Storage check unavailable: the active Addressables cache is invalid, read-only, unready, or has unknown capacity/path.";
+                return false;
+            }
+
+            long reserve = Math.Max(0L, minimumCacheHeadroomBytes);
+            long required = downloadBytes > long.MaxValue - reserve ? long.MaxValue : downloadBytes + reserve;
+            if (cache.spaceFree < required)
+            {
+                error = "Insufficient Addressables cache quota at " + cache.path + ". Required " + required + " bytes including safety headroom; available " + cache.spaceFree + " bytes.";
+                return false;
+            }
+
+#if UNITY_ANDROID && !UNITY_EDITOR
+            try
+            {
+                using (var statFs = new AndroidJavaObject("android.os.StatFs", cache.path))
+                {
+                    long physicalAvailableBytes = statFs.Call<long>("getAvailableBytes");
+                    if (physicalAvailableBytes < required)
+                    {
+                        error = "Insufficient physical storage on the Addressables cache volume at " + cache.path + ". Required " + required + " bytes including safety headroom; available " + physicalAvailableBytes + " bytes.";
+                        return false;
+                    }
+                }
+            }
+            catch (Exception exception)
+            {
+                error = "Storage check unavailable for the active Addressables cache volume at " + cache.path + ": " + exception.Message;
+                return false;
+            }
+#endif
+            return true;
+        }
+
         private IEnumerator PreloadRoutine(Action<bool, string> completed)
         {
             bool ok = true;
