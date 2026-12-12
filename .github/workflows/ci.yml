@@ -3,7 +3,7 @@ on:
   push:
     branches: [main]
   pull_request:
-    branches: [main]
+    branches: [main, security/work-plan-19-session-revocation]
   workflow_dispatch:
     inputs:
       build_android:
