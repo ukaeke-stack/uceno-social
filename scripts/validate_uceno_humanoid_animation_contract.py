@@ -366,7 +366,7 @@ require("IngressGeneration" in audio_driver and
 
 for token in (
     "SubmitAlignedOutputChunk(",
-    "lock (ingressGate)",
+    "lock (gate)",
     "pendingVisemes.Add(key",
     "outputDriver.SubmitOutputPacket(packet, outputGeneration)",
     "AvatarSpeechDspTimeline.SubmitVisemeChunk(",
