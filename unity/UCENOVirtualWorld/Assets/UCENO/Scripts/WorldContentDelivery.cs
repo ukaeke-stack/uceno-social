@@ -555,8 +555,9 @@ namespace UCENO.VirtualWorld
                 if (sizeHandle.Status != AsyncOperationStatus.Succeeded)
                 {
                     lastError = "Could not calculate the content download size.";
-                    Addressables.Release(sizeHandle);
-                    if (attempt < attempts) yield return new WaitForSecondsRealtime(retryDelay);
+                    if (sizeHandle.IsValid()) Addressables.Release(sizeHandle);
+                    if (attempt < attempts)
+                        yield return new WaitForSecondsRealtime(retryDelay * attempt);
                     continue;
                 }
 
