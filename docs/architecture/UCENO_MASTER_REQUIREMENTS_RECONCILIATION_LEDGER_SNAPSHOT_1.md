@@ -169,3 +169,18 @@ After the table above was drafted, exact-head workflow runs were retrieved for #
 - Production, Unity Editor, physical-device, and operational verification: **not established**.
 
 **Next bounded execution unit:** synchronize the PR #110 documentation branch with current `main` using a conflict-aware update, inspect the full post-sync diff, then rerun its exact-head CI. Do not merge automatically. Once the architecture branch is current, resume the mainline dependency review with PR #89 and the ordered security/identity prerequisites.
+
+
+## 10. Work Plan 21 — architecture branch synchronization (2026-12-12)
+
+- Inspected the sole commit by which `main` had advanced beyond the architecture branch: `d374d53cff674871038b035883e016f93a01cf84`, adding `AvatarRealtimeAudioOutputDriver.cs`.
+- Confirmed the architecture branch's changed-file set was documentation-only and the mainline addition was a separate Unity script. No same-path conflict existed.
+- Created a merge tree preserving the two architecture documents and adding the mainline Unity script, then created a two-parent merge commit and advanced the architecture branch with an expected-head guard.
+- Merge commit: `b23ceb421c5aa65a6af722cb5358fea792a2fcfb`.
+- Post-update comparison confirms the architecture branch is **7 commits ahead and 0 behind** current `main`; the merge base is now the current main head. The PR still contains only its two intended documentation files as changes relative to main.
+- PR #110 remains open and draft. GitHub currently reports `mergeable=false`; no review submissions or inline review threads were returned. The exact merge commit has no reported status checks and no push workflow runs yet. Therefore this synchronization is complete, but CI/review acceptance is not.
+- No application runtime code, database schema, production environment, payment setting, content catalog, deployment, or APK was changed. The merge commit merely imports the existing mainline Unity file into the documentation branch as the second parent of the merge.
+
+### Next action
+
+Trigger or await the repository's applicable PR workflow on the synchronized head, inspect its exact-head result, and obtain review of the two documentation files. Do not mark PR #110 ready or merge it until the checks and review are satisfactory. Afterward, resume PR #89's security remediation reconciliation.
