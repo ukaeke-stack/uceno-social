@@ -309,8 +309,8 @@ const agentAuthorizationSql = postgres(
 );
 async function verifyAgentAuthorizationDatabasePolicy(): Promise<void> {
   if (!AGENT_AUTHORIZATION_ENABLED) return;
-  const [worldIdentity] = await sql`SELECT session_user::text AS session_user, current_user::text AS current_user`;
-  const [authorizationIdentity] = await agentAuthorizationSql`SELECT session_user::text AS session_user, current_user::text AS current_user`;
+  const [worldIdentity] = await sql<{ session_user: string; current_user: string }[]>`SELECT session_user::text AS session_user, current_user::text AS current_user`;
+  const [authorizationIdentity] = await agentAuthorizationSql<{ session_user: string; current_user: string }[]>`SELECT session_user::text AS session_user, current_user::text AS current_user`;
   assertDistinctAgentAuthorizationLogin(worldIdentity, authorizationIdentity);
 
   const settings = await agentAuthorizationSql`
