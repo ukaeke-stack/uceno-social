@@ -2,34 +2,37 @@
 
 **Inventory:** `assets/virtual-world/intake/tevy-whole-building-candidates.json`  
 **Provider:** Tevy  
-**Licence filter:** CC0 1.0  
-**Disposition:** candidate-only; not imported or approved
+**Licence filter:** CC0 1.0 (provider-declared; asset-level review remains required)  
+**Disposition:** 12 candidate records; none downloaded, visually approved, city-assigned, Unity-imported or counted as a prefab.
 
-## Why these records are present
+## Current indexed candidates
 
-The provider's model catalogue states that its models are CC0 glTF assets with LODs. Individual model pages below identify CC0 1.0, model dimensions, triangle counts, file sizes, and available LODs. The inventory preserves those published technical figures as provider-reported metadata; they have not been independently measured in Unity.
+The following values are copied from the pinned repository inventory and remain provider-reported, not independently measured. Every entry currently has a versioned LOD0 GLB URL in the consolidated index. The manual download workflow can place one selected file in quarantine; it does not approve or import it.
 
-| Candidate | Provider page | Published geometry |
-|---|---|---|
-| Adobe House | https://tevy.dev/models/adobe-house | 16,215 triangles; 3 LODs |
-| Pencil Building | https://tevy.dev/models/pencil-building | 25,028 triangles; 3 LODs |
-| Hospital Building | https://tevy.dev/models/hospital-building | 54,078 triangles; 3 LODs |
-| Office Tower | https://tevy.dev/models/office-tower | 55,936 triangles; 3 LODs |
-| Factory Hall | https://tevy.dev/models/factory-hall | 58,580 triangles; 3 LODs |
-| White Village Church | https://tevy.dev/models/village-church | 3,492 triangles; 3 LODs |
-| Two-Storey Wooden House | https://tevy.dev/models/village-house | 10,098 triangles; 3 LODs |
-| Supermarket Building | https://tevy.dev/models/supermarket-shell | 13,304 triangles; 3 LODs |
+| Candidate | Published triangles | Reported dimensions (m) | LODs | Pinned source page |
+|---|---:|---:|---:|---|
+| Adobe House | 16,215 | 17.10 × 4.51 × 7.90 | 3 | https://tevy.dev/models/adobe-house |
+| Pencil Building | 25,028 | 8.24 × 36.45 × 13.81 | 3 | https://tevy.dev/models/pencil-building |
+| Hospital Building | 54,078 | 54.00 × 32.34 × 38.50 | 3 | https://tevy.dev/models/hospital-building |
+| Office Tower | 55,936 | 46.60 × 70.90 × 29.30 | 3 | https://tevy.dev/models/office-tower |
+| Factory Hall | 58,580 | 25.30 × 12.40 × 46.35 | 3 | https://tevy.dev/models/factory-hall |
+| White Village Church | 3,492 | 25.30 × 30.30 × 12.00 | 3 | https://tevy.dev/models/village-church |
+| Two-Storey Wooden House | 10,098 | 10.76 × 11.65 × 11.61 | 3 | https://tevy.dev/models/village-house |
+| Supermarket Building | 13,304 | 30.54 × 5.16 × 21.93 | 3 | https://tevy.dev/models/supermarket-shell |
+| Apartment Block | 53,690 | 30.24 × 22.32 × 17.30 | 3 | https://tevy.dev/models/apartment-block |
+| School Building | 17,178 | 42.60 × 10.13 × 24.34 | 3 | https://tevy.dev/models/school-building |
+| Lighthouse | 19,140 | 25.03 × 29.67 × 17.11 | 3 | https://tevy.dev/models/lighthouse |
+| Timber-Framed House | 20,308 | 13.10 × 10.44 × 7.48 | 3 | https://tevy.dev/models/timber-frame-house |
 
-## Controls
+## Intake controls and limits
 
-- The inventory records eight source candidates, not eight approved assets.
-- Each entry has an explicit model page and CC0 1.0 evidence page.
-- City assignment is deliberately `unassigned`; no candidate has passed visual city-fit review.
-- No GLB has been downloaded or checksum-verified in this change.
-- Provider-reported triangles, file sizes, LOD counts and dimensions are not Unity measurements.
-- No candidate counts toward the 108-prefab requirement until the asset is downloaded, technically inspected, visually approved, imported, and converted into the required prefab with stable GUID and scene evidence.
-- The CI intake validator checks candidate metadata and prevents component/furniture false positives. It does not establish visual quality or legal provenance beyond the linked evidence.
+- The source inventory declares CC0-1.0 and pins the model page, version and LOD0 download URL for each record. Confirm the licence against the selected asset and preserve evidence before production use.
+- All 12 candidates remain `candidate`, `unassigned` and `not_reviewed`. Catalogue metadata and a successful download do not establish completeness, visual quality, city fit, usable interiors or legal approval.
+- The quarantined downloader enforces HTTPS/provider allowlisting, same-host redirects, a size cap, SHA-256, GLB structural checks and atomic asset/manifest promotion. Its manifest explicitly leaves visual review, licence review, Unity import and prefab approval false.
+- The consolidated index currently contains 21 candidates: 12 Tevy and 9 Rail Island. Only the 12 Tevy entries currently expose pinned `download_url` fields; the nine Rail Island entries are not yet downloadable through this workflow.
+- The latest whole-building intake workflow passing validates repository-side policy/tests only. No candidate-download workflow run or quarantine artifact was found during the 2026-12-09 coordinator inspection.
+- None of these candidates counts toward the 108 distinct imported-prefab requirement until all applicable licence, technical, human visual, Unity import, stable prefab identity and scene evidence gates pass.
 
 ## Next gate
 
-Download and checksum the pinned source versions, inspect each GLB's geometry/material/texture dependencies, then conduct licensed Unity import and visual review. Reject any candidate that proves to be a facade component, incomplete shell, unsuitable scale, or poor fit. Do not fill city quotas with unsuitable assets.
+Run the manual quarantine download workflow for one exact Tevy candidate, inspect the retained GLB and provenance manifest, and record the actual SHA-256, bytes, GLB structural findings and any rejection reason. Then perform independent visual/licence review and licensed Unity import. Keep the remaining candidates unassigned until their city-specific fit is reviewed. Do not create placeholder prefabs or manifests.

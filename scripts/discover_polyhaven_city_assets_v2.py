@@ -237,6 +237,14 @@ def main():
         item["polycount"] if isinstance(item["polycount"], int) else 10**12,
         item["id"],
     ))
+    city_coverage = summarize_city_coverage(rows)
+    cities_without_candidates = sorted(
+        city for city, data in city_coverage.items() if data["candidate_count"] == 0
+    )
+    cities_without_whole_building_candidates = sorted(
+        city for city, data in city_coverage.items()
+        if data["unverified_whole_building_screen_candidates"] == 0
+    )
     OUT.parent.mkdir(parents=True, exist_ok=True)
     report = {
         "schema_version": 2,
@@ -248,7 +256,13 @@ def main():
         "catalogue_model_count": len(models),
         "candidate_count": len(rows),
         "candidate_counts_by_role": dict(sorted(role_counts.items())),
-        "candidate_coverage_by_city": summarize_city_coverage(rows),
+        "candidate_coverage_by_city": city_coverage,
+        "coverage_gaps": {
+            "cities_without_any_candidates": cities_without_candidates,
+            "cities_without_whole_building_candidates": cities_without_whole_building_candidates,
+            "city_candidate_coverage_complete": not cities_without_candidates,
+            "whole_building_candidate_coverage_complete": not cities_without_whole_building_candidates,
+        },
         "building_screen_counts": dict(sorted(building_screen_counts.items())),
         "unverified_whole_building_screen_count": building_screen_counts["candidate-needs-dimensions-visual-and-unity-import-review"],
         "candidates": rows,
@@ -259,7 +273,10 @@ def main():
             "unverified_whole_building_screen_candidates": building_screen_counts["candidate-needs-dimensions-visual-and-unity-import-review"],
             "unity_import_verified": False,
             "visual_review_complete": False,
-            "note": "Discovery does not satisfy the city prefab or imported-art release gate.",
+            "city_candidate_coverage_complete": not cities_without_candidates,
+            "whole_building_candidate_coverage_complete": not cities_without_whole_building_candidates,
+            "blocked_cities": cities_without_whole_building_candidates,
+            "note": "Discovery does not satisfy the city prefab or imported-art release gate; missing whole-building candidates are explicit blockers, not inferred coverage.",
         },
     }
     OUT.write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")

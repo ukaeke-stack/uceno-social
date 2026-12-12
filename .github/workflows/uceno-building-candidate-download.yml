@@ -1,0 +1,57 @@
+name: UCENO quarantined building candidate download
+
+on:
+  workflow_dispatch:
+    inputs:
+      candidate_id:
+        description: Exact candidate ID from the consolidated building candidate index
+        required: true
+        type: string
+  push:
+    branches:
+      - feature/work-plan-9-glb-structural-intake
+    paths:
+      - .github/workflows/uceno-building-candidate-download.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: uceno-building-download-${{ github.ref }}-${{ inputs.candidate_id || 'tevy-office-tower-v2' }}
+  cancel-in-progress: false
+
+jobs:
+  download-to-quarantine:
+    if: ${{ github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[asset-pilot-download]') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out selected branch
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Download and structurally validate one indexed candidate
+        id: download
+        env:
+          CANDIDATE_ID: ${{ inputs.candidate_id || 'tevy-office-tower-v2' }}
+        run: |
+          set -euo pipefail
+          python scripts/download_uceno_building_candidate.py \
+            --index assets/virtual-world/intake/whole-building-candidate-index.json \
+            --candidate-id "$CANDIDATE_ID" \
+            --output-root assets/virtual-world/quarantine
+
+      - name: Preserve quarantined GLB and provenance as a workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: uceno-building-quarantine-${{ github.run_id }}
+          path: assets/virtual-world/quarantine/
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 0
