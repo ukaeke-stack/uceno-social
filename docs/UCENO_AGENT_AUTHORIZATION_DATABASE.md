@@ -59,6 +59,7 @@ These grants intentionally do not grant table ownership, schema creation, audit 
 - Set `AGENT_AUTHORIZATION_DATABASE_URL` to a separate connection URL authenticated as `uceno_agent_authorization`.
 - Set `UCENO_AGENT_AUTHORIZATION_ENABLED=true` only after migrations and grants are verified.
 - When enabled, the gateway refuses to start if the dedicated URL is missing or identical to `DATABASE_URL`.
+- At startup, the gateway compares `session_user` and `current_user` from both database pools. It rejects connections authenticated as the same login and rejects an authorization connection that switches into another role. URL-string comparison alone is not proof of login separation.
 - Before acquiring instance ownership or listening for traffic, the gateway checks `pg_settings` and requires both timeout settings to equal 5000 ms. A missing or incorrect role default is a startup failure.
 - Keep `UCENO_AGENT_AUTHORIZATION_ENABLED` false until the exact Neon endpoint, role, grants, timeout cancellation, and recovery have passed live verification.
 
