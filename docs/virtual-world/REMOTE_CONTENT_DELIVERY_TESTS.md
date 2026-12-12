@@ -64,6 +64,11 @@ These cases distinguish cancelling a user's pending travel intent from cancellin
 
 - [ ] Start a district download, cancel that user's boundary transition, then complete the download; confirm no stale `district_content_ready` acknowledgement is sent and the server movement gate remains closed until a new valid transition.
 - [ ] Start two consumers requesting the same label; cancel one consumer while the shared download is active; confirm the other consumer still receives the result and the shared operation's handle is released exactly once.
+
+- [ ] Cancel an individual `EnsureContent` request; confirm its callback is suppressed while the shared Addressables download continues for other consumers.
+- [ ] Cancel every `EnsureContent` consumer during a shared transfer; confirm the transfer may complete into the persistent cache and no cancelled callback is invoked.
+- [ ] Disconnect during home/event or activity preload; confirm the consumer request is cancelled locally, no stale admission callback runs, and the shared transfer is not torn down.
+- [ ] Immediately request the same label after cancelling a consumer; confirm the new consumer can join the in-flight shared operation or reuse the completed cache.
 - [ ] Cancel all consumers during a shared download; confirm the transfer may finish into the persistent Addressables cache, but no cancelled consumer receives a success callback that can trigger admission.
 - [ ] After cancellation, immediately request the same label again; confirm the new request either joins the still-running shared operation or reuses the completed cache, without duplicate downloads or stale callbacks.
 - [ ] Destroy the content-delivery component during a shared download; confirm unfinished Addressables handles remain owned until completion and are released exactly once, and no callbacks access the destroyed component.
