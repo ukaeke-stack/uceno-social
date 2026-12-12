@@ -452,3 +452,13 @@
 - Added deterministic timing-configuration validation and an adapter test proving active leases renew and stop renewing after release.
 - This reduces the risk that legitimate long-running work outlives its concurrency accounting window. It does not provide hard cancellation: database-side statement/transaction deadlines, cancellation propagation, bounded shutdown/drain, and operational alerting for renewal failures remain required. A database outage can still prevent renewal; the feature remains disabled until production prerequisites and failure behavior are verified.
 - Source changes are on `feature/uceno-agent-authorization-lease-renewal`, stacked on the unvalidated HTTP deadline PR #93. Exact-head CI has not run yet. No production migration, secret, deployment, provider execution or APK build was performed.
+
+
+### 2026-12-12 Plan 7 — lease-renewal CI and failure-path review
+
+- Rechecked the current PR #111 head `5c11377c37e253b8d59e4c438462a4a083dcfb44`: all four available workflows completed successfully — World Gateway and Unity Client, World Gateway Tests, World Gateway Activity Tests, and Home Interior Source Contract.
+- Rechecked PR #93 head `0675f66b45fd504c90bd0a0ba540ca14e189b66f`: all three workflows associated with that head completed successfully — World Gateway and Unity Client, World Gateway Tests, and World Gateway Activity Tests.
+- Source review found a remaining lease-renewal failure-path gap: renewal failures are logged and retried, but the active authorization operation is not cancelled and no durable/alertable failure signal is exposed. If the database remains unavailable until the lease expires while work continues, the distributed concurrency cap may no longer account for that operation. This is not closed by passing unit tests.
+- The next source change must define explicit lease-loss behavior and connect it to cancellation of authorization work where supported; until PostgreSQL operations can be safely cancelled or are bounded by verified server-side deadlines, do not claim a hard execution bound.
+- PRs #88, #93 and #111 remain draft and unmerged. PR #111 is stacked on PR #93, which is stacked on PR #88; CI success does not authorize merging the chain independently of dependency review.
+- No production database migration, role/grant, secret, deployment, provider activation or APK build was performed. Production authorization remains disabled.
