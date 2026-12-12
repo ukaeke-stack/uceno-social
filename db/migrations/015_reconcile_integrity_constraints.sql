@@ -1,58 +1,48 @@
 -- Reconcile three integrity constraints found missing in the production catalog.
--- Apply only after reviewing the current target database and confirming these
--- constraint names are still absent. Existing rows are checked by VALIDATE.
+-- Apply only after reviewing the target database and confirming all three names
+-- are absent. The transaction ensures a failed validation rolls back the change.
 -- This migration does not replay migrations 008 or 010 and does not alter data.
 
-DO $$
-BEGIN
-  IF NOT EXISTS (
-    SELECT 1 FROM pg_constraint
-    WHERE conrelid = 'public.stories'::regclass
-      AND conname = 'stories_media_type_check'
-  ) THEN
-    ALTER TABLE public.stories
-      ADD CONSTRAINT stories_media_type_check
-      CHECK (media_type IS NULL OR media_type = 'image') NOT VALID;
-  END IF;
-END
-$$;
+BEGIN;
 
 DO $$
 BEGIN
-  IF NOT EXISTS (
+  IF EXISTS (
     SELECT 1 FROM pg_constraint
     WHERE conrelid = 'public.stories'::regclass
-      AND conname = 'stories_media_url_pair_check'
-  ) THEN
-    ALTER TABLE public.stories
-      ADD CONSTRAINT stories_media_url_pair_check
-      CHECK (
-        (media_url IS NULL AND media_type IS NULL)
-        OR (media_url IS NOT NULL AND media_type IS NOT NULL)
-      ) NOT VALID;
-  END IF;
-END
-$$;
-
-DO $$
-BEGIN
-  IF NOT EXISTS (
+      AND conname IN ('stories_media_type_check', 'stories_media_url_pair_check')
+  ) OR EXISTS (
     SELECT 1 FROM pg_constraint
     WHERE conrelid = 'public.users'::regclass
       AND conname = 'users_account_type_check'
   ) THEN
-    ALTER TABLE public.users
-      ADD CONSTRAINT users_account_type_check
-      CHECK (account_type IN ('person', 'page')) NOT VALID;
+    RAISE EXCEPTION
+      'A target constraint name already exists; inspect its definition and migration history before applying this migration';
   END IF;
 END
 $$;
 
--- Validate each rule against all existing rows. Any violation aborts the
--- migration; resolve data through an approved remediation before retrying.
+-- Add as NOT VALID first, then explicitly validate against existing rows.
+ALTER TABLE public.stories
+  ADD CONSTRAINT stories_media_type_check
+  CHECK (media_type IS NULL OR media_type = 'image') NOT VALID;
+
+ALTER TABLE public.stories
+  ADD CONSTRAINT stories_media_url_pair_check
+  CHECK (
+    (media_url IS NULL AND media_type IS NULL)
+    OR (media_url IS NOT NULL AND media_type IS NOT NULL)
+  ) NOT VALID;
+
+ALTER TABLE public.users
+  ADD CONSTRAINT users_account_type_check
+  CHECK (account_type IN ('person', 'page')) NOT VALID;
+
 ALTER TABLE public.stories
   VALIDATE CONSTRAINT stories_media_type_check;
 ALTER TABLE public.stories
   VALIDATE CONSTRAINT stories_media_url_pair_check;
 ALTER TABLE public.users
   VALIDATE CONSTRAINT users_account_type_check;
+
+COMMIT;
