@@ -266,3 +266,17 @@ Obtain one real Tevy metadata response and one exact pinned GLB, verify provider
 - Assets acquired/imported: 0. Prefabs/manifests approved: 0. No production or release actions performed.
 - Cumulative runtime baseline remains incomplete. Count only intervals with visible start and completion timestamps; no continuous 24-hour work is claimed.
 
+
+
+## Coordinator artifact audit — 2026-12-12 (scheduled run)
+
+- Selected workstream: **1 — city asset acquisition and quality**. The latest PR #92 asset-download pilot and subsequent intake validation had completed before this audit; no acquisition workflow was active on the branch at inspection.
+- Re-downloaded and independently inspected workflow artifact `16603623204` from run `48944793795` (`uceno-building-quarantine-48944793795.zip`). The archive contains one GLB (1,087,096 bytes) and its provenance JSON (1,256 bytes); it contains no additional models or prefabs.
+- Recomputed GLB SHA-256: `d097adfb71480ac1d730a8eb02afe7368643e6453c056004b7aaa29ec723a33e`; matches both the filename and provenance record. GLB v2 declared length matches actual file size. Parsed document contains 2 meshes, 2 primitives, 3 images, 3 textures, 2 materials, 9 accessors and 12 bufferViews.
+- Required extensions are `EXT_meshopt_compression`, `KHR_mesh_quantization` and `KHR_texture_basisu`. This is a Unity compatibility gate: structural intake acceptance does not prove that the installed Unity importer/runtime supports these required extensions. Verify the actual Unity import path before prefab promotion.
+- Provenance state is `downloaded_quarantined`; visual review, independent licence review, measured-dimensions review, Unity import and approved-prefab status are all false. The provider's CC0 statement is a claim, not independent licence approval.
+- No reliable physical dimensions were derived: positions are quantized and meshopt-compressed. Accessor metadata alone is insufficient to assert real-world dimensions without decoding compressed geometry and applying node transforms. Do not infer building scale from node transforms alone.
+- Exact-head intake run `48944862436` completed successfully; all 11 substantive intake steps passed. It verifies source rules and the evidence record, not visual quality or Unity runtime compatibility. The binary is retained in the separate 14-day download artifact.
+- Requirement movement: one candidate advanced from **catalogue candidate** to **downloaded/quarantined with independently rechecked binary hash and structure**. It did not advance to licence-approved, visually approved, dimension-verified, Unity-imported or prefab-approved. Approved/imported prefabs remain **0/108**; nine city manifests remain incomplete.
+- Throughput: 0 tests added/executed; 1 retained workflow artifact independently inspected; 1 quarantined candidate re-audited; 0 defects fixed. This is evidence progress, not release-gate completion.
+- Next milestone: decode the actual meshopt-compressed geometry, compute world-space bounds with node transforms and validate scale plausibility; then complete independent visual/licence review and a licensed Unity import compatibility test. Continue acquiring distinct full buildings for all nine city themes; environment props do not count toward the building-prefab gate.
