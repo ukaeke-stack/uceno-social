@@ -514,3 +514,13 @@
 - Required runtime gate: when agent authorization is enabled, fail startup unless the dedicated URL is present; connect through that exact URL and verify `SHOW statement_timeout` and `SHOW idle_in_transaction_session_timeout` return the intended values before accepting traffic. Also test an over-deadline query and connection recovery through the same Neon endpoint/role. Do not log the URL or credentials.
 - This direction still needs implementation, least-privilege grants for migrations 040–046, Neon verification, and CI tests. It is not yet implemented. Keep the current startup-parameter configuration out of production and keep `UCENO_AGENT_AUTHORIZATION_ENABLED` disabled.
 - Sources reviewed: Neon connection errors and pooling documentation; PostgreSQL `ALTER ROLE` and client timeout documentation. The Neon proxy timeout issue remains open as of this review. No production database, secret, deployment, or APK was changed.
+
+
+### 2026-12-12 Plan 7 — Neon-safe role-level authorization deadlines
+
+- Replaced authorization-pool startup timeout parameters with a dedicated `AGENT_AUTHORIZATION_DATABASE_URL`. When authorization is enabled, startup now fails if this separate login URL is missing or identical to the world-gateway `DATABASE_URL`.
+- The dedicated authorization login must receive PostgreSQL role defaults for `statement_timeout = '5s'` and `idle_in_transaction_session_timeout = '5s'` through `ALTER ROLE ... SET`. Before acquiring instance ownership or listening, the gateway checks `pg_settings` and fails closed unless both values are exactly 5000 ms.
+- Added `docs/UCENO_AGENT_AUTHORIZATION_DATABASE.md` with a dedicated-role setup and narrowly scoped grants for migrations 040–046. The role is not a table owner and receives no audit update/delete or broad schema privileges.
+- Reworked the PostgreSQL integration test to set role-level defaults, open a new authorization connection, verify server-side cancellation and connection recovery, and confirm an already-open world-gateway session retains its independent timeout behavior.
+- This change addresses the Neon startup-parameter compatibility risk identified in the prior review. It does not prove production Neon behavior; the actual `uceno/neondb` endpoint, dedicated login, grants, and timeout cancellation still require live verification. No production secret, role, migration, deployment, or provider activation was changed.
+- Branch: `feature/uceno-agent-neon-role-timeouts`, stacked on PR #113. Keep draft until exact-head CI and full dependency-chain review pass. Production authorization remains disabled.
