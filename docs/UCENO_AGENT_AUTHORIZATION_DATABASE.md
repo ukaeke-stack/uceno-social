@@ -64,3 +64,10 @@ These grants intentionally do not grant table ownership, schema creation, audit 
 - Keep `UCENO_AGENT_AUTHORIZATION_ENABLED` false until the exact Neon endpoint, role, grants, timeout cancellation, and recovery have passed live verification.
 
 The gateway does not log either connection URL. The integration test verifies role-level defaults and confirms an already-open general world-pool session retains its independent timeout policy.
+
+
+## Current production readiness finding (2026-12-12)
+
+A read-only inspection of the `uceno` project's default `production` branch, database `neondb`, found only the `public` schema and the existing social tables. The virtual-world agent authorization tables and a dedicated authorization role were not present in the inspected catalog. The owner session also did not have the required 5-second timeout defaults.
+
+Consequently, the grant statements above are a deployment template only; they must not be executed against this database yet. First reconcile and deploy the required virtual-world schema/migrations (including the authorization tables), then create and verify the dedicated login and least-privilege grants. Keep production authorization disabled until the full live verification is complete. This inspection made no database changes.
