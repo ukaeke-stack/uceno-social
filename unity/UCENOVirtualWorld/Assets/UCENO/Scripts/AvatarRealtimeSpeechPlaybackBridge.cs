@@ -157,6 +157,16 @@ namespace UCENO.VirtualWorld
             }
         }
 
+        // An audio-device reconfiguration can invalidate queued PlayScheduled audio as
+        // well as restart the DSP clock. Cancel the active output generation and discard
+        // unmatched viseme cues; the face scheduler independently resets its DSP epoch.
+        private void OnAudioConfigurationChanged(bool deviceWasChanged)
+        {
+            ClearPendingVisemes();
+            if (outputDriver != null)
+                outputDriver.CancelUtterance();
+        }
+
         private void OnPlaybackFailed()
         {
             ClearPendingVisemes();
