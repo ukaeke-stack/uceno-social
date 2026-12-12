@@ -114,3 +114,49 @@ PR #91's migration 046 is the user-session registry, while PR #119's 046 is the 
 - The bounded session-pruning helper exists, but no trusted scheduled worker invoking it has been verified. Do not expose cleanup through a public endpoint.
 
 These findings are review requirements, not completed controls. No production migration or deployment is authorized by this registry.
+
+## Work Plan 19 next-step validation gates
+
+The following gates are intentionally separate. Passing the PostgreSQL SQL tests does not substitute for exercising the Next.js HTTP handlers.
+
+### A. Authenticated HTTP contract tests required for PR #91
+
+Run the real route handlers against an isolated PostgreSQL database and a test-only session secret. The test harness must not point at Neon production or any shared database.
+
+| Route / boundary | Required assertions |
+|---|---|
+| `POST /api/auth/login` | malformed payload returns 400; invalid credentials return generic 401; valid credentials create one registry row before setting the cookie; throttle returns 429 with Retry-After; database/session creation failure returns 503 and no authenticated cookie |
+| `GET /api/auth/sessions` | no cookie returns 401; valid cookie returns only the caller's sessions; response omits raw User-Agent, token, and secret material; database failure returns 503 |
+| `DELETE /api/auth/sessions` | malformed/missing/invalid ID returns 400; own other active session is revoked; another account's session ID returns 404 and remains active; current session returns 409; expired/revoked session returns 404; database failure returns 503 |
+| `POST /api/auth/logout` | valid cookie revokes only its session and clears the cookie; invalid cookie is still cleared; repeated logout is safe; database failure does not leave the browser cookie uncleared |
+| Shared authorization boundary | revoked, expired, unknown-`jti`, mismatched-user, and database-unavailable sessions cannot authorize protected requests |
+
+Tests should assert both HTTP status/body and database/cookie side effects. Do not claim these tests pass until they execute against the actual route handlers.
+
+### B. Login abuse-control requirements
+
+The current PR #91 limiter is keyed by normalized account identifier. This is insufficient as the only abuse boundary: an attacker can distribute attempts across identifiers, and can deliberately exhaust a victim's identifier bucket.
+
+Before production rollout, add independent controls at a trusted boundary:
+- A network/source-based limit enforced by the hosting platform or a verified reverse-proxy boundary. Do not trust arbitrary `X-Forwarded-For` or client-supplied IP headers.
+- A global or service-level ceiling to contain distributed bursts.
+- An identifier-based control that avoids turning a public, permanent account lock into a denial-of-service primitive. Prefer progressive delay / temporary throttling with generic responses over hard account lockout.
+- Tests for concurrent requests, bucket expiry, distributed identifiers, missing/untrusted source metadata, and retry-after accuracy.
+- Operational monitoring for abuse and database errors without logging passwords, tokens, or raw sensitive identifiers.
+
+If the trusted hosting boundary cannot provide a reliable client source, document that limitation and use a supported edge rate-limiting service rather than inventing an IP extraction rule in the application.
+
+### C. Session-retention operations
+
+`pruneOldSessions()` is a bounded helper, not an operational cleanup system. A production-ready implementation requires a trusted scheduled worker or platform cron with:
+- authenticated execution that is not exposed as a public unauthenticated endpoint;
+- bounded batches, retry behavior, and observable success/failure metrics;
+- a documented retention policy and a dry-run or isolated test;
+- proof that cleanup does not remove active sessions or records inside the audit-retention window.
+
+No scheduled worker has been verified in this review. This remains incomplete.
+
+### D. Merge and rollout gate
+
+Do not merge PR #91 or execute its migrations until the canonical migration sequence is reconciled across the selected Virtual World, treasure, agent-authorization, and session-security work. Before any production rollout, separately verify the actual target database migration ledger and backup/restore posture. A successful CI run on PR #91 alone does not satisfy these requirements.
+
