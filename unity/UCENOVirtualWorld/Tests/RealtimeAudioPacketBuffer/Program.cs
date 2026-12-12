@@ -166,6 +166,39 @@ static class PacketBufferTests
         Pass(nameof(OutputPumpUsesSinkDspClockAndBounds));
     }
 
+
+    private static void OutputPumpRejectsOverlappingOrOutOfOrderDspChunks()
+    {
+        var sink = new FakePlaybackSink();
+        var pump = new AvatarRealtimeAudioOutputPump(sink, 4, 4096);
+        Check(pump.BeginUtterance("session-clock", "stream-clock", "utterance-clock"),
+            "DSP ordering test session begins");
+        Check(pump.TryEnqueue(OutputPacket("session-clock", "stream-clock", "utterance-clock", 0)) &&
+              pump.TryEnqueue(OutputPacket("session-clock", "stream-clock", "utterance-clock", 1)),
+            "two sequential audio chunks queue");
+        int failures = 0;
+        pump.PlaybackFailed += () => failures++;
+        Check(pump.Pump(1) == 1, "first chunk schedules on the DSP clock");
+        sink.NextDspStart = 12.51d;
+        Check(pump.Pump(1) == 0 && pump.State == AvatarAudioOutputState.Faulted,
+            "overlapping second chunk faults instead of desynchronizing audio and visemes");
+        Check(failures == 1 && sink.Cancelled == 1,
+            "timeline ordering fault cancels the utterance and notifies its owner");
+
+        var backwardSink = new FakePlaybackSink();
+        var backwardPump = new AvatarRealtimeAudioOutputPump(backwardSink, 4, 4096);
+        Check(backwardPump.BeginUtterance("session-back", "stream-back", "utterance-back"),
+            "backwards-clock test session begins");
+        Check(backwardPump.TryEnqueue(OutputPacket("session-back", "stream-back", "utterance-back", 0)) &&
+              backwardPump.TryEnqueue(OutputPacket("session-back", "stream-back", "utterance-back", 1)),
+            "backwards-clock chunks queue");
+        Check(backwardPump.Pump(1) == 1, "first backwards-clock chunk schedules");
+        backwardSink.NextDspStart = 1d;
+        Check(backwardPump.Pump(1) == 0 && backwardPump.State == AvatarAudioOutputState.Faulted,
+            "backwards DSP clock is rejected");
+        Pass(nameof(OutputPumpRejectsOverlappingOrOutOfOrderDspChunks));
+    }
+
     private static void OutputPumpFailsClosedOnInvalidPlaybackClock()
     {
         var sink = new FakePlaybackSink { NextDspStart = double.NaN };
@@ -378,6 +411,7 @@ static class PacketBufferTests
         DurationBudgetIsAtomic();
         ConcurrentProducersRespectHardBounds();
         OutputPumpUsesSinkDspClockAndBounds();
+        OutputPumpRejectsOverlappingOrOutOfOrderDspChunks();
         OutputPumpFailsClosedOnInvalidPlaybackClock();
         OutputPumpFailsClosedWhenSinkThrows();
         OutputPumpCancelsIfTimelineSubscriberThrows();
