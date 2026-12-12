@@ -57,6 +57,7 @@ static class Tests
         QueueOverflowFailsClosed();
         InterruptionInvalidatesOldFaceGeneration();
         FaceFramesRequireActiveUtteranceAndGeneration();
+        FaceFramesRejectGenerationChangesDuringAnActiveUtterance();
         ResetsClearSpeakingAndListeningIndicators();
         ListeningStartedCancelsActiveUtterance();
         ProviderErrorFailsClosed();
@@ -204,6 +205,28 @@ static class Tests
     }
 
 
+
+    private static void FaceFramesRejectGenerationChangesDuringAnActiveUtterance()
+    {
+        var (_, c, scheduler) = Create();
+        c.OpenAcceptedSession("generation-drift-session");
+        c.SubmitProviderEvent(Event("generation-drift-session", 0, AvatarConversationEventType.SessionReady)); Tick(c);
+        c.SubmitProviderEvent(Event("generation-drift-session", 1, AvatarConversationEventType.AssistantThinking)); Tick(c);
+        c.SubmitProviderEvent(Event("generation-drift-session", 2, AvatarConversationEventType.AssistantSpeechStarted, "utt-stable")); Tick(c);
+
+        int activeGeneration = c.ActiveFaceGeneration;
+        scheduler.SubmitReset();
+        int unexpectedGeneration = scheduler.CurrentGeneration;
+        Assert(unexpectedGeneration != activeGeneration, "external reset changes scheduler generation");
+
+        var frame = Event("generation-drift-session", 3, AvatarConversationEventType.FaceFrame, "utt-stable", unexpectedGeneration);
+        frame.TargetDspTime = AudioSettings.dspTime + 1d;
+        Assert(c.SubmitProviderEvent(frame), "frame enters provider ingress");
+        Tick(c);
+        Assert(scheduler.BufferedFrameCount == 0,
+            "a new scheduler generation cannot silently join an already active utterance");
+        Pass(nameof(FaceFramesRejectGenerationChangesDuringAnActiveUtterance));
+    }
 
     private static void ResetsClearSpeakingAndListeningIndicators()
     {
