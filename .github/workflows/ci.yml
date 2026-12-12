@@ -178,7 +178,7 @@ jobs:
           retention-days: 30
 
 
-  # Explicit commit-message gate runs the real provider pilot only on authorized marker pushes.
+  # Explicit marker gate runs the pinned provider pilot against the current GLB intake validator.
   asset-download-pilot:
     if: ${{ github.event_name == 'push' && contains(github.event.head_commit.message, '[asset-pilot-download]') }}
     runs-on: ubuntu-latest
