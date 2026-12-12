@@ -212,6 +212,7 @@ namespace UCENO.VirtualWorld
                 case AvatarConversationEventType.FaceFrame:
                     if (State != AvatarConversationState.Speaking ||
                         !string.Equals(item.UtteranceId, activeUtteranceId, StringComparison.Ordinal) ||
+                        item.FaceGeneration != activeFaceGeneration ||
                         faceScheduler == null) return false;
                     return faceScheduler.SubmitFrameAtDspTime(
                         item.FaceFrame, item.TargetDspTime, item.FaceGeneration);
