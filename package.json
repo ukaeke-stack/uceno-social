@@ -12,7 +12,8 @@
     "android:open": "cap open android",
     "test:security": "node --test scripts/*.test.mjs",
     "test:security:db": "node --test scripts/session-db.integration.test.mjs",
-    "test:security:all": "npm run test:security && npm run test:security:db"
+    "test:security:all": "npm run test:security && npm run test:security:db",
+    "test:security:http": "node scripts/auth-http.integration.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^7.4.3",

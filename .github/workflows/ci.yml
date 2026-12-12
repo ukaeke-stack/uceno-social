@@ -180,3 +180,50 @@ jobs:
       - run: npm install
       - name: Run isolated PostgreSQL session integration tests
         run: npm run test:security:db
+
+  auth-http-integration:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: uceno_test
+          POSTGRES_PASSWORD: uceno_test_password
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U uceno_test -d postgres"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      UCENO_TEST_DATABASE_ADMIN_URL: postgres://uceno_test:uceno_test_password@localhost:5432/postgres
+      DATABASE_URL: postgres://uceno_test:uceno_test_password@localhost:5432/uceno_http_test
+      SESSION_SECRET: uceno-ci-only-session-secret-at-least-32-characters
+      NODE_ENV: production
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm install
+      - name: Prepare isolated HTTP-test database and fixtures
+        run: node scripts/prepare-auth-http-test-db.mjs
+      - name: Build application
+        run: npm run build
+      - name: Start isolated application server
+        run: npm run start -- --hostname 127.0.0.1 > /tmp/uceno-auth-http.log 2>&1 & echo $! > /tmp/uceno-auth-http.pid
+      - name: Wait for application server
+        run: |
+          for i in $(seq 1 45); do
+            if curl --silent --fail http://127.0.0.1:3000/ > /dev/null; then exit 0; fi
+            sleep 1
+          done
+          cat /tmp/uceno-auth-http.log
+          exit 1
+      - name: Exercise real authentication routes over HTTP
+        env:
+          UCENO_BASE_URL: http://127.0.0.1:3000
+        run: npm run test:security:http
+
