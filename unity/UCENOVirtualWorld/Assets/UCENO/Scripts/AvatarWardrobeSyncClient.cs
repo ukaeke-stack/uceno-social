@@ -120,7 +120,7 @@ namespace UCENO.VirtualWorld
                             if (item != null && Enum.TryParse(item.slot, true, out AvatarWardrobeSlot slot))
                                 selections.Add(new KeyValuePair<AvatarWardrobeSlot, string>(slot, item.itemId));
                     }
-                    controller.ApplyEquipped(selections);
+                    ApplyServerEquipped(selections);
                     loaded = true;
                 }
                 else
@@ -130,6 +130,45 @@ namespace UCENO.VirtualWorld
                 }
             }
             loading = false;
+        }
+
+        /// <summary>
+        /// Rebuilds the visible outfit only from account-equipped items whose
+        /// server catalogue metadata is present in this account's owned inventory.
+        /// This deliberately avoids the controller's legacy Resources fallback.
+        /// </summary>
+        private void ApplyServerEquipped(
+            IEnumerable<KeyValuePair<AvatarWardrobeSlot, string>> selections)
+        {
+            Dictionary<AvatarWardrobeSlot, string> requested =
+                new Dictionary<AvatarWardrobeSlot, string>();
+            foreach (KeyValuePair<AvatarWardrobeSlot, string> selection in selections)
+                requested[selection.Key] = selection.Value;
+
+            // Clear previous local presentation first; never retain an item that
+            // the authenticated account response no longer says is equipped.
+            foreach (AvatarWardrobeSlot slot in Enum.GetValues(typeof(AvatarWardrobeSlot)))
+                controller.Unequip(slot);
+
+            foreach (KeyValuePair<AvatarWardrobeSlot, string> selection in requested)
+            {
+                WardrobeInventoryItem owned = Array.Find(inventory,
+                    item => item != null && item.itemId == selection.Value &&
+                        string.Equals(item.slot, selection.Key.ToString(), StringComparison.OrdinalIgnoreCase));
+                if (owned == null || string.IsNullOrWhiteSpace(owned.prefabKey) || owned.assetVersion <= 0)
+                {
+                    Debug.LogWarning("UCENO wardrobe selection has no valid owned asset metadata: " + selection.Value);
+                    continue;
+                }
+
+                controller.EquipAddressable(owned.itemId, owned.prefabKey, owned.assetVersion,
+                    (ok, error) =>
+                    {
+                        if (!ok)
+                            Debug.LogWarning("UCENO account wardrobe item could not be applied (" +
+                                owned.itemId + "): " + error);
+                    });
+            }
         }
 
         private void QueueSaveSlot(string slot, string itemId)

@@ -48,6 +48,10 @@ jobs:
           node-version: 22
       - run: npm install
       - run: npm --prefix runtime/world-gateway install
+      - name: Build gateway modules required by repository unit tests
+        run: npm --prefix runtime/world-gateway run build
+      - name: Run focused API and utility unit tests
+        run: npm run test:unit
       - run: npm run build
 
   gateway-build:

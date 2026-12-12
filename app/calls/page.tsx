@@ -1,12 +1,19 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
 import { Room, RoomEvent, Track, createLocalTracks } from 'livekit-client';
 import { Capacitor } from '@capacitor/core';
 import { requestNativeMediaPermissions, resetNativeCallAudio, setNativeSpeakerphone, startNativeCallRingtone, stopNativeCallRingtone } from '@/lib/call-audio-route';
 import { ArrowLeft, Mic, MicOff, PhoneCall, PhoneOff, Video, VideoOff, PhoneIncoming, X, Volume2 } from 'lucide-react';
 
 type Invitation = { id: string; callerHandle: string; calleeHandle: string; mode: 'audio'|'video'; status: string; createdAt: string };
+type WindowWithWebkitAudioContext = Window & { webkitAudioContext?: typeof AudioContext };
+type RoomWithDeviceSwitch = Room & { switchActiveDevice?: (kind: MediaDeviceKind, deviceId: string) => Promise<void> };
+function createAudioContext(): AudioContext | null {
+  const AudioContextConstructor = window.AudioContext || (window as WindowWithWebkitAudioContext).webkitAudioContext;
+  return AudioContextConstructor ? new AudioContextConstructor() : null;
+}
 
 export default function CallsPage() {
   const [targetHandle, setTargetHandle] = useState('');
@@ -85,9 +92,8 @@ export default function CallsPage() {
       }
     };
     try {
-      const AudioCtor = window.AudioContext || (window as any).webkitAudioContext;
-      if (!AudioCtor) { ringingRef.current = false; startRinging(); return; }
-      const ctx = ringAudioRef.current || new AudioCtor();
+      const ctx = ringAudioRef.current || createAudioContext();
+      if (!ctx) { ringingRef.current = false; startRinging(); return; }
       ringAudioRef.current = ctx;
       void ctx.resume().then(() => {
         if (!ringingRef.current) return;
@@ -133,9 +139,8 @@ export default function CallsPage() {
       return;
     }
     try {
-      const AudioCtor = window.AudioContext || (window as any).webkitAudioContext;
-      if (!AudioCtor) { ringTimerRef.current = window.setInterval(() => { try { navigator.vibrate?.([250, 150, 250]); } catch {} }, 1800); return; }
-      const ctx = ringAudioRef.current || new AudioCtor();
+      const ctx = ringAudioRef.current || createAudioContext();
+      if (!ctx) { ringTimerRef.current = window.setInterval(() => { try { navigator.vibrate?.([250, 150, 250]); } catch {} }, 1800); return; }
       ringAudioRef.current = ctx;
       void ctx.resume().then(() => {
         if (!ringingRef.current) return;
@@ -364,18 +369,19 @@ export default function CallsPage() {
       const devices = await navigator.mediaDevices.enumerateDevices();
       const outputs = devices.filter(device => device.kind === 'audiooutput');
       const speaker = outputs.find(device => /speaker|loudspeaker/i.test(device.label));
-      if (!speaker || typeof (room as any).switchActiveDevice !== 'function') {
+      const switchActiveDevice = (room as RoomWithDeviceSwitch).switchActiveDevice;
+      if (!speaker || typeof switchActiveDevice !== 'function') {
         setError('This Android WebView does not expose speakerphone routing. A native audio-route integration is required for this device.');
         return;
       }
-      await (room as any).switchActiveDevice('audiooutput', speakerOn ? 'default' : speaker.deviceId);
+      await switchActiveDevice.call(room, 'audiooutput', speakerOn ? 'default' : speaker.deviceId);
       setSpeakerOn(!speakerOn);
       setError('');
     } catch (e) { setError(e instanceof Error ? e.message : 'Could not change audio output'); }
   }
 
   return <main className="calls-page">
-    <header><a href="/"><ArrowLeft size={18}/> UCENO</a><div><small>REAL-TIME CONVERSATION</small><h1>Audio & video calls</h1></div></header>
+    <header><Link href="/"><ArrowLeft size={18}/> UCENO</Link><div><small>REAL-TIME CONVERSATION</small><h1>Audio & video calls</h1></div></header>
     {incoming.length > 0 && <section className="call-setup" aria-label="Incoming calls">
       <h2><PhoneIncoming size={18}/> Incoming call{incoming.length > 1 ? 's' : ''}</h2>
       {incoming.map(invitation => <div key={invitation.id} className="call-controls">

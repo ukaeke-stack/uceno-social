@@ -1,19 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getDb } from "@/lib/db";
 import { readWorldClientSession } from "@/lib/world-client-session";
+import { parseWardrobePayload } from "@/lib/avatar-wardrobe-payload.js";
 
 export const runtime = "nodejs";
 type Context = { params: Promise<{ worldId: string }> };
 const SLOTS = ["hair", "top", "outerwear", "bottom", "shoes", "accessory"] as const;
 type Slot = typeof SLOTS[number];
-
-function validEquipment(value: unknown): value is Partial<Record<Slot, string | null>> {
-  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
-  const entries = Object.entries(value as Record<string, unknown>);
-  return entries.length > 0 && entries.length <= SLOTS.length &&
-    entries.every(([slot, id]) => SLOTS.includes(slot as Slot) &&
-      (id === null || (typeof id === "string" && /^[a-z0-9][a-z0-9_-]{1,63}$/.test(id))));
-}
 
 export async function GET(request: NextRequest, { params }: Context) {
   const { worldId } = await params;
@@ -45,17 +38,15 @@ export async function PUT(request: NextRequest, { params }: Context) {
   const { worldId } = await params;
   const session = await readWorldClientSession(request, worldId);
   if (!session) return NextResponse.json({ error: "Authentication required" }, { status: 401 });
-  let body: unknown;
-  try { body = await request.json(); } catch {
-    return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
-  }
-  if (!body || typeof body !== "object" || Array.isArray(body) ||
-      !validEquipment((body as Record<string, unknown>).equipped))
-    return NextResponse.json({ error: "Invalid wardrobe selection" }, { status: 400 });
+  const declaredLengthHeader = request.headers.get("content-length");
+  const declaredLength = declaredLengthHeader === null ? null : Number(declaredLengthHeader);
+  const parsed = await parseWardrobePayload(request.body, declaredLength);
+  if (!parsed.ok)
+    return NextResponse.json({ error: parsed.error }, { status: parsed.status });
 
   try {
     const sql = getDb();
-    const requested = (body as { equipped: Partial<Record<Slot, string | null>> }).equipped;
+    const requested = parsed.equipped as Partial<Record<Slot, string | null>>;
     const result = await sql`
       WITH requested AS (
         SELECT key AS slot, value AS item_id
