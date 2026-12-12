@@ -21,6 +21,7 @@ namespace UCENO.VirtualWorld
         [SerializeField] private string[] preloadLabels = Array.Empty<string>();
         [SerializeField, Min(1)] private int maxAttempts = 3;
         [SerializeField, Min(0.25f)] private float retryDelaySeconds = 2f;
+        [SerializeField, Min(0)] private long minimumCacheHeadroomBytes = 536870912;
         [SerializeField, Min(1)] private int maxConcurrentResidentLabels = 4;
 
         public event Action<string, float> ProgressChanged;
@@ -563,6 +564,14 @@ namespace UCENO.VirtualWorld
 
                 long bytes = sizeHandle.Result;
                 Addressables.Release(sizeHandle);
+                if (bytes > 0 && !HasCacheCapacity(bytes, out string storageError))
+                {
+                    lastError = storageError;
+                    StatusChanged?.Invoke(lastError);
+                    ContentFailed?.Invoke(label);
+                    completed?.Invoke(false, lastError);
+                    yield break;
+                }
                 if (bytes <= 0)
                 {
                     readyLabels.Add(label);
