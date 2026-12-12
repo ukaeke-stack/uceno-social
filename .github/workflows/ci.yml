@@ -1,9 +1,9 @@
 name: UCENO CI
 on:
   push:
-    branches: [main]
+    branches: [main, docs/uceno-avatar-creation-personalization]
   pull_request:
-    branches: [main]
+    branches: [main, feature/uceno-unity-foundation, docs/uceno-avatar-creation-personalization]
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -13,6 +13,8 @@ jobs:
         with:
           node-version: 20
       - run: npm install
+      - run: npm run lint:avatar
+      - run: npm run test:avatar-client-contract
       - run: npm run build
       - name: Start production build for smoke checks
         run: npm run start -- --hostname 127.0.0.1 > /tmp/uceno.log 2>&1 & echo $! > /tmp/uceno.pid

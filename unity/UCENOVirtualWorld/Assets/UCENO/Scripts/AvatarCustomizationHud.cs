@@ -41,8 +41,11 @@ namespace UCENO.VirtualWorld
 
         private AvatarAppearanceProfile profile;
         private AvatarAppearanceSyncClient appearanceSync;
+        private AvatarIdentitySyncClient identitySync;
+        private AvatarCreatorSession creatorSession;
         private AvatarAppearanceProfile.Palette palette;
         private bool visible;
+        private Vector2 characterScroll;
         private GUIStyle titleStyle;
         private GUIStyle buttonStyle;
         private GUIStyle panelStyle;
@@ -60,6 +63,8 @@ namespace UCENO.VirtualWorld
             LoadColor("trousers", ref palette.trousers);
             LoadColor("shoes", ref palette.shoes);
             profile.Apply(palette);
+            creatorSession = GetComponent<AvatarCreatorSession>();
+            if (creatorSession == null) creatorSession = gameObject.AddComponent<AvatarCreatorSession>();
             if (GetComponent<AvatarWardrobeHud>() == null)
                 gameObject.AddComponent<AvatarWardrobeHud>();
             WorldSessionClient session = FindObjectOfType<WorldSessionClient>();
@@ -68,6 +73,10 @@ namespace UCENO.VirtualWorld
                 appearanceSync = GetComponent<AvatarAppearanceSyncClient>();
                 if (appearanceSync == null) appearanceSync = gameObject.AddComponent<AvatarAppearanceSyncClient>();
                 appearanceSync.Initialize(session, profile);
+                identitySync = GetComponent<AvatarIdentitySyncClient>();
+                if (identitySync == null) identitySync = gameObject.AddComponent<AvatarIdentitySyncClient>();
+                identitySync.Initialize(session);
+                identitySync.Load();
             }
         }
 
@@ -79,7 +88,34 @@ namespace UCENO.VirtualWorld
 
         private void Update()
         {
-            if (Input.GetKeyDown(KeyCode.C)) visible = !visible;
+            if (Input.GetKeyDown(KeyCode.C)) SetVisible(!visible);
+        }
+
+        private void SetVisible(bool show)
+        {
+            if (show)
+            {
+                if (identitySync != null && !identitySync.HasLoaded && !identitySync.IsLoading)
+                    identitySync.Load();
+                if (creatorSession != null && !creatorSession.IsActive)
+                    creatorSession.Begin(profile, this);
+                if (profile != null) palette = profile.CurrentPalette;
+                visible = true;
+                return;
+            }
+
+            if (creatorSession != null && creatorSession.IsActive) creatorSession.Cancel();
+            if (profile != null) palette = profile.CurrentPalette;
+            visible = false;
+        }
+
+        private void ConfirmCreator()
+        {
+            if (appearanceSync != null && appearanceSync.HasSaveConflict) return;
+            if (creatorSession != null && creatorSession.IsActive)
+                creatorSession.Confirm();
+            else SavePalette();
+            visible = false;
         }
 
         private void OnGUI()
@@ -89,11 +125,20 @@ namespace UCENO.VirtualWorld
             float scale = Mathf.Clamp(Screen.width / 520f, 1f, 1.7f);
             Rect toggleRect = new Rect(Screen.width - 132f * scale, 88f * scale, 120f * scale, 42f * scale);
             if (GUI.Button(toggleRect, visible ? "CLOSE LOOK" : "CUSTOMIZE", buttonStyle))
-                visible = !visible;
+                SetVisible(!visible);
             if (!visible) return;
             float width = Mathf.Min(Screen.width - 24f, 310f * scale);
             float rowHeight = 44f * scale;
-            float height = 66f * scale + rowHeight * 5f + 54f * scale;
+            float conflictHeight = appearanceSync != null && appearanceSync.HasSaveConflict ? 72f * scale : 0f;
+            float statusHeight = appearanceSync != null && !appearanceSync.HasSaveConflict ? 26f * scale : 0f;
+            float identityHeight = identitySync != null ? 38f * scale : 0f;
+            int characterCount = identitySync != null && identitySync.HasLoaded
+                ? identitySync.AvailableCharacters.Count : 0;
+            float characterHeight = identitySync != null && identitySync.HasLoaded
+                ? (characterCount > 0 ? 28f + Mathf.Min(characterCount, 4) * 34f : 28f) * scale
+                : 0f;
+            float height = 66f * scale + rowHeight * 5f + 112f * scale +
+                conflictHeight + statusHeight + identityHeight + characterHeight;
             Rect panel = new Rect(12f, Screen.height - height - 18f, width, height);
 
             Color old = GUI.color;
@@ -104,15 +149,110 @@ namespace UCENO.VirtualWorld
                 "AVATAR APPEARANCE", titleStyle);
 
             float y = panel.y + 42f * scale;
+            if (identitySync != null)
+            {
+                string identityLabel = !identitySync.HasLoaded
+                    ? "ACCOUNT AVATAR: " + identitySync.SaveStatus
+                    : identitySync.IsLoading
+                    ? "ACCOUNT AVATAR: Loading..."
+                    : identitySync.HasUnavailableSelection
+                        ? "ACCOUNT AVATAR: Saved character unavailable; replacement required."
+                        : string.IsNullOrEmpty(identitySync.SelectedCharacterId)
+                            ? "ACCOUNT AVATAR: No character selected. Approved assets pending."
+                            : "ACCOUNT AVATAR: " + identitySync.SelectedCharacterId;
+                GUI.Label(new Rect(panel.x + 12f, y, width - 24f, 30f * scale), identityLabel, buttonStyle);
+                y += identityHeight;
+                if (identitySync.HasLoaded)
+                    DrawCharacterChoices(panel, ref y, scale);
+            }
             DrawChoiceRow(panel, ref y, rowHeight, scale, "SKIN", SkinOptions, ref palette.skin, "skin");
             DrawChoiceRow(panel, ref y, rowHeight, scale, "HAIR", HairOptions, ref palette.hair, "hair");
             DrawChoiceRow(panel, ref y, rowHeight, scale, "TOP", ClothingOptions, ref palette.top, "top");
             DrawChoiceRow(panel, ref y, rowHeight, scale, "TROUSERS", TrousersOptions, ref palette.trousers, "trousers");
             DrawChoiceRow(panel, ref y, rowHeight, scale, "SHOES", ShoeOptions, ref palette.shoes, "shoes");
 
-            if (GUI.Button(new Rect(panel.x + 12f, y + 3f, width - 24f, 38f * scale),
-                "SAVE LOOK ON THIS DEVICE", buttonStyle))
-                SavePalette();
+            if (appearanceSync != null && appearanceSync.HasSaveConflict)
+            {
+                GUI.Label(new Rect(panel.x + 12f, y + 8f * scale, width - 24f, 42f * scale),
+                    "This avatar changed on another device. Cancel this preview and reload the account copy.", buttonStyle);
+                if (GUI.Button(new Rect(panel.x + 12f, y + 52f * scale, width - 24f, 34f * scale),
+                    "CANCEL AND RELOAD ACCOUNT LOOK", buttonStyle))
+                {
+                    SetVisible(false);
+                    appearanceSync.ReloadFromAccount();
+                }
+            }
+            else
+            {
+                float actionWidth = (width - 36f) / 2f;
+                if (GUI.Button(new Rect(panel.x + 12f, y + 2f, actionWidth, 36f * scale),
+                    "UNDO", buttonStyle) && creatorSession != null && creatorSession.Undo())
+                    palette = creatorSession.Current;
+                if (GUI.Button(new Rect(panel.x + 24f + actionWidth, y + 2f, actionWidth, 36f * scale),
+                    "REDO", buttonStyle) && creatorSession != null && creatorSession.Redo())
+                    palette = creatorSession.Current;
+
+                float actionY = y + 42f * scale;
+                if (GUI.Button(new Rect(panel.x + 12f, actionY, actionWidth, 36f * scale),
+                    "RESET", buttonStyle) && creatorSession != null && creatorSession.Reset())
+                    palette = creatorSession.Current;
+                if (GUI.Button(new Rect(panel.x + 24f + actionWidth, actionY, actionWidth, 36f * scale),
+                    "CONFIRM LOOK", buttonStyle))
+                    ConfirmCreator();
+                if (GUI.Button(new Rect(panel.x + 12f, actionY + 40f * scale, width - 24f, 32f * scale),
+                    "CANCEL AND RESTORE", buttonStyle))
+                    SetVisible(false);
+
+                if (appearanceSync != null && !string.IsNullOrEmpty(appearanceSync.SaveStatus))
+                    GUI.Label(new Rect(panel.x + 12f, y + 82f * scale, width - 24f, 24f * scale),
+                        appearanceSync.SaveStatus, buttonStyle);
+            }
+        }
+
+
+        private void DrawCharacterChoices(Rect panel, ref float y, float scale)
+        {
+            int count = identitySync.AvailableCharacters.Count;
+            if (count == 0)
+            {
+                GUI.Label(new Rect(panel.x + 12f, y, panel.width - 24f, 26f * scale),
+                    "No approved character assets are published yet.", buttonStyle);
+                y += 28f * scale;
+                return;
+            }
+
+            GUI.Label(new Rect(panel.x + 12f, y, panel.width - 24f, 24f * scale),
+                "APPROVED CHARACTERS", titleStyle);
+            y += 25f * scale;
+
+            int visibleRows = Mathf.Min(count, 4);
+            float rowHeight = 32f * scale;
+            Rect viewport = new Rect(panel.x + 12f, y, panel.width - 24f, visibleRows * rowHeight);
+            Rect content = new Rect(0f, 0f, viewport.width - 18f, count * rowHeight);
+            characterScroll = GUI.BeginScrollView(viewport, characterScroll, content);
+
+            // Identity selection is independent of the reversible appearance preview.
+            // The creator session starts whenever this panel opens, so coupling
+            // selection to its active flag would disable every catalogue choice.
+            bool canSelect = !identitySync.IsLoading && !identitySync.IsSaving;
+            bool previousEnabled = GUI.enabled;
+            GUI.enabled = previousEnabled && canSelect;
+            for (int i = 0; i < count; i++)
+            {
+                AvatarCharacterOption option = identitySync.AvailableCharacters[i];
+                if (option == null || string.IsNullOrWhiteSpace(option.characterId)) continue;
+                string displayName = string.IsNullOrWhiteSpace(option.displayName)
+                    ? option.characterId : option.displayName;
+                string label = string.Equals(identitySync.SelectedCharacterId, option.characterId,
+                    System.StringComparison.Ordinal)
+                    ? "✓ " + displayName + " (SELECTED)"
+                    : displayName;
+                if (GUI.Button(new Rect(0f, i * rowHeight, content.width, rowHeight - 3f * scale), label, buttonStyle))
+                    identitySync.Select(option.characterId);
+            }
+            GUI.enabled = previousEnabled;
+            GUI.EndScrollView();
+            y += viewport.height + 4f * scale;
         }
 
         private void DrawChoiceRow(Rect panel, ref float y, float rowHeight, float scale,
@@ -120,6 +260,11 @@ namespace UCENO.VirtualWorld
         {
             float labelWidth = 92f * scale;
             GUI.Label(new Rect(panel.x + 12f, y, labelWidth, rowHeight), label, buttonStyle);
+            if (appearanceSync != null && appearanceSync.HasSaveConflict)
+            {
+                y += rowHeight;
+                return;
+            }
             float swatchWidth = (panel.width - labelWidth - 34f) / options.Length;
             for (int i = 0; i < options.Length; i++)
             {
@@ -132,12 +277,19 @@ namespace UCENO.VirtualWorld
                 if (clicked)
                 {
                     selected = options[i];
-                    profile.Apply(palette);
-                    SaveColor(key, selected);
-                    if (appearanceSync != null) appearanceSync.Save(palette);
+                    if (creatorSession != null && creatorSession.IsActive)
+                        creatorSession.Preview(palette);
+                    else if (profile != null) profile.Apply(palette);
                 }
             }
             y += rowHeight;
+        }
+
+        /// <summary>Persists a confirmed creator palette to device and, when signed in, the UCENO account.</summary>
+        public void CommitPalette(AvatarAppearanceProfile.Palette committedPalette)
+        {
+            palette = committedPalette;
+            SavePalette();
         }
 
         private void SavePalette()
