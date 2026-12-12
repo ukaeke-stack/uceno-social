@@ -14,20 +14,29 @@ from scripts.download_uceno_building_candidate import (
 
 def valid_glb():
     import struct
+    ktx2_id = bytes((0xAB, 0x4B, 0x54, 0x58, 0x20, 0x32, 0x30, 0xBB, 0x0D, 0x0A, 0x1A, 0x0A))
+    ktx2 = ktx2_id + struct.pack("<9I", 0, 1, 4, 4, 0, 0, 1, 1, 0) + struct.pack("<4IQQ", 0, 0, 0, 0, 0, 0)
     document = {
         "asset": {"version": "2.0"},
-        "buffers": [{"byteLength": 36}],
-        "bufferViews": [{"buffer": 0, "byteLength": 36}],
+        "extensionsUsed": ["KHR_texture_basisu"],
+        "extensionsRequired": ["KHR_texture_basisu"],
+        "buffers": [{"byteLength": 36 + len(ktx2)}],
+        "bufferViews": [
+            {"buffer": 0, "byteLength": 36},
+            {"buffer": 0, "byteOffset": 36, "byteLength": len(ktx2)},
+        ],
         "accessors": [{"bufferView": 0, "componentType": 5126, "count": 3, "type": "VEC3"}],
-        "meshes": [{"primitives": [{"attributes": {"POSITION": 0}}]}],
+        "meshes": [{"primitives": [{"attributes": {"POSITION": 0}, "material": 0}]}],
+        "images": [{"bufferView": 1, "mimeType": "image/ktx2"}],
+        "textures": [{"extensions": {"KHR_texture_basisu": {"source": 0}}}],
+        "materials": [{"pbrMetallicRoughness": {"baseColorTexture": {"index": 0}}}],
     }
     encoded = json.dumps(document, separators=(",", ":")).encode()
     encoded += b" " * ((4 - len(encoded) % 4) % 4)
-    binary = b"\0" * 36
+    binary = b"\0" * 36 + ktx2
     chunks = struct.pack("<II", len(encoded), 0x4E4F534A) + encoded
     chunks += struct.pack("<II", len(binary), 0x004E4942) + binary
     return struct.pack("<4sII", b"glTF", 2, 12 + len(chunks)) + chunks
-
 
 class FakeResponse:
     def __init__(self, data, url, content_type):
