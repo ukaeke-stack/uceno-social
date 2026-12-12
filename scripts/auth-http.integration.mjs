@@ -41,6 +41,20 @@ assert.equal(anonymousInventory.status, 401, "anonymous session inventory return
 const badLogin = await request("/api/auth/login", { method: "POST", body: { identifier: "http-a@example.test", password: "wrong-password" } });
 assert.equal(badLogin.status, 401, "invalid credentials return generic 401");
 
+for (let attempt = 0; attempt < 9; attempt++) {
+  const denied = await request("/api/auth/login", {
+    method: "POST",
+    body: { identifier: "rate-limit@example.test", password: "wrong-password" },
+  });
+  assert.equal(denied.status, 401, "attempts below the threshold retain a generic credential failure");
+}
+const throttled = await request("/api/auth/login", {
+  method: "POST",
+  body: { identifier: "rate-limit@example.test", password: "wrong-password" },
+});
+assert.equal(throttled.status, 429, "the configured identifier threshold returns 429");
+assert.ok(Number(throttled.headers.get("retry-after")) > 0, "throttled login includes a positive Retry-After value");
+
 const cookieA1 = await login("http-a@example.test");
 const cookieA2 = await login("http-a@example.test");
 const cookieB = await login("http-b@example.test");
