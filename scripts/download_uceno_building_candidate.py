@@ -18,7 +18,11 @@ from typing import Any
 from urllib.parse import urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
-from scripts.validate_uceno_building_intake import validate_glb_structure
+try:
+    from scripts.validate_uceno_building_intake import validate_glb_structure
+except ModuleNotFoundError:
+    # Direct script execution places scripts/ rather than the repository root on sys.path.
+    from validate_uceno_building_intake import validate_glb_structure
 
 TRUSTED_HOSTS = {"tevy.dev", "factory.railisland.com"}
 MAX_DOWNLOAD_BYTES = 20 * 1024 * 1024
