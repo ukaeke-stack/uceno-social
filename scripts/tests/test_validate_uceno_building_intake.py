@@ -23,24 +23,49 @@ def candidate(**updates):
     return value
 
 
-def make_glb(buffer_view_length=36, images=None, primitive_updates=None, indexed=False):
-    primitive = {"attributes": {"POSITION": 0}}
+def make_glb(buffer_view_length=36, images=None, primitive_updates=None, indexed=False, ktx2_payload=None):
+    primitive = {"attributes": {"POSITION": 0}, "material": 0}
     accessors = [{"bufferView": 0, "componentType": 5126, "count": 3, "type": "VEC3"}]
     if indexed:
         primitive["indices"] = 1
         accessors.append({"bufferView": 0, "componentType": 5123, "count": 3, "type": "SCALAR"})
     primitive.update(primitive_updates or {})
+    ktx2_identifier = bytes((0xAB, 0x4B, 0x54, 0x58, 0x20, 0x32, 0x30, 0xBB, 0x0D, 0x0A, 0x1A, 0x0A))
+    if ktx2_payload is None:
+        ktx2_payload = ktx2_identifier + struct.pack("<9I", 0, 1, 4, 4, 0, 0, 1, 1, 0) + struct.pack("<4IQQ", 0, 0, 0, 0, 0, 0)
+    if images is None:
+        images = [{"bufferView": 1, "mimeType": "image/ktx2"}]
+    has_ktx2 = any(
+        image.get("mimeType") == "image/ktx2"
+        or (isinstance(image.get("uri"), str) and image["uri"].lower().startswith("data:image/ktx2;"))
+        for image in images if isinstance(image, dict)
+    )
+    texture_records = []
+    for index, image in enumerate(images):
+        if image.get("mimeType") == "image/ktx2" or (
+                isinstance(image.get("uri"), str) and image["uri"].lower().startswith("data:image/ktx2;")):
+            texture_records.append({"extensions": {"KHR_texture_basisu": {"source": index}}})
+        else:
+            texture_records.append({"source": index})
     document = {
         "asset": {"version": "2.0"},
-        "buffers": [{"byteLength": 36}],
-        "bufferViews": [{"buffer": 0, "byteLength": buffer_view_length}],
+        "buffers": [{"byteLength": 36 + len(ktx2_payload)}],
+        "bufferViews": [
+            {"buffer": 0, "byteLength": buffer_view_length},
+            {"buffer": 0, "byteOffset": 36, "byteLength": len(ktx2_payload)},
+        ],
         "accessors": accessors,
         "meshes": [{"primitives": [primitive]}],
-        **({"images": images} if images is not None else {}),
+        "images": images,
+        "textures": texture_records,
+        "materials": [{"pbrMetallicRoughness": {"baseColorTexture": {"index": 0}}}],
     }
+    if has_ktx2:
+        document["extensionsUsed"] = ["KHR_texture_basisu"]
+        document["extensionsRequired"] = ["KHR_texture_basisu"]
     encoded = json.dumps(document, separators=(",", ":")).encode("utf-8")
     encoded += b" " * ((4 - len(encoded) % 4) % 4)
-    binary = b"\0" * 36
+    binary = b"\\0" * 36 + ktx2_payload
     chunks = struct.pack("<II", len(encoded), 0x4E4F534A) + encoded
     chunks += struct.pack("<II", len(binary), 0x004E4942) + binary
     return struct.pack("<4sII", b"glTF", 2, 12 + len(chunks)) + chunks
@@ -101,6 +126,44 @@ class BuildingIntakeTests(unittest.TestCase):
                 technical={"dimensions_m": [12, 8, 6], "polygon_count": 12000},
             )
             self.assertEqual(validate_candidate(item, root), [])
+
+    def test_accepts_embedded_ktx2_texture_with_basisu_extension(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            blob = make_glb()
+            (root / "house.glb").write_bytes(blob)
+            item = candidate(
+                state="downloaded_verified",
+                file={"path": "house.glb", "bytes": len(blob), "sha256": hashlib.sha256(blob).hexdigest()},
+                technical={"dimensions_m": [12, 8, 6], "polygon_count": 12000},
+            )
+            self.assertEqual(validate_candidate(item, root), [])
+
+    def test_rejects_textureless_building_glb(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            blob = make_glb(images=[])
+            (root / "house.glb").write_bytes(blob)
+            item = candidate(
+                state="downloaded_verified",
+                file={"path": "house.glb", "bytes": len(blob), "sha256": hashlib.sha256(blob).hexdigest()},
+                technical={"dimensions_m": [12, 8, 6], "polygon_count": 12000},
+            )
+            errors = validate_candidate(item, root)
+            self.assertTrue(any("at least one embedded image texture" in error for error in errors))
+
+    def test_rejects_malformed_embedded_ktx2_header(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            blob = make_glb(ktx2_payload=b"not-a-valid-ktx2-header".ljust(80, b"\\0"))
+            (root / "house.glb").write_bytes(blob)
+            item = candidate(
+                state="downloaded_verified",
+                file={"path": "house.glb", "bytes": len(blob), "sha256": hashlib.sha256(blob).hexdigest()},
+                technical={"dimensions_m": [12, 8, 6], "polygon_count": 12000},
+            )
+            errors = validate_candidate(item, root)
+            self.assertTrue(any("invalid identifier or truncated header" in error for error in errors))
 
     def test_rejects_malformed_embedded_image_data_uri(self):
         with tempfile.TemporaryDirectory() as tmp:
