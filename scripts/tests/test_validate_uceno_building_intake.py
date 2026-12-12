@@ -23,7 +23,7 @@ def candidate(**updates):
     return value
 
 
-def make_glb(buffer_view_length=36, images=None, primitive_updates=None, indexed=False, ktx2_payload=None):
+def make_glb(buffer_view_length=36, images=None, primitive_updates=None, indexed=False, ktx2_payload=None, ktx2_as_core_source=False):
     primitive = {"attributes": {"POSITION": 0}, "material": 0}
     accessors = [{"bufferView": 0, "componentType": 5126, "count": 3, "type": "VEC3"}]
     if indexed:
@@ -44,7 +44,10 @@ def make_glb(buffer_view_length=36, images=None, primitive_updates=None, indexed
     for index, image in enumerate(images):
         if image.get("mimeType") == "image/ktx2" or (
                 isinstance(image.get("uri"), str) and image["uri"].lower().startswith("data:image/ktx2;")):
-            texture_records.append({"extensions": {"KHR_texture_basisu": {"source": index}}})
+            if ktx2_as_core_source:
+                texture_records.append({"source": index})
+            else:
+                texture_records.append({"extensions": {"KHR_texture_basisu": {"source": index}}})
         else:
             texture_records.append({"source": index})
     document = {
@@ -138,6 +141,20 @@ class BuildingIntakeTests(unittest.TestCase):
                 technical={"dimensions_m": [12, 8, 6], "polygon_count": 12000},
             )
             self.assertEqual(validate_candidate(item, root), [])
+
+    def test_rejects_ktx2_image_referenced_only_as_core_texture_source(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            blob = make_glb(ktx2_as_core_source=True)
+            (root / "house.glb").write_bytes(blob)
+            item = candidate(
+                state="downloaded_verified",
+                file={"path": "house.glb", "bytes": len(blob), "sha256": hashlib.sha256(blob).hexdigest()},
+                technical={"dimensions_m": [12, 8, 6], "polygon_count": 12000},
+            )
+            errors = validate_candidate(item, root)
+            self.assertTrue(any("every KTX2 image must be referenced through KHR_texture_basisu" in error
+                                for error in errors))
 
     def test_rejects_textureless_building_glb(self):
         with tempfile.TemporaryDirectory() as tmp:
