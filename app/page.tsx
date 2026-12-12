@@ -60,7 +60,6 @@ useEffect(()=>{ setIncomingCallMinimized(false); },[incomingCall?.id]);
 useEffect(()=>{
  if(!incomingCall)return;
  let context:AudioContext|null=null;
- const timer:number|undefined;
  let active=true;
  const pulse=()=>{
   if(!active)return;
@@ -79,7 +78,7 @@ useEffect(()=>{
   }catch{/* incoming call remains visible even if audio is blocked */}
   try{navigator.vibrate?.([300,180,300])}catch{}
  };
- pulse();timer=window.setInterval(pulse,1900);
+ pulse();const timer=window.setInterval(pulse,1900);
  return()=>{active=false;if(timer!==undefined)window.clearInterval(timer);try{navigator.vibrate?.(0)}catch{}if(context&&context.state!=='closed')void context.close()};
 },[incomingCall?.id]);
 useEffect(()=>{if(!currentUser)return;let cancelled=false;setPosts([]);const feed=mode==='Following'?'&feed=following':'';const requestedPostId=new URLSearchParams(window.location.search).get('post');const mapPost=(p:FeedApiPost):Post=>({id:p.id,name:p.displayName,handle:'@'+p.handle,time:'recently',avatar:'',body:p.body,mediaUrl:p.mediaUrl||null,mediaType:p.mediaType||null,image:p.mediaType==='image'?p.mediaUrl:undefined,likes:p.likes||0,comments:p.comments||0,reposts:0,verified:false});fetch('/api/posts?limit=20'+feed,{cache:'no-store'}).then(async response=>{const data=await response.json();if(!response.ok)throw new Error(data.error||'Feed unavailable');return data}).then(data=>{if(cancelled||!Array.isArray(data.posts))return;setIsBackendFeed(true);setPosts(data.posts.map(mapPost));if(requestedPostId&&!data.posts.some((p:FeedApiPost)=>String(p.id)===requestedPostId)){void fetch('/api/posts?id='+encodeURIComponent(requestedPostId),{cache:'no-store'}).then(async response=>{const targetData=await response.json();if(!response.ok)throw new Error(targetData.error||'Post unavailable');return targetData}).then(targetData=>{if(cancelled||!Array.isArray(targetData.posts)||!targetData.posts.length)return;const target=mapPost(targetData.posts[0]);setPosts(old=>old.some((p:Post)=>String(p.id)===requestedPostId)?old:[target,...old])}).catch(()=>{})}}).catch(error=>{if(!cancelled)toast(error instanceof Error?error.message:'Feed unavailable')});return()=>{cancelled=true}},[mode,currentUser?.id]);
