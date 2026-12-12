@@ -69,14 +69,36 @@ namespace UCENO.VirtualWorld
             yield return InitializeRoutine(null);
         }
 
-        public void EnsureContent(string label, Action<bool, string> completed = null)
+        /// <summary>
+        /// Per-consumer cancellation suppresses only this request's callback.
+        /// The shared Addressables operation continues so other consumers are not
+        /// disrupted and successfully downloaded bundles can populate the cache.
+        /// </summary>
+        public sealed class ContentRequest
         {
+            public bool IsCancelled { get; private set; }
+
+            public void Cancel()
+            {
+                IsCancelled = true;
+            }
+        }
+
+        public ContentRequest EnsureContent(string label, Action<bool, string> completed = null)
+        {
+            var request = new ContentRequest();
             if (string.IsNullOrWhiteSpace(label))
             {
                 completed?.Invoke(false, "A content label is required.");
-                return;
+                return request;
             }
-            StartCoroutine(EnsureContentSharedRoutine(label.Trim(), completed));
+
+            StartCoroutine(EnsureContentSharedRoutine(label.Trim(), (ok, error) =>
+            {
+                if (!request.IsCancelled)
+                    completed?.Invoke(ok, error);
+            }));
+            return request;
         }
 
         public void AcquireContent(string label, Action<bool, string> completed = null)
