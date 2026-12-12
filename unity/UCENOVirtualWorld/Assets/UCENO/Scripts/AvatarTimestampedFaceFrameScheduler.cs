@@ -263,6 +263,10 @@ namespace UCENO.VirtualWorld
                 coarticulationActive = false;
                 currentGeneration = currentGeneration == int.MaxValue ? 1 : currentGeneration + 1;
                 lastAppliedDspTime = double.NegativeInfinity;
+                // Unity may restart its audio system (for example after an output-device
+                // reconfiguration), which can reset dspTime. A new face generation must
+                // not inherit the previous clock epoch's high-water mark.
+                latestObservedDspTime = double.NegativeInfinity;
                 resetPending = true;
             }
         }
