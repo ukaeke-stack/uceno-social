@@ -135,3 +135,37 @@ Prioritize **PR #89 security remediation reconciliation** because it targets mai
 ### Evidence correction
 
 After the table above was drafted, exact-head workflow runs were retrieved for #108, #109 and #110. The table now reflects those results. The #108/#109 checks are limited to the named workflows and do not close their Unity Editor, LiveKit, database migration, scene integration or Android device gates. PR #110's successful UCENO CI run validates its documentation branch build only.
+
+
+## 9. Work Plan 21 continuation — mainline recheck (2026-12-12)
+
+**Purpose:** Continue the coordinating plan, not create a ninth application or replace Plans 1–20. This pass updates the repository evidence and selects the next safe integration action. It does not authorize production changes.
+
+### Current repository facts
+
+- Current `main` head observed: `d374d53cff674871038b035883e016f93a01cf84` (2026-12-10, provider ingress to bounded Unity audio playback).
+- PR #110 remains open and draft, documentation-only, targeting `main`. Its head is `e0c313f4e2f0f9a87757f21035140f65b8fde364`; the branch is now **5 commits ahead and 1 behind** current `main`. The merge base remains `c94f6809d0daaf12b4a12bfa12c876c0328bb984`. It must be reconciled with the latest mainline before review; GitHub's mergeable flag is not approval.
+- PR #89 remains open and draft. Its branch is **9 commits ahead and 10 behind** current `main` (merge base `3a6be37205825350f6e748b06732589e0a61e08d`). The earlier green CI/security checks were on the unreconciled head `6e6b7acc8a6fc1b46dbe82a48bb522d425ac81a3`; they do not validate a future reconciled head. Its changed files include CI workflow changes, a new security workflow, dependency changes, and the Plan 19 audit. Hold pending careful conflict and dependency review, reconciliation, and fresh exact-head checks.
+- PR #107 remains open and draft, three commits ahead of its direct parent branch `feature/uceno-agent-deadline-postgres-proof`. Its code changes add transactional agent authorization and adjust the gateway authorization path. Earlier passing source workflows do not establish database lock contention, revocation-race behavior, audit atomicity, or rollback correctness. Keep stacked and require explicit PostgreSQL concurrency/revocation tests.
+- PRs #101–104 remain an ordered Addressables chain. PR #104 is 29 commits ahead of `feature/uceno-unity-foundation`, with no behind commits relative to that base. The latest chain head still requires Unity Editor and physical Android evidence for clean-install offline startup, on-demand catalog initialization, retry, caching, integrity, and recovery. Source checks are not device acceptance.
+- PRs #108 and #109 remain two draft alternatives targeting the same Unity foundation base. They are competing/overlapping tracks, not additive merge candidates. Do not merge both or apply either migration until their complete diffs, migration ownership, runtime delivery path, and real scene/device tests are reconciled.
+- PR #110's documentation branch currently contains the architecture and requirements reconciliation ledger only. It does not implement Professional, Creator, Business, Learning, Marketplace, or prove integrated production journeys.
+
+### Revised integration decisions
+
+1. **Do not merge PR #110 yet.** First bring its documentation branch up to date with current `main`, resolve any conflicts, rerun documentation/CI checks, and review the resulting full diff. Preserve its documentation-only boundary.
+2. **Do not blindly rebase PR #89.** Its 10-commit lag and dependency changes require a conflict-aware review; after reconciliation, rerun the full CI and security scans on the new exact head and inspect the dependency diff/advisory status.
+3. **Keep #107, #101–104, #108 and #109 stacked/held** until their respective database, Unity Editor, scene, and device acceptance criteria are evidenced. Do not use their mergeable flags as readiness signals.
+4. **Do not start another parallel ecosystem feature branch in this pass.** Establish the trustworthy mainline and reconcile the existing implementation inventory first. New division work must be contract-first and integrated through the shared UCENO identity, authorization, social graph, safety, notification, media and economy foundations.
+5. **Keep production protected:** no production migrations, Render deployment, payment activation, Addressables publication, Unity APK build/release, or production secret changes were performed or authorized by this pass.
+
+### Work Plan 21 status after this pass
+
+- Unified architecture definition: **documented**.
+- Initial requirements reconciliation: **documented; evidence snapshot only**.
+- Current PR dependency/mainline recheck: **partially completed**; selected high-risk stacks checked, not every open PR or review thread.
+- Architecture branch synchronization with current main: **incomplete**.
+- Cross-division implementation and end-to-end journeys: **not established**.
+- Production, Unity Editor, physical-device, and operational verification: **not established**.
+
+**Next bounded execution unit:** synchronize the PR #110 documentation branch with current `main` using a conflict-aware update, inspect the full post-sync diff, then rerun its exact-head CI. Do not merge automatically. Once the architecture branch is current, resume the mainline dependency review with PR #89 and the ordered security/identity prerequisites.
