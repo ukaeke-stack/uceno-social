@@ -209,7 +209,7 @@ jobs:
           node-version: 20
       - run: npm install
       - name: Install isolated HTTP-test database driver
-        run: npm install --no-save pg
+        run: npm install --no-save --include=dev pg
       - name: Prepare isolated HTTP-test database and fixtures
         run: node scripts/prepare-auth-http-test-db.mjs
       - name: Build application
