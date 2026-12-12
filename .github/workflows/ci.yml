@@ -242,7 +242,7 @@ jobs:
           NODE_PATH: ${{ runner.temp }}/gltf-validator/node_modules
         run: |
           set -euo pipefail
-          GLB="$(find assets/virtual-world/quarantine -maxdepth 1 -name '*.glb' -type f -print -quit)"
+          GLB="$(find assets/virtual-world/quarantine -mindepth 2 -maxdepth 2 -name '*.glb' -type f -print -quit)"
           test -n "$GLB"
           node scripts/validate_uceno_glb_khronos.js "$GLB"
       - name: Preserve quarantined GLB and provenance
