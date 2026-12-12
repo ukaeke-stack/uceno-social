@@ -130,3 +130,46 @@ test("grant revocation waits for an authorization transaction holding the grant 
     await db.close();
   }
 });
+
+test("consent withdrawal waits for an authorization transaction holding the consent lock", {
+  skip: !databaseUrl,
+}, async () => {
+  const db = await fixture();
+  const writer = postgres(databaseUrl, { max: 1 });
+  const observer = postgres(databaseUrl, { max: 1 });
+  try {
+    await writer.unsafe(`SET search_path TO ${db.schema}`);
+    await db.admin`CREATE FUNCTION pause_agent_audit() RETURNS trigger LANGUAGE plpgsql AS $$
+      BEGIN PERFORM pg_sleep(0.6); RETURN NEW; END $$`;
+    await db.admin`CREATE TRIGGER pause_agent_audit BEFORE INSERT ON virtual_world_agent_authorization_audit
+      FOR EACH ROW EXECUTE FUNCTION pause_agent_audit()`;
+    const authorization = db.authorize(db.request);
+    const deadline = Date.now() + 5_000;
+    let auditInsertActive = false;
+    while (Date.now() < deadline && !auditInsertActive) {
+      const active = await observer`
+        SELECT count(*)::int AS count FROM pg_stat_activity
+        WHERE datname = current_database() AND state = 'active'
+          AND query LIKE 'INSERT INTO virtual_world_agent_authorization_audit%'
+      `;
+      auditInsertActive = active[0].count > 0;
+      if (!auditInsertActive) await new Promise(resolve => setTimeout(resolve, 20));
+    }
+    assert.equal(auditInsertActive, true, "authorization must hold grant and consent locks before withdrawal starts");
+    const revokeStarted = Date.now();
+    const withdrawal = writer`UPDATE virtual_world_agent_consents
+      SET revoked_at=to_timestamp(3)
+      WHERE consent_id='consent-1' AND owner_user_id='owner-1' AND revoked_at IS NULL`;
+    const [decision, changed] = await Promise.all([authorization, withdrawal]);
+    const blockedFor = Date.now() - revokeStarted;
+    assert.equal(decision.allowed, true, "authorization acquired the consent lock before withdrawal");
+    assert.equal(changed.count, 1);
+    assert.ok(blockedFor >= 300, `consent withdrawal should wait for authorization commit; waited ${blockedFor}ms`);
+    const stored = await db.admin`SELECT revoked_at IS NOT NULL AS revoked FROM virtual_world_agent_consents`;
+    assert.equal(stored[0].revoked, true);
+  } finally {
+    await observer.end({ timeout: 2 });
+    await writer.end({ timeout: 2 });
+    await db.close();
+  }
+});
