@@ -102,18 +102,39 @@ The intake gate rejects metadata-only claims, malformed containers, invalid vert
 
         buffers = document.get("buffers", [])
         binary_chunks = [payload for kind, payload in chunks if kind == 0x004E4942]
-        if not isinstance(buffers, list) or len(buffers) > 1:
-            return ["file: GLB must use at most one embedded buffer"]
-        if buffers:
-            buffer = buffers[0]
-            if not isinstance(buffer, dict) or "uri" in buffer:
-                return ["file: external buffer URIs are not accepted; embed the buffer in the GLB"]
-            if not binary_chunks or not isinstance(buffer.get("byteLength"), int) or isinstance(buffer.get("byteLength"), bool) or buffer["byteLength"] <= 0 or buffer["byteLength"] > len(binary_chunks[0]):
-                return ["file: embedded buffer declaration does not match a valid BIN chunk"]
-            if len(binary_chunks[0]) - buffer["byteLength"] > 3:
-                return ["file: GLB BIN chunk has more than the permitted alignment padding"]
-        elif binary_chunks:
-            return ["file: BIN chunk exists without a buffer declaration"]
+        extensions_used = document.get("extensionsUsed", [])
+        extensions_required = document.get("extensionsRequired", [])
+        if not isinstance(buffers, list) or not buffers:
+            return ["file: GLB must declare its embedded binary buffer"]
+        if not isinstance(extensions_used, list) or not isinstance(extensions_required, list):
+            return ["file: glTF extension declarations must be arrays"]
+        if not binary_chunks:
+            return ["file: GLB is missing its embedded BIN chunk"]
+        primary_buffer = buffers[0]
+        if not isinstance(primary_buffer, dict) or "uri" in primary_buffer:
+            return ["file: first GLB buffer must be the embedded BIN buffer"]
+        if (not isinstance(primary_buffer.get("byteLength"), int)
+                or isinstance(primary_buffer.get("byteLength"), bool)
+                or primary_buffer["byteLength"] <= 0
+                or primary_buffer["byteLength"] > len(binary_chunks[0])):
+            return ["file: embedded buffer declaration does not match a valid BIN chunk"]
+        if len(binary_chunks[0]) - primary_buffer["byteLength"] > 3:
+            return ["file: GLB BIN chunk has more than the permitted alignment padding"]
+
+        meshopt_fallback_buffers: set[int] = set()
+        for buffer_index, buffer in enumerate(buffers[1:], start=1):
+            extension = buffer.get("extensions", {}).get("EXT_meshopt_compression") if isinstance(buffer, dict) and isinstance(buffer.get("extensions", {}), dict) else None
+            if (not isinstance(buffer, dict) or "uri" in buffer
+                    or not isinstance(buffer.get("byteLength"), int)
+                    or isinstance(buffer.get("byteLength"), bool)
+                    or buffer["byteLength"] <= 0
+                    or not isinstance(extension, dict) or extension.get("fallback") is not True):
+                return ["file: additional GLB buffers must be URI-free EXT_meshopt_compression fallback placeholders"]
+            meshopt_fallback_buffers.add(buffer_index)
+        if meshopt_fallback_buffers and (
+                "EXT_meshopt_compression" not in extensions_used
+                or "EXT_meshopt_compression" not in extensions_required):
+            return ["file: URI-free meshopt fallback buffers require EXT_meshopt_compression in extensionsUsed and extensionsRequired"]
 
         images = document.get("images", [])
         if not isinstance(images, list) or not images:
@@ -159,9 +180,14 @@ The intake gate rejects metadata-only claims, malformed containers, invalid vert
         buffer_views = document.get("bufferViews", [])
         if not isinstance(buffer_views, list):
             return ["file: GLB bufferViews must be an array"]
+        referenced_fallback_buffers: set[int] = set()
         for view in buffer_views:
-            if not isinstance(view, dict) or view.get("buffer") != 0:
-                return ["file: every bufferView must reference the embedded GLB buffer"]
+            if not isinstance(view, dict):
+                return ["file: every bufferView must be an object"]
+            buffer_index = view.get("buffer")
+            if (not isinstance(buffer_index, int) or isinstance(buffer_index, bool)
+                    or not 0 <= buffer_index < len(buffers)):
+                return ["file: bufferView references a missing buffer"]
             offset = view.get("byteOffset", 0)
             length = view.get("byteLength")
             if (not isinstance(offset, int) or isinstance(offset, bool) or offset < 0
@@ -173,8 +199,36 @@ The intake gate rejects metadata-only claims, malformed containers, invalid vert
                     not isinstance(stride, int) or isinstance(stride, bool)
                     or stride < 4 or stride > 252 or stride % 4 != 0):
                 return ["file: bufferView byteStride must be a multiple of four from 4 through 252"]
-            if not buffers or offset + length > buffers[0]["byteLength"]:
-                return ["file: bufferView extends beyond the declared embedded buffer"]
+            if offset + length > buffers[buffer_index]["byteLength"]:
+                return ["file: bufferView extends beyond its declared buffer"]
+            meshopt = view.get("extensions", {}).get("EXT_meshopt_compression") if isinstance(view.get("extensions", {}), dict) else None
+            if buffer_index in meshopt_fallback_buffers:
+                referenced_fallback_buffers.add(buffer_index)
+                if not isinstance(meshopt, dict):
+                    return ["file: meshopt fallback bufferViews must declare EXT_meshopt_compression"]
+            if isinstance(meshopt, dict):
+                compressed_buffer = meshopt.get("buffer")
+                compressed_offset = meshopt.get("byteOffset", 0)
+                compressed_length = meshopt.get("byteLength")
+                compressed_stride = meshopt.get("byteStride")
+                compressed_count = meshopt.get("count")
+                if (not isinstance(compressed_buffer, int) or isinstance(compressed_buffer, bool)
+                        or not 0 <= compressed_buffer < len(buffers)
+                        or compressed_buffer in meshopt_fallback_buffers
+                        or not isinstance(compressed_offset, int) or isinstance(compressed_offset, bool)
+                        or compressed_offset < 0 or compressed_offset % 4 != 0
+                        or not isinstance(compressed_length, int) or isinstance(compressed_length, bool)
+                        or compressed_length <= 0
+                        or not isinstance(compressed_stride, int) or isinstance(compressed_stride, bool)
+                        or compressed_stride <= 0
+                        or not isinstance(compressed_count, int) or isinstance(compressed_count, bool)
+                        or compressed_count <= 0
+                        or meshopt.get("mode") not in {"ATTRIBUTES", "TRIANGLES", "INDICES"}):
+                    return ["file: EXT_meshopt_compression bufferView metadata is invalid"]
+                if compressed_offset + compressed_length > buffers[compressed_buffer]["byteLength"]:
+                    return ["file: EXT_meshopt_compression data extends beyond its source buffer"]
+        if referenced_fallback_buffers != meshopt_fallback_buffers:
+            return ["file: every meshopt fallback buffer must be referenced by a compressed bufferView"]
 
         has_ktx2 = False
         for image in images:
@@ -184,6 +238,8 @@ The intake gate rejects metadata-only claims, malformed containers, invalid vert
                         or image_view < 0 or image_view >= len(buffer_views)):
                     return ["file: embedded image references a missing bufferView"]
                 view = buffer_views[image_view]
+                if view.get("buffer") != 0:
+                    return ["file: embedded images must reside in the GLB BIN buffer, not a meshopt fallback buffer"]
                 image_start = view.get("byteOffset", 0)
                 image_end = image_start + view["byteLength"]
                 image_bytes = binary_chunks[0][image_start:image_end]
