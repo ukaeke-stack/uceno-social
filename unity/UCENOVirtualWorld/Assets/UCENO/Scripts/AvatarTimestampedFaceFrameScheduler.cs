@@ -253,6 +253,13 @@ namespace UCENO.VirtualWorld
             public bool incoming;
         }
 
+        // Unity invokes this when the audio configuration changes. The DSP clock can
+        // restart with the device graph, so invalidate all timestamps from the old epoch.
+        private void OnAudioConfigurationChanged(bool deviceWasChanged)
+        {
+            SubmitReset();
+        }
+
         /// <summary>Cancel queued speech frames and reset the face on the next main-thread update.</summary>
         public void SubmitReset()
         {
