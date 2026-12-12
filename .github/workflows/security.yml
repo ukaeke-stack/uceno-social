@@ -48,4 +48,4 @@ jobs:
       - name: Generate a temporary dependency lock without running install scripts
         run: npm install --package-lock-only --ignore-scripts --no-audit
       - name: Audit production dependency tree
-        run: npm audit --package-lock-only --omit=dev --audit-level=high
+        run: npm audit --package-lock-only --omit=dev --audit-level=moderate
