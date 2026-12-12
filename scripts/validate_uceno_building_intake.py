@@ -116,8 +116,8 @@ The intake gate rejects metadata-only claims, malformed containers, invalid vert
             return ["file: BIN chunk exists without a buffer declaration"]
 
         images = document.get("images", [])
-        if not isinstance(images, list):
-            return ["file: GLB images must be an array"]
+        if not isinstance(images, list) or not images:
+            return ["file: building GLB must contain at least one embedded image texture"]
         for image in images:
             if not isinstance(image, dict):
                 return ["file: GLB image entry must be an object"]
@@ -126,26 +126,35 @@ The intake gate rejects metadata-only claims, malformed containers, invalid vert
                 if not image_uri.startswith("data:"):
                     return ["file: external image URIs are not accepted; embed textures in the GLB"]
                 header, separator, encoded_data = image_uri.partition(",")
-                if (not separator or ";base64" not in header.lower()
-                        or not re.fullmatch(r"data:image/(png|jpeg);base64", header, re.IGNORECASE)):
-                    return ["file: embedded image data URI must be base64 PNG or JPEG"]
+                if (not separator or not re.fullmatch(
+                        r"data:image/(png|jpeg|ktx2);base64", header, re.IGNORECASE)):
+                    return ["file: embedded image data URI must be base64 PNG, JPEG or KTX2"]
                 try:
                     image_bytes = base64.b64decode(encoded_data, validate=True)
                 except (binascii.Error, ValueError):
                     return ["file: embedded image data URI contains invalid base64"]
                 mime_type = header[5:].split(";", 1)[0].lower()
-                valid_signature = (
-                    image_bytes.startswith(bytes((0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A)))
-                    if mime_type == "image/png"
-                    else image_bytes.startswith(bytes((0xFF, 0xD8, 0xFF)))
-                )
-                if not valid_signature:
-                    return ["file: embedded image bytes do not match their declared PNG/JPEG MIME type"]
+                if mime_type == "image/ktx2":
+                    if len(image_bytes) < 80 or not image_bytes.startswith(bytes((
+                            0xAB, 0x4B, 0x54, 0x58, 0x20, 0x32, 0x30, 0xBB, 0x0D, 0x0A, 0x1A, 0x0A))):
+                        return ["file: embedded KTX2 image has an invalid identifier or truncated header"]
+                    header_fields = struct.unpack("<9I", image_bytes[12:48])
+                    if header_fields[2] <= 0 or header_fields[3] <= 0 or header_fields[6] not in (1, 6) or header_fields[7] <= 0:
+                        return ["file: embedded KTX2 image has invalid dimensions, face count or level count"]
+                else:
+                    valid_signature = (
+                        image_bytes.startswith(bytes((0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A)))
+                        if mime_type == "image/png"
+                        else image_bytes.startswith(bytes((0xFF, 0xD8, 0xFF)))
+                    )
+                    if not valid_signature:
+                        return ["file: embedded image bytes do not match their declared PNG/JPEG MIME type"]
                 continue
             image_view = image.get("bufferView")
+            mime_type = image.get("mimeType")
             if (not isinstance(image_view, int) or isinstance(image_view, bool)
-                    or image_view < 0 or image.get("mimeType") not in ("image/png", "image/jpeg")):
-                return ["file: bufferView-backed images require a valid bufferView and PNG/JPEG mimeType"]
+                    or image_view < 0 or mime_type not in ("image/png", "image/jpeg", "image/ktx2")):
+                return ["file: bufferView-backed images require a valid bufferView and PNG/JPEG/KTX2 mimeType"]
 
         buffer_views = document.get("bufferViews", [])
         if not isinstance(buffer_views, list):
@@ -167,23 +176,106 @@ The intake gate rejects metadata-only claims, malformed containers, invalid vert
             if not buffers or offset + length > buffers[0]["byteLength"]:
                 return ["file: bufferView extends beyond the declared embedded buffer"]
 
+        has_ktx2 = False
         for image in images:
             image_view = image.get("bufferView")
             if image_view is not None:
-                if image_view >= len(buffer_views):
+                if (not isinstance(image_view, int) or isinstance(image_view, bool)
+                        or image_view < 0 or image_view >= len(buffer_views)):
                     return ["file: embedded image references a missing bufferView"]
                 view = buffer_views[image_view]
                 image_start = view.get("byteOffset", 0)
                 image_end = image_start + view["byteLength"]
                 image_bytes = binary_chunks[0][image_start:image_end]
                 mime_type = image["mimeType"]
-                valid_signature = (
-                    image_bytes.startswith(bytes((0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A)))
-                    if mime_type == "image/png"
-                    else image_bytes.startswith(bytes((0xFF, 0xD8, 0xFF)))
-                )
-                if not valid_signature:
-                    return ["file: embedded image bytes do not match their declared PNG/JPEG MIME type"]
+                if mime_type == "image/ktx2":
+                    has_ktx2 = True
+                    if len(image_bytes) < 80 or not image_bytes.startswith(bytes((
+                            0xAB, 0x4B, 0x54, 0x58, 0x20, 0x32, 0x30, 0xBB, 0x0D, 0x0A, 0x1A, 0x0A))):
+                        return ["file: embedded KTX2 image has an invalid identifier or truncated header"]
+                    header_fields = struct.unpack("<9I", image_bytes[12:48])
+                    if header_fields[2] <= 0 or header_fields[3] <= 0 or header_fields[6] not in (1, 6) or header_fields[7] <= 0:
+                        return ["file: embedded KTX2 image has invalid dimensions, face count or level count"]
+                else:
+                    valid_signature = (
+                        image_bytes.startswith(bytes((0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A)))
+                        if mime_type == "image/png"
+                        else image_bytes.startswith(bytes((0xFF, 0xD8, 0xFF)))
+                    )
+                    if not valid_signature:
+                        return ["file: embedded image bytes do not match their declared PNG/JPEG MIME type"]
+            elif isinstance(image.get("uri"), str) and image["uri"].lower().startswith("data:image/ktx2;"):
+                has_ktx2 = True
+
+        textures = document.get("textures", [])
+        materials = document.get("materials", [])
+        if not isinstance(textures, list) or not textures:
+            return ["file: building GLB must contain at least one texture"]
+        if not isinstance(materials, list) or not materials:
+            return ["file: building GLB must contain at least one material using a texture"]
+        extensions_used = document.get("extensionsUsed", [])
+        extensions_required = document.get("extensionsRequired", [])
+        if not isinstance(extensions_used, list) or not isinstance(extensions_required, list):
+            return ["file: glTF extension declarations must be arrays"]
+
+        referenced_images: set[int] = set()
+        for texture in textures:
+            if not isinstance(texture, dict):
+                return ["file: GLB texture entry must be an object"]
+            source = texture.get("source")
+            basisu = texture.get("extensions", {}).get("KHR_texture_basisu") if isinstance(texture.get("extensions", {}), dict) else None
+            basisu_source = basisu.get("source") if isinstance(basisu, dict) else None
+            if source is not None:
+                if not isinstance(source, int) or isinstance(source, bool) or not 0 <= source < len(images):
+                    return ["file: texture references a missing image source"]
+                referenced_images.add(source)
+            if basisu_source is not None:
+                if not isinstance(basisu_source, int) or isinstance(basisu_source, bool) or not 0 <= basisu_source < len(images):
+                    return ["file: KHR_texture_basisu references a missing image source"]
+                referenced_images.add(basisu_source)
+            if source is None and basisu_source is None:
+                return ["file: texture must reference an embedded image source"]
+        if referenced_images != set(range(len(images))):
+            return ["file: every embedded image must be referenced by a texture"]
+        if has_ktx2:
+            if "KHR_texture_basisu" not in extensions_used:
+                return ["file: KTX2 images require KHR_texture_basisu in extensionsUsed"]
+            if any(image.get("mimeType") == "image/ktx2" or (
+                    isinstance(image.get("uri"), str) and image["uri"].lower().startswith("data:image/ktx2;"))
+                    for image in images):
+                for texture in textures:
+                    basisu = texture.get("extensions", {}).get("KHR_texture_basisu") if isinstance(texture.get("extensions", {}), dict) else None
+                    if not isinstance(basisu, dict) or basisu.get("source") is None:
+                        continue
+                    if texture.get("source") is None and "KHR_texture_basisu" not in extensions_required:
+                        return ["file: KTX2-only textures must declare KHR_texture_basisu in extensionsRequired"]
+
+        material_texture_indices: set[int] = set()
+        texture_slots = ("baseColorTexture", "metallicRoughnessTexture", "normalTexture",
+                         "occlusionTexture", "emissiveTexture")
+        for material in materials:
+            if not isinstance(material, dict):
+                return ["file: GLB material entry must be an object"]
+            pbr = material.get("pbrMetallicRoughness", {})
+            if isinstance(pbr, dict):
+                for slot in ("baseColorTexture", "metallicRoughnessTexture"):
+                    info = pbr.get(slot)
+                    if isinstance(info, dict) and "index" in info:
+                        index = info["index"]
+                        if not isinstance(index, int) or isinstance(index, bool) or not 0 <= index < len(textures):
+                            return ["file: material references a missing texture"]
+                        material_texture_indices.add(index)
+            for slot in ("normalTexture", "occlusionTexture", "emissiveTexture"):
+                info = material.get(slot)
+                if isinstance(info, dict) and "index" in info:
+                    index = info["index"]
+                    if not isinstance(index, int) or isinstance(index, bool) or not 0 <= index < len(textures):
+                        return ["file: material references a missing texture"]
+                    material_texture_indices.add(index)
+        if not material_texture_indices:
+            return ["file: building materials must reference at least one texture"]
+        if not material_texture_indices.issubset(set(range(len(textures)))):
+            return ["file: material texture reference is out of range"]
 
         meshes = document.get("meshes")
         accessors = document.get("accessors")
