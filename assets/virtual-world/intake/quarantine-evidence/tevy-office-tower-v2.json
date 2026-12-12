@@ -35,7 +35,9 @@
     "image_count": 3,
     "texture_count": 3,
     "material_count": 2,
-    "full_meshopt_and_ktx2_decoding": false
+    "full_meshopt_and_ktx2_decoding": false,
+    "khronos_gltf_spec_validation": "pending",
+    "khronos_validator_version": "2.0.0-dev.3.10"
   },
   "independent_artifact_inspection": {
     "artifact_run_id": 48944793795,
@@ -65,5 +67,5 @@
     "required_prefabs": 108,
     "counted_as_approved_prefab": false
   },
-  "warning": "This record proves a provider-metadata-matched GLB download and structural intake pass only. It is not an asset approval or Unity import result. The binary is retained in the GitHub Actions artifact for 14 days and is not committed to the repository."
+  "warning": "Khronos specification validation is pending a fresh asset-pilot CI run. Even a clean Khronos report does not prove meshopt decompression, KTX2 transcoding, visual quality, measured dimensions, licensing approval or Unity import."
 }
