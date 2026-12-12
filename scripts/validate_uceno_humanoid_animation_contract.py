@@ -385,6 +385,10 @@ for token in ("public event Action PlaybackFailed;", "PlaybackFailed?.Invoke();"
     require(token in audio_pump, "audio pump must publish playback faults: " + token)
 for token in ("pump.PlaybackFailed += ForwardPlaybackFailed;", "PlaybackFailed?.Invoke();"):
     require(token in audio_driver, "audio driver must forward playback faults: " + token)
+require("OnAudioConfigurationChanged(bool deviceWasChanged)" in speech_bridge and
+        "outputDriver.CancelUtterance();" in speech_bridge.split("private void OnAudioConfigurationChanged", 1)[1].split("private void OnPlaybackFailed", 1)[0] and
+        "ClearPendingVisemes();" in speech_bridge.split("private void OnAudioConfigurationChanged", 1)[1].split("private void OnPlaybackFailed", 1)[0],
+        "audio-device reconfiguration must cancel queued audio and discard unmatched viseme cues")
 require("outputDriver.PlaybackFailed += OnPlaybackFailed;" in speech_bridge and
         "private void OnPlaybackFailed()" in speech_bridge and
         "faceScheduler.SubmitReset();" in speech_bridge.split("private void OnPlaybackFailed()", 1)[1].split("public void CancelUtterance", 1)[0],
