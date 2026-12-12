@@ -189,6 +189,42 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - name: Inspect provider GLB buffer layout without approving the asset
+        run: |
+          python - <<'PY'
+          import hashlib, json, struct, urllib.request
+          metadata = json.load(urllib.request.urlopen("https://tevy.dev/models/office-tower.json", timeout=30))
+          versions = [v for v in metadata["versions"] if v.get("version") == 2]
+          assert len(versions) == 1, "pinned version 2 metadata missing or ambiguous"
+          files = [f for f in versions[0]["files"] if f.get("lod") == 0]
+          assert len(files) == 1, "pinned LOD0 metadata missing or ambiguous"
+          record = files[0]
+          url = "https://tevy.dev" + record["path"]
+          raw = urllib.request.urlopen(url, timeout=60).read()
+          assert len(raw) == record["bytes"], "provider byte size mismatch"
+          assert hashlib.sha256(raw).hexdigest() == record["sha256"], "provider SHA-256 mismatch"
+          magic, version, declared = struct.unpack("<4sII", raw[:12])
+          assert magic == b"glTF" and version == 2 and declared == len(raw), "invalid GLB header"
+          offset, chunks = 12, []
+          while offset < len(raw):
+              length, kind = struct.unpack("<II", raw[offset:offset+8])
+              offset += 8
+              chunks.append((kind, raw[offset:offset+length]))
+              offset += length
+          doc = json.loads(next(data for kind, data in chunks if kind == 0x4E4F534A).decode("utf-8").rstrip(" \\t\\r\\n\\0"))
+          print(json.dumps({
+              "candidate": "tevy-office-tower-v2",
+              "provider_metadata_verified": True,
+              "bytes": len(raw),
+              "sha256": record["sha256"],
+              "buffer_count": len(doc.get("buffers", [])),
+              "buffers": [{"keys": sorted(b), "uri_present": "uri" in b, "byteLength": b.get("byteLength"), "extensions": b.get("extensions")} for b in doc.get("buffers", [])],
+              "bin_chunk_count": sum(kind == 0x004E4942 for kind, _ in chunks),
+              "bin_chunk_lengths": [len(data) for kind, data in chunks if kind == 0x004E4942],
+              "extensionsUsed": doc.get("extensionsUsed", []),
+              "extensionsRequired": doc.get("extensionsRequired", [])
+          }, indent=2))
+          PY
       - name: Download one pinned Tevy building into quarantine
         env:
           CANDIDATE_ID: tevy-office-tower-v2
