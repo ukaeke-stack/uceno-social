@@ -277,6 +277,34 @@ static class PacketBufferTests
     }
 
 
+    private static void OutputCancellationStopsScheduledAudioAndRejectsOldGeneration()
+    {
+        var sink = new FakePlaybackSink();
+        var pump = new AvatarRealtimeAudioOutputPump(sink, 4, 4096);
+        Check(pump.BeginUtterance("session-device", "stream-before", "utterance-before"),
+            "device-reset test utterance begins");
+        Check(pump.TryEnqueue(OutputPacket("session-device", "stream-before", "utterance-before", 0)) &&
+              pump.TryEnqueue(OutputPacket("session-device", "stream-before", "utterance-before", 1)),
+            "current and queued future audio chunks enter the pump");
+        Check(pump.Pump(1) == 1 && sink.Scheduled == 1,
+            "first audio chunk is already scheduled before device reset");
+        pump.CancelUtterance();
+        pump.CancelUtterance();
+        Check(sink.Cancelled == 1 && pump.State == AvatarAudioOutputState.Closed,
+            "reset cancels the already scheduled utterance exactly once");
+        Check(pump.Pump(4) == 0 && sink.Scheduled == 1,
+            "queued audio from the cancelled utterance is never scheduled");
+
+        Check(pump.BeginUtterance("session-device", "stream-after", "utterance-after"),
+            "output pump accepts a fresh utterance after reset");
+        Check(!pump.TryEnqueue(OutputPacket("session-device", "stream-before", "utterance-before", 2)),
+            "late packet from the previous output generation is rejected");
+        Check(pump.TryEnqueue(OutputPacket("session-device", "stream-after", "utterance-after", 0)) &&
+              pump.Pump(1) == 1 && sink.Scheduled == 2,
+            "new-generation audio schedules normally after reset");
+        Pass(nameof(OutputCancellationStopsScheduledAudioAndRejectsOldGeneration));
+    }
+
     private static void OutputTeardownSurvivesSinkExceptions()
     {
         var cancelSink = new FakePlaybackSink { ThrowOnCancel = true };
@@ -416,6 +444,7 @@ static class PacketBufferTests
         OutputPumpFailsClosedWhenSinkThrows();
         OutputPumpCancelsIfTimelineSubscriberThrows();
         OutputCancellationIsIdempotentAndRejectsLateChunks();
+        OutputCancellationStopsScheduledAudioAndRejectsOldGeneration();
         OutputTeardownSurvivesSinkExceptions();
         Pcm16DecodesLittleEndianToNormalizedFloat();
         PcmFloat32ClampsAndRejectsNonFiniteSamples();
