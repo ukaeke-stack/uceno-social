@@ -5,6 +5,7 @@ const checks = [
   { name: 'home page responds', path: '/', expected: [200] },
   { name: 'account page responds', path: '/account', expected: [200] },
   { name: 'session endpoint responds', path: '/api/auth/me', expected: [200] },
+  { name: 'database readiness endpoint responds', path: '/api/health', expected: [200] },
   { name: 'media signature rejects anonymous uploads', path: '/api/media/signature', method: 'POST', expected: [401] },
   { name: 'call token rejects anonymous calls', path: '/api/calls/token', method: 'POST', body: { room: 'smoke-test-room', mode: 'audio' }, expected: [401] },
   { name: 'messages list requires authentication', path: '/api/conversations', expected: [401] },
