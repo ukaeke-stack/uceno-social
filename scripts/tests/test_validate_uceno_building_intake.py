@@ -23,7 +23,7 @@ def candidate(**updates):
     return value
 
 
-def make_glb(buffer_view_length=36, images=None, primitive_updates=None, indexed=False, ktx2_payload=None, ktx2_as_core_source=False, meshopt_fallback=False):
+def make_glb(buffer_view_length=36, images=None, primitive_updates=None, indexed=False, ktx2_payload=None, ktx2_as_core_source=False, meshopt_fallback=False, quantized_position=False):
     primitive = {"attributes": {"POSITION": 0}, "material": 0}
     accessors = [{"bufferView": 0, "componentType": 5126, "count": 3, "type": "VEC3"}]
     if indexed:
@@ -66,6 +66,10 @@ def make_glb(buffer_view_length=36, images=None, primitive_updates=None, indexed
     if has_ktx2:
         document["extensionsUsed"] = ["KHR_texture_basisu"]
         document["extensionsRequired"] = ["KHR_texture_basisu"]
+    if quantized_position:
+        document["accessors"][0]["componentType"] = 5122
+        document["extensionsUsed"].append("KHR_mesh_quantization")
+        document["extensionsRequired"].append("KHR_mesh_quantization")
     if meshopt_fallback:
         document["buffers"] = [
             {"byteLength": 36 + len(ktx2_payload)},
@@ -155,6 +159,18 @@ class BuildingIntakeTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             blob = make_glb(meshopt_fallback=True)
+            (root / "house.glb").write_bytes(blob)
+            item = candidate(
+                state="downloaded_verified",
+                file={"path": "house.glb", "bytes": len(blob), "sha256": hashlib.sha256(blob).hexdigest()},
+                technical={"dimensions_m": [12, 8, 6], "polygon_count": 12000},
+            )
+            self.assertEqual(validate_candidate(item, root), [])
+
+    def test_accepts_meshopt_compressed_quantized_position_accessor(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            blob = make_glb(meshopt_fallback=True, quantized_position=True)
             (root / "house.glb").write_bytes(blob)
             item = candidate(
                 state="downloaded_verified",
