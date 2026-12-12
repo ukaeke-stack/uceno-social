@@ -176,3 +176,33 @@ jobs:
           path: artifacts/polyhaven-city-discovery/candidates.json
           if-no-files-found: warn
           retention-days: 30
+
+
+  asset-download-pilot:
+    if: ${{ github.event_name == 'push' && contains(github.event.head_commit.message, '[asset-pilot-download]') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Download one pinned Tevy building into quarantine
+        env:
+          CANDIDATE_ID: tevy-office-tower-v2
+        run: |
+          set -euo pipefail
+          python scripts/download_uceno_building_candidate.py \
+            --index assets/virtual-world/intake/whole-building-candidate-index.json \
+            --candidate-id "$CANDIDATE_ID" \
+            --output-root assets/virtual-world/quarantine
+      - name: Preserve quarantined GLB and provenance
+        uses: actions/upload-artifact@v4
+        with:
+          name: uceno-building-quarantine-${{ github.run_id }}
+          path: assets/virtual-world/quarantine/
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 0
