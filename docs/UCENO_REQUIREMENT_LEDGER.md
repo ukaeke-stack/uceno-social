@@ -532,3 +532,12 @@
 - Added a startup identity check using `session_user` and `current_user` from both the world and authorization pools. Startup fails if both sessions use the same login or if the authorization login has switched roles.
 - Added regression tests for valid distinct roles, same-role/different-URL configuration, role switching, and missing identity values.
 - This is source-level enforcement only. Exact-head CI, actual Neon login/grant verification, and full dependency-chain validation remain outstanding. Production authorization remains disabled.
+
+
+### 2026-12-12 Plan 7 — production database readiness inspection
+
+- Read-only inspection was performed against the explicitly selected `uceno` project's default `production` branch and `neondb` database.
+- The database currently exposes only the `public` application schema and 22 social tables. No virtual-world agent authorization tables or related world tables were found in the inspected table inventory.
+- No PostgreSQL roles matching `%agent%` or `%world%` were found. The inspected owner session reported `statement_timeout = 0` and `idle_in_transaction_session_timeout = 5min`; these are not the dedicated authorization-role deadlines.
+- Therefore migrations 040–046 and the dedicated authorization login/grants are not verified as deployed on this production database. Do not run the role grants or enable authorization until the required migrations and world schema are present and independently reconciled against the intended release.
+- Inspection was read-only. No role, grant, migration, secret, or application setting was changed.
