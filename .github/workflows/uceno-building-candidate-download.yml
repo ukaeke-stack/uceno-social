@@ -7,16 +7,22 @@ on:
         description: Exact candidate ID from the consolidated building candidate index
         required: true
         type: string
+  push:
+    branches:
+      - feature/work-plan-9-glb-structural-intake
+    paths:
+      - .github/workflows/uceno-building-candidate-download.yml
 
 permissions:
   contents: read
 
 concurrency:
-  group: uceno-building-download-${{ github.ref }}-${{ inputs.candidate_id }}
+  group: uceno-building-download-${{ github.ref }}-${{ inputs.candidate_id || 'tevy-office-tower-v2' }}
   cancel-in-progress: false
 
 jobs:
   download-to-quarantine:
+    if: ${{ github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[asset-pilot-download]') }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -33,7 +39,7 @@ jobs:
       - name: Download and structurally validate one indexed candidate
         id: download
         env:
-          CANDIDATE_ID: ${{ inputs.candidate_id }}
+          CANDIDATE_ID: ${{ inputs.candidate_id || 'tevy-office-tower-v2' }}
         run: |
           set -euo pipefail
           python scripts/download_uceno_building_candidate.py \
