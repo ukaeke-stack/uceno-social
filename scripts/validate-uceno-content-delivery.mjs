@@ -114,9 +114,8 @@ const checks = [
   ["Canonical gateway district config has four matching Unity scene labels", districtConfig.districts?.length === 4 && ["civic-core", "exchange-quarter", "garden-ring", "old-port"].every(id => districtConfig.districts.some(d => d.id === id && d.contentLabel === "world-city-meridian-" + id))],
   ["Gateway tests exercise canonical district geometry fixture", /canonical gateway config matches Meridian catalogue geometry and streamed scene labels/.test(districtTests)],
   ["Architecture documents automatic loading and persistent cache", /automatically|on demand|preflight/i.test(architecture) && /persistent.*cache/i.test(architecture)],
-  ["Acceptance tests cover interrupted downloads and district boundary gates", /Interrupt the connection mid-download/.test(tests) && /district boundary/.test(tests)]
-
-  ["Per-consumer preload cancellation token exists and suppresses only the cancelled callback", /public sealed class ContentRequest/.test(delivery) && /public bool IsCancelled/.test(delivery) && /public void Cancel\(\)/.test(delivery) && /if \(!request\.IsCancelled\)[\\s\\S]*?completed\?\.Invoke\(ok, error\)/.test(delivery)],
+  ["Acceptance tests cover interrupted downloads and district boundary gates", /Interrupt the connection mid-download/.test(tests) && /district boundary/.test(tests)],
+  ["Per-consumer preload cancellation token exists and suppresses only the cancelled callback", /public sealed class ContentRequest/.test(delivery) && /public bool IsCancelled/.test(delivery) && /public void Cancel\(\)/.test(delivery) && delivery.includes("if (!request.IsCancelled)") && delivery.includes("completed?.Invoke(ok, error)")],
   ["Cancelling one preload consumer does not cancel the shared Addressables operation", /StartCoroutine\(EnsureContentSharedRoutine\(label\.Trim\(\), \(ok, error\)/.test(delivery) && /return request;/.test(delivery)],
   ["Gateway disconnect suppresses stale home/event and activity preload callbacks", /spatialContentRequest\?\.Cancel\(\)/.test(gateway) && /activityContentRequest\?\.Cancel\(\)/.test(gateway) && /spatialContentRequest = contentDelivery\.EnsureContent/.test(gateway) && /activityContentRequest = contentDelivery\.EnsureContent/.test(gateway)],
 
