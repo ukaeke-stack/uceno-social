@@ -29,6 +29,7 @@ import type { AgentCapability } from "./agent-authorization.js";
 import { createSharedAgentAuthorizationRateLimiter } from "./agent-authorization-rate-limit.js";
 import { createSharedAgentAuthorizationConcurrencyLimiter } from "./agent-authorization-concurrency.js";
 import { createAgentAuthorizationHttpHandler } from "./agent-authorization-http.js";
+import { assertDistinctAgentAuthorizationLogin } from "./agent-authorization-database-policy.js";
 
 const PORT = Number(process.env.PORT || 8080);
 const INSTANCE_ID = process.env.WORLD_INSTANCE_ID || "";
@@ -308,6 +309,10 @@ const agentAuthorizationSql = postgres(
 );
 async function verifyAgentAuthorizationDatabasePolicy(): Promise<void> {
   if (!AGENT_AUTHORIZATION_ENABLED) return;
+  const [worldIdentity] = await sql<{ session_user: string; current_user: string }[]>`SELECT session_user::text AS session_user, current_user::text AS current_user`;
+  const [authorizationIdentity] = await agentAuthorizationSql<{ session_user: string; current_user: string }[]>`SELECT session_user::text AS session_user, current_user::text AS current_user`;
+  assertDistinctAgentAuthorizationLogin(worldIdentity, authorizationIdentity);
+
   const settings = await agentAuthorizationSql`
     SELECT name, setting::int AS setting, unit
     FROM pg_settings
