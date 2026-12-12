@@ -524,3 +524,11 @@
 - Reworked the PostgreSQL integration test to set role-level defaults, open a new authorization connection, verify server-side cancellation and connection recovery, and confirm an already-open world-gateway session retains its independent timeout behavior.
 - This change addresses the Neon startup-parameter compatibility risk identified in the prior review. It does not prove production Neon behavior; the actual `uceno/neondb` endpoint, dedicated login, grants, and timeout cancellation still require live verification. No production secret, role, migration, deployment, or provider activation was changed.
 - Branch: `feature/uceno-agent-neon-role-timeouts`, stacked on PR #113. Keep draft until exact-head CI and full dependency-chain review pass. Production authorization remains disabled.
+
+
+### 2026-12-12 Plan 7 — enforce distinct PostgreSQL login identity
+
+- Closed a security gap in PR #119: different connection URL strings do not prove that connections authenticate as different PostgreSQL roles.
+- Added a startup identity check using `session_user` and `current_user` from both the world and authorization pools. Startup fails if both sessions use the same login or if the authorization login has switched roles.
+- Added regression tests for valid distinct roles, same-role/different-URL configuration, role switching, and missing identity values.
+- This is source-level enforcement only. Exact-head CI, actual Neon login/grant verification, and full dependency-chain validation remain outstanding. Production authorization remains disabled.
