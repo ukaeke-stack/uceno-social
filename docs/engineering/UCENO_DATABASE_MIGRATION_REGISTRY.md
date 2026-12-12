@@ -70,3 +70,23 @@ The existing `main` branch remains at migrations 001–014 in this review snapsh
 - No unresolved duplicate or conflicting migration numbers remain in the final integration branch.
 - The migration guard and isolated PostgreSQL migration/integration suite pass on the combined branch.
 - Production migration state is independently verified before any rollout.
+
+## Content-identity spot checks
+
+A second pass fetched the SQL blobs for representative conflicts. Git blob SHA values below are exact content identities (not hashes inferred from filenames):
+
+| Slot / purpose | Branch file | Git blob SHA |
+|---|---|---|
+| 037 city assignment | PR #108 `037_virtual_world_city_assignment.sql` | `8dbead16efdea1e604d06695a9ac1e1418bf0718` |
+| 043 city assignment | PR #46 `043_virtual_world_city_assignment.sql` | `8dbead16efdea1e604d06695a9ac1e1418bf0718` |
+| 046 session registry | PR #91 `046_user_sessions.sql` | `184c19cdfb4deb5e583f0ef54fd543a02eab980f` |
+| 046 agent concurrency leases | PR #119 `046_agent_authorization_concurrency_leases.sql` | `d994780f113040e449a0ab056fe1f0a9af50ec6c` |
+| 040 advertising (v2) | PR #109 `040_virtual_advertising_emergency_broadcast.sql` | `4224a2032722b9c4099abe70348734cff6f67860` |
+| 044 advertising (v1) | PR #108 `044_virtual_advertising_emergency_broadcast.sql` | `360f8cd69f3f63b243aff6abd62452284accc32a` |
+
+Important consequences:
+
+- The city-assignment migration appears byte-for-byte identical in PR #108 slot 037 and PR #46 slot 043. This is a duplicate migration payload with two sequence numbers, not two distinct schema changes; the correct slot depends on the final dependency order.
+- PR #91 and PR #119 both use slot 046 for different SQL payloads. This is a hard collision.
+- The two advertising PR heads contain different SQL blobs and allocate different slots. They cannot be treated as interchangeable without reviewing the full diffs and choosing one authoritative implementation.
+- Additional collisions in the table above were confirmed by distinct filenames on branch trees; their SQL content and dependency graphs still require full review before final numbering.
