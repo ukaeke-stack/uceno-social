@@ -90,3 +90,27 @@ Important consequences:
 - PR #91 and PR #119 both use slot 046 for different SQL payloads. This is a hard collision.
 - The two advertising PR heads contain different SQL blobs and allocate different slots. They cannot be treated as interchangeable without reviewing the full diffs and choosing one authoritative implementation.
 - Additional collisions in the table above were confirmed by distinct filenames on branch trees; their SQL content and dependency graphs still require full review before final numbering.
+
+## Follow-up dependency and security review
+
+The inspected PR #119 files indicate this agent-authorization chain:
+
+- 040: append-only authorization decision audit table.
+- 041: owner-scoped agent permission grants.
+- 042: separate explicit owner consent records.
+- 043: one-time Social-to-agent assertion replay records.
+- 044: audit constraint extension to record consent decisions.
+- 045: agent authorization rate-limit storage.
+- 046: shared authorization concurrency leases.
+
+PR #119's own documentation says these changes are stacked on PR #113. Therefore the chain cannot be considered independently merge-ready based only on PR #119's head; the parent branch and its migration/application changes must be included in the dependency review.
+
+PR #91's migration 046 is the user-session registry, while PR #119's 046 is the agent concurrency lease table. PR #91's 047 and 048 then depend on its 046 session table and are session-specific. These cannot retain their current identifiers in a combined migration stream.
+
+### Related Work Plan 19 controls still requiring implementation or verification
+
+- Login throttling in PR #91 is keyed by normalized email/phone only. It lacks an independently verified network-source or global/edge rate limit. An identifier-only bucket can also be deliberately exhausted by an attacker to deny sign-in to a targeted account. Do not trust forwarded client-IP headers without an explicitly configured trusted proxy boundary.
+- The PostgreSQL integration test directly exercises SQL statements; it is not an HTTP-level test of the actual Next.js login, session inventory, per-session revoke, logout, and authenticated route behavior.
+- The bounded session-pruning helper exists, but no trusted scheduled worker invoking it has been verified. Do not expose cleanup through a public endpoint.
+
+These findings are review requirements, not completed controls. No production migration or deployment is authorized by this registry.
