@@ -56,3 +56,20 @@
 - [ ] Build Android and WebGL Addressables catalogs separately and verify each uses platform-compatible bundles and matching gateway labels.
 - [ ] Run the canonical `config/world-districts.json` fixture test and confirm all four gateway rectangles and labels match the Unity scene builder partitions.
 - [ ] Destroy/recreate the world content manager while an additive district scene is loading; confirm a successfully completed pending load is unloaded and no incomplete SceneInstance is passed to UnloadSceneAsync.
+
+
+## Cancellation and storage-safety regression gates
+
+These cases distinguish cancelling a user's pending travel intent from cancelling a shared Addressables operation. A shared transfer may be serving multiple consumers; it must not be torn down merely because one consumer turns back.
+
+- [ ] Start a district download, cancel that user's boundary transition, then complete the download; confirm no stale `district_content_ready` acknowledgement is sent and the server movement gate remains closed until a new valid transition.
+- [ ] Start two consumers requesting the same label; cancel one consumer while the shared download is active; confirm the other consumer still receives the result and the shared operation's handle is released exactly once.
+- [ ] Cancel all consumers during a shared download; confirm the transfer may finish into the persistent Addressables cache, but no cancelled consumer receives a success callback that can trigger admission.
+- [ ] After cancellation, immediately request the same label again; confirm the new request either joins the still-running shared operation or reuses the completed cache, without duplicate downloads or stale callbacks.
+- [ ] Destroy the content-delivery component during a shared download; confirm unfinished Addressables handles remain owned until completion and are released exactly once, and no callbacks access the destroyed component.
+- [ ] Simulate insufficient free space at the actual Addressables cache destination before dependency download; confirm the operation fails with a storage-specific error and does not mark the label ready.
+- [ ] Verify the storage preflight reserves configurable safety headroom for catalog metadata, temporary bundle files and filesystem overhead; do not compare only the compressed download byte count.
+- [ ] Verify the storage check uses the active platform's actual cache volume/path; if free-space data is unavailable, apply an explicit conservative policy rather than assuming unlimited space.
+- [ ] Fill storage during a transfer; confirm the failed operation is surfaced as a storage failure, the active travel request is not admitted, and the next retry recalculates both cache state and available space.
+- [ ] Free storage and retry; confirm already verified cached bundles are reused and only missing or invalid bundles are downloaded again.
+- [ ] Test Android low-storage behavior on physical devices, including a nearly full internal volume and a cache path on a different volume where supported.
