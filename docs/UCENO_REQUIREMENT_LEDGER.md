@@ -443,3 +443,12 @@
 - Added HTTP regression tests proving the 504 response is returned, the lease remains held during late work, and the lease is released after the work settles; invalid timeout configuration is rejected.
 - This is a bounded client wait and safe concurrency-accounting improvement, NOT a hard execution kill. A database-side statement/transaction timeout and cancellation-aware store contract are still required before production activation. Reverse-proxy deadlines and shutdown/drain handling remain separate safeguards.
 - Changes are on the dedicated draft branch feature/uceno-agent-authorization-deadline; CI has not yet run on this new head. No production migrations, secrets, deployments or provider execution were changed. Authorization remains disabled.
+
+
+### 2026-12-12 Plan 7 — authorization deadline dependency revalidation
+
+- Rechecked PR #93 head `2b92791bbdb3e9dca9ae72c5ab3030ac64da3c4b`: no GitHub Actions runs are associated with this exact head in the current workflow-run lookup.
+- Rechecked its base PR #88 head `2733931dc2552e0f7410ceb52daf49715b9102b7`: all four available workflows completed successfully (World Gateway Activity Tests, World Gateway Tests, Home Interior Source Contract, and World Gateway/Unity Client). This is base-branch evidence, not a substitute for running checks on PR #93's combined head.
+- Source review confirms the deadline returns a generic 504 while retaining the distributed concurrency lease until the underlying authorization promise settles. It does not cancel PostgreSQL work. The downstream PRs add database-side statement deadlines, but production role/session verification and cancellation/recovery tests remain necessary.
+- PR #88 and PR #93 remain draft and unmerged. No code, production database, secret, deployment, provider activation or APK build was changed by this checkpoint.
+- Next gate: obtain exact-head CI for PR #93 and validate the full dependency chain. Keep production authorization disabled.
