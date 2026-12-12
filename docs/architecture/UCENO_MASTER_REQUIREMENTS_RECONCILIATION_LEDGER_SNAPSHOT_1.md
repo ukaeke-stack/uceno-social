@@ -184,3 +184,36 @@ After the table above was drafted, exact-head workflow runs were retrieved for #
 ### Next action
 
 Trigger or await the repository's applicable PR workflow on the synchronized head, inspect its exact-head result, and obtain review of the two documentation files. Do not mark PR #110 ready or merge it until the checks and review are satisfactory. Afterward, resume PR #89's security remediation reconciliation.
+
+
+## 11. Work Plan 21 — exact-head CI refresh and security-stack review (2026-12-12)
+
+### PR #110 — architecture proposal
+
+- Latest head: `abece8db37f14c3abf3aefb28fd9ff9da6988837`.
+- Latest PR metadata reports **open, draft, mergeable=true**, targeting `main`; it remains unmerged.
+- Exact-head workflow lookup returned UCENO CI run `48943116834`, completed successfully. The combined commit-status endpoint returned no separate status contexts; the workflow run is the positive CI evidence.
+- No submitted reviews or inline review threads were returned. A green documentation build and mergeable flag do not replace human review.
+- The changed-file set remains exactly the two architecture documents: this reconciliation ledger and `UCENO_UNIFIED_ECOSYSTEM_ARCHITECTURE_V1.md`. The PR remains documentation-only.
+- **Decision:** synchronization and exact-head CI are now evidenced; independent review is still absent. Keep draft and unmerged.
+
+### PR #89 — security remediation candidate
+
+- Latest inspected head remains `6e6b7acc8a6fc1b46dbe82a48bb522d425ac81a3`; PR remains open and draft, targeting `main`.
+- Current comparison against `main` is **9 commits ahead / 10 behind**, status `diverged`, merge base `3a6be37205825350f6e748b06732589e0a61e08d`. It is not safe to merge directly.
+- Exact-head workflow lookup returned UCENO CI run `47888936383` and UCENO Security Scanning run `47888936421`; both completed successfully on this old head. The combined commit-status endpoint returned no separate status contexts. These runs do not validate a reconciled branch.
+- The inspected `package.json` changes Zod to `^4.6.7`, scopes PostCSS `^8.5.23` under Next.js, and adds a global `uuid` override `^11.1.1`. The PR description does not mention the `uuid` override, so the description is incomplete relative to the actual diff.
+- The accompanying security audit document says its generated dependency audit still had eight moderate `uuid` advisories and that the available remediation path may require a Firebase Admin major-version upgrade. That text predates or conflicts with the added global `uuid` override and must be rechecked against the exact dependency tree; do not infer the advisory is fixed from the workflow's `--audit-level=high` success.
+- The repository has no committed lockfile according to the PR's own audit notes; the workflow generates a temporary lock. Reproducible dependency resolution and compatibility of the global `uuid` override across Firebase Admin / Google Cloud consumers remain open review questions.
+- **Decision:** hold. Do not merge or blindly rebase. First reconcile the branch against current main with conflict-aware dependency review; then run the full build, smoke tests, CodeQL and dependency audit on the new exact head, inspect the full npm audit output, and update the PR description/audit document to match the actual package changes.
+
+### Work Plan 21 execution state
+
+- Architecture branch synchronization: **complete** (0 commits behind main at the synchronization point).
+- PR #110 exact-head CI: **passed**; independent review: **not present**; merge: **not performed**.
+- PR #89 exact-head CI/security: **passed on stale/diverged head only**; reconciliation and current vulnerability verification: **blocked**.
+- Shared identity and authorization integration: **not yet verified end-to-end**.
+- Cross-division user journeys: **not implemented/verified by this architecture PR**.
+- Production, Unity Editor, physical Android, and operational acceptance: **not established**.
+
+**Next bounded unit:** inspect PR #89's full dependency graph and audit workflow output, then reconcile it against current main without merging. Do not alter production, apply migrations, deploy, activate payments, publish Addressables, or build/release an APK.
