@@ -64,6 +64,7 @@ static class Tests
         TeardownIsIdempotent();
         SchedulerRejectsInvalidAndExpiredTimestamps();
         SchedulerAppliesFramesInDspOrder();
+        SchedulerResetAcceptsNewDspClockEpoch();
         SchedulerResetDiscardsQueuedFrames();
         SchedulerCapacityIsBounded();
         SchedulerCapacityPreservesEarlierFrames();
@@ -314,6 +315,33 @@ static class Tests
         Assert(driver.LastFrame.Viseme == AvatarViseme.O, "later frame applies at its own DSP time");
         Assert(scheduler.BufferedFrameCount == 0, "due frame queue drains");
         Pass(nameof(SchedulerAppliesFramesInDspOrder));
+    }
+
+
+    private static void SchedulerResetAcceptsNewDspClockEpoch()
+    {
+        var (_, scheduler, driver) = CreateWithFaceDriver();
+        AudioSettings.dspTime = 140d;
+        int oldGeneration = scheduler.CurrentGeneration;
+        Assert(scheduler.SubmitFrameAtDspTime(default, 141d, oldGeneration),
+            "old DSP epoch frame queues before reset");
+        TickScheduler(scheduler);
+        scheduler.SubmitReset();
+        int newGeneration = scheduler.CurrentGeneration;
+        Assert(newGeneration != oldGeneration, "reset establishes a new face generation");
+
+        // Simulate Unity audio output reinitialization resetting its DSP clock.
+        AudioSettings.dspTime = 2d;
+        TickScheduler(scheduler);
+        Assert(scheduler.SubmitFrameAtDspTime(
+            new AvatarFaceFrame { Viseme = AvatarViseme.O, VisemeWeight = 1f },
+            3d, newGeneration),
+            "new generation accepts timestamps from the restarted DSP clock");
+        AudioSettings.dspTime = 3d;
+        TickScheduler(scheduler);
+        Assert(driver.LastFrame.Viseme == AvatarViseme.O,
+            "new-epoch facial frame is applied at its restarted DSP timestamp");
+        Pass(nameof(SchedulerResetAcceptsNewDspClockEpoch));
     }
 
     private static void SchedulerResetDiscardsQueuedFrames()
