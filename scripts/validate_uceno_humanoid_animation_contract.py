@@ -377,7 +377,7 @@ for token in (
     "faceScheduler.SubmitReset()",
 ):
     require(token in speech_bridge, "aligned speech bridge is missing fail-closed synchronization behavior: " + token)
-require("outputDriver.CancelUtterance();" not in speech_bridge.split("private void OnChunkScheduled", 1)[1].split("public void CancelUtterance", 1)[0],
+require("outputDriver.CancelUtterance();" not in speech_bridge.split("private void OnAudioConfigurationChanged", 1)[0].split("private void OnChunkScheduled", 1)[1],
         "speech bridge must reset facial state when aligned scheduling fails")
 print("- Audio/viseme bridge fail-closed cancellation contract is present.")
 
