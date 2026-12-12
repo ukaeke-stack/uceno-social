@@ -35,6 +35,8 @@ namespace UCENO.VirtualWorld
         private string sessionId;
         private string streamId;
         private string utteranceId;
+        private double lastScheduledEndDspTime;
+        private bool hasScheduledChunk;
 
         public AvatarAudioOutputState State { get; private set; } = AvatarAudioOutputState.Idle;
         public long ScheduledChunkCount { get; private set; }
@@ -73,6 +75,8 @@ namespace UCENO.VirtualWorld
             LastError = null;
             ScheduledChunkCount = 0;
             RejectedPacketCount = 0;
+            lastScheduledEndDspTime = 0d;
+            hasScheduledChunk = false;
             State = AvatarAudioOutputState.Active;
             return true;
         }
@@ -135,6 +139,16 @@ namespace UCENO.VirtualWorld
                     break;
                 }
 
+                // Audio and its viseme timeline must remain ordered on the same DSP clock.
+                // A later chunk may contain a gap, but it must never overlap or move backwards.
+                if (hasScheduledChunk && dspStart + 0.000001d < lastScheduledEndDspTime)
+                {
+                    Fault("Playback sink returned an overlapping or out-of-order DSP start time.");
+                    break;
+                }
+
+                lastScheduledEndDspTime = dspStart + packet.DurationMilliseconds / 1000d;
+                hasScheduledChunk = true;
                 ScheduledChunkCount++;
                 scheduled++;
                 try
