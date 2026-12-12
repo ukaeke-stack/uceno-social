@@ -105,7 +105,7 @@ export async function PATCH(request: Request) {
       return NextResponse.json({ error: "Choose a suspension duration from 1 to 365 days" }, { status: 400 });
     }
 
-    let changed: Array<{ id: string; status: string }> = [];
+    let changed: Record<string, unknown>[] = [];
     if (userAction) {
       changed = await sql`
         WITH target AS (
