@@ -53,6 +53,8 @@ const checks = [
   ["Addressables package is declared", manifest.dependencies?.["com.unity.addressables"] === "2.7.6"],
   ["Addressables catalog refreshes versioned remote content", /CheckForCatalogUpdates\(false\)/.test(delivery) && /UpdateCatalogs\(catalogCheck.Result, false\)/.test(delivery)],
   ["On-demand dependency size is checked", /GetDownloadSizeAsync\(label\)/.test(delivery)],
+  ["Downloads require a valid writable active cache and configurable safety headroom", delivery.includes("minimumCacheHeadroomBytes") && delivery.includes("Caching.currentCacheForWriting") && delivery.includes("cache.valid") && delivery.includes("cache.readOnly") && delivery.includes("cache.spaceFree < required") && delivery.includes("cache.path")],
+  ["Cache quota failures stop before dependency download and are not marked ready", delivery.includes("HasCacheCapacity(bytes, out string storageError)") && delivery.includes("Insufficient Addressables cache quota")],
   ["Unknown or empty Addressables labels fail before zero-byte success", /LoadResourceLocationsAsync\(label\)/.test(delivery) && /locations.Result.Count > 0/.test(delivery) && /No Addressables entries were found/.test(delivery)],
   ["Pending resource-location handles are released during shutdown", /pendingLocationHandles/.test(delivery) && /foreach \(AsyncOperationHandle<IList<IResourceLocation>> handle in pendingLocationHandles.Values\)/.test(delivery)],
   ["Dependencies download asynchronously", /DownloadDependenciesAsync\(label, false\)/.test(delivery)],
