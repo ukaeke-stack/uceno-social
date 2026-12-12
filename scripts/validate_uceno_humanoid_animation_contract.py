@@ -358,6 +358,7 @@ for token in (
     "SpeechTimelineCapacityRejectionIsAtomic",
     "SchedulerAppendsContinuousSpeechChunks",
     "SchedulerTimelineCapacityRejectsAppendAtomically",
+    "OutputCancellationStopsScheduledAudioAndRejectsOldGeneration",
 ):
     require(token in conversation_tests, "deterministic conversation test case is missing: " + token)
 print("- Deterministic conversation lifecycle test cases are present.")
