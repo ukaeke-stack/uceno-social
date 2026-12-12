@@ -358,25 +358,33 @@ The intake gate rejects metadata-only claims, malformed containers, invalid vert
                 position_index = attributes.get("POSITION") if isinstance(attributes, dict) else None
                 if isinstance(position_index, int) and 0 <= position_index < len(accessors):
                     accessor = accessors[position_index]
+                    position_component = accessor.get("componentType") if isinstance(accessor, dict) else None
+                    component_sizes = {5120: 1, 5121: 1, 5122: 2, 5123: 2, 5125: 4, 5126: 4}
+                    quantized_position_types = {5120, 5121, 5122, 5123}
+                    position_size = component_sizes.get(position_component, 0) * 3
+                    quantized_position = position_component in quantized_position_types
                     if (isinstance(accessor, dict)
                             and accessor.get("type") == "VEC3"
-                            and accessor.get("componentType") == 5126
+                            and position_component in ({5126} | quantized_position_types)
                             and isinstance(accessor.get("count"), int)
                             and not isinstance(accessor.get("count"), bool)
-                            and accessor["count"] >= 3):
+                            and accessor["count"] >= 3
+                            and (not quantized_position or "KHR_mesh_quantization" in extensions_used)):
                         view_index = accessor.get("bufferView")
                         accessor_offset = accessor.get("byteOffset", 0)
+                        component_size = component_sizes[position_component]
                         if (isinstance(view_index, int) and not isinstance(view_index, bool)
                                 and 0 <= view_index < len(buffer_views)
                                 and isinstance(accessor_offset, int)
                                 and not isinstance(accessor_offset, bool)
-                                and accessor_offset >= 0 and accessor_offset % 4 == 0):
+                                and accessor_offset >= 0 and accessor_offset % component_size == 0):
                             view = buffer_views[view_index]
-                            stride = view.get("byteStride", 12)
-                            required = accessor_offset + (accessor["count"] - 1) * stride + 12
+                            stride = view.get("byteStride", position_size)
+                            required = accessor_offset + (accessor["count"] - 1) * stride + position_size
                             valid_stride = (
                                 isinstance(stride, int) and not isinstance(stride, bool)
-                                and 12 <= stride <= 252 and stride % 4 == 0
+                                and stride >= position_size and stride <= 252
+                                and (view.get("byteStride") is None or stride % 4 == 0)
                             )
                             valid_topology = accessor["count"] % 3 == 0
                             indices_index = primitive.get("indices")
