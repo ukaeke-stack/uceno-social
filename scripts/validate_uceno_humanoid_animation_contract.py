@@ -182,6 +182,7 @@ for token in (
     "targetDspTime <= lastAppliedDspTime || targetDspTime <= latestObservedDspTime",
     "latestObservedDspTime = System.Math.Max(latestObservedDspTime, now)",
     "latestObservedDspTime = double.NegativeInfinity;",
+    "OnAudioConfigurationChanged(bool deviceWasChanged)",
     "frames.Insert(low",
     "frames.RemoveAt(0)",
     "SubmitReset()",
