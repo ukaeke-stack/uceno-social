@@ -25,6 +25,7 @@ import { createPostgresAgentConsentStore } from "./agent-consent-postgres.js";
 import { createPostgresAgentAuditWriter } from "./agent-audit-postgres.js";
 import { createPostgresAgentSessionAssertionReplayStore } from "./agent-session-assertion-replay-postgres.js";
 import { createAgentAuthorizationSqlPool } from "./agent-authorization-sql.js";
+import { createPostgresTransactionalAgentAuthorizer } from "./agent-authorization-transaction.js";
 import { authorizeSocialAgentAction } from "./social-agent-authorization.js";
 import type { AgentCapability } from "./agent-authorization.js";
 import { createSharedAgentAuthorizationRateLimiter } from "./agent-authorization-rate-limit.js";
@@ -393,6 +394,7 @@ const agentReplayStore = createPostgresAgentSessionAssertionReplayStore(agentAut
 const agentGrantStore = createPostgresAgentPermissionGrantStore(agentAuthorizationSql);
 const agentConsentStore = createPostgresAgentConsentStore(agentAuthorizationSql);
 const agentAuditWriter = createPostgresAgentAuditWriter(agentAuthorizationSql);
+const transactionalAgentAuthorize = createPostgresTransactionalAgentAuthorizer(agentAuthorizationSql);
 const agentAuthorizationHttpHandler = createAgentAuthorizationHttpHandler({
   enabled: AGENT_AUTHORIZATION_ENABLED,
   sessionSecret: SESSION_SECRET,
@@ -404,6 +406,7 @@ const agentAuthorizationHttpHandler = createAgentAuthorizationHttpHandler({
     grantStore: agentGrantStore,
     consentStore: agentConsentStore,
     auditWriter: agentAuditWriter,
+    transactionalAuthorize: transactionalAgentAuthorize,
   }),
 });
 const PROCESS_ID = randomUUID();
