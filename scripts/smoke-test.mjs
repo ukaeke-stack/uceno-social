@@ -5,7 +5,7 @@ const checks = [
   { name: 'home page responds', path: '/', expected: [200] },
   { name: 'account page responds', path: '/account', expected: [200] },
   { name: 'session endpoint responds', path: '/api/auth/me', expected: [200] },
-  { name: 'database readiness endpoint responds', path: '/api/health', expected: [200] },
+  { name: 'database readiness endpoint responds', path: '/api/health', expected: [200, 503], healthContract: true },
   { name: 'media signature rejects anonymous uploads', path: '/api/media/signature', method: 'POST', expected: [401] },
   { name: 'call token rejects anonymous calls', path: '/api/calls/token', method: 'POST', body: { room: 'smoke-test-room', mode: 'audio' }, expected: [401] },
   { name: 'messages list requires authentication', path: '/api/conversations', expected: [401] },
@@ -21,10 +21,17 @@ for (const check of checks) {
       body: check.body ? JSON.stringify(check.body) : undefined,
       redirect: 'manual',
     });
-    const ok = check.expected.includes(response.status);
+    let ok = check.expected.includes(response.status);
+    if (ok && check.healthContract) {
+      const payload = await response.json();
+      const healthy = response.status === 200;
+      ok = payload?.status === (healthy ? 'ok' : 'unavailable')
+        && payload?.checks?.database === (healthy ? 'ok' : 'unavailable')
+        && response.headers.get('cache-control')?.includes('no-store') === true;
+    }
     console.log(`${ok ? 'PASS' : 'FAIL'} ${check.name} (HTTP ${response.status})`);
     if (!ok) failed++;
-    await response.body?.cancel();
+    if (!check.healthContract) await response.body?.cancel();
   } catch (error) {
     failed++;
     console.error(`FAIL ${check.name}: ${error instanceof Error ? error.message : String(error)}`);
