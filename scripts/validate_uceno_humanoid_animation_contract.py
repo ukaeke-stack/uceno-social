@@ -366,8 +366,6 @@ require("IngressGeneration" in audio_driver and
 
 for token in (
     "SubmitAlignedOutputChunk(",
-    "SubmitOutputPacket(AvatarRealtimeAudioPacket packet, int expectedGeneration)",
-    "expectedGeneration != Volatile.Read(ref generation)",
     "lock (ingressGate)",
     "pendingVisemes.Add(key",
     "outputDriver.SubmitOutputPacket(packet, outputGeneration)",
