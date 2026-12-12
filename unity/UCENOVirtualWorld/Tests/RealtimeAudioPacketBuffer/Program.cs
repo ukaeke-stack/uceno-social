@@ -100,11 +100,13 @@ static class PacketBufferTests
         public bool Reject;
         public bool ThrowOnCancel;
         public bool ThrowOnStop;
+        public bool ThrowOnSchedule;
         public double NextDspStart = 12.5d;
 
         public bool TrySchedule(AvatarRealtimeAudioPacket packet, out double scheduledStartDspTime)
         {
             Scheduled++;
+            if (ThrowOnSchedule) throw new InvalidOperationException("fake schedule failure");
             scheduledStartDspTime = NextDspStart;
             NextDspStart += packet.DurationMilliseconds / 1000d;
             return !Reject;
@@ -183,6 +185,43 @@ static class PacketBufferTests
         Check(!pump.TryEnqueue(OutputPacket("session-A", "stream-A", "utterance-A", 1)),
             "faulted pump rejects late output");
         Pass(nameof(OutputPumpFailsClosedOnInvalidPlaybackClock));
+    }
+
+    private static void OutputPumpFailsClosedWhenSinkThrows()
+    {
+        var sink = new FakePlaybackSink { ThrowOnSchedule = true };
+        var pump = new AvatarRealtimeAudioOutputPump(sink, 4, 4096);
+        Check(pump.BeginUtterance("session-throw", "stream-throw", "utterance-throw"),
+            "throwing sink session begins");
+        Check(pump.TryEnqueue(OutputPacket("session-throw", "stream-throw", "utterance-throw", 0)),
+            "valid packet enters output queue");
+        int failures = 0;
+        pump.PlaybackFailed += () => failures++;
+        Check(pump.Pump(1) == 0 && pump.State == AvatarAudioOutputState.Faulted,
+            "sink exception faults the output pump");
+        Check(failures == 1 && sink.Cancelled == 1,
+            "sink exception notifies owner and attempts utterance cancellation");
+        Check(!pump.TryEnqueue(OutputPacket("session-throw", "stream-throw", "utterance-throw", 1)),
+            "faulted pump rejects subsequent packets");
+        Pass(nameof(OutputPumpFailsClosedWhenSinkThrows));
+    }
+
+    private static void OutputPumpCancelsIfTimelineSubscriberThrows()
+    {
+        var sink = new FakePlaybackSink();
+        var pump = new AvatarRealtimeAudioOutputPump(sink, 4, 4096);
+        Check(pump.BeginUtterance("session-subscriber", "stream-subscriber", "utterance-subscriber"),
+            "subscriber failure session begins");
+        Check(pump.TryEnqueue(OutputPacket("session-subscriber", "stream-subscriber", "utterance-subscriber", 0)),
+            "valid packet enters output queue");
+        int failures = 0;
+        pump.ChunkScheduled += (_, _) => throw new InvalidOperationException("fake timeline failure");
+        pump.PlaybackFailed += () => failures++;
+        Check(pump.Pump(1) == 1 && pump.State == AvatarAudioOutputState.Faulted,
+            "timeline subscriber exception faults the pump after scheduling");
+        Check(sink.Cancelled == 1 && failures == 1,
+            "subscriber failure cancels already scheduled utterance and notifies owner");
+        Pass(nameof(OutputPumpCancelsIfTimelineSubscriberThrows));
     }
 
     private static void OutputCancellationIsIdempotentAndRejectsLateChunks()
@@ -340,6 +379,8 @@ static class PacketBufferTests
         ConcurrentProducersRespectHardBounds();
         OutputPumpUsesSinkDspClockAndBounds();
         OutputPumpFailsClosedOnInvalidPlaybackClock();
+        OutputPumpFailsClosedWhenSinkThrows();
+        OutputPumpCancelsIfTimelineSubscriberThrows();
         OutputCancellationIsIdempotentAndRejectsLateChunks();
         OutputTeardownSurvivesSinkExceptions();
         Pcm16DecodesLittleEndianToNormalizedFloat();
