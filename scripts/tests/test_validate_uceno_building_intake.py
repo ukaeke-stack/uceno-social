@@ -65,7 +65,7 @@ def make_glb(buffer_view_length=36, images=None, primitive_updates=None, indexed
         document["extensionsRequired"] = ["KHR_texture_basisu"]
     encoded = json.dumps(document, separators=(",", ":")).encode("utf-8")
     encoded += b" " * ((4 - len(encoded) % 4) % 4)
-    binary = b"\\0" * 36 + ktx2_payload
+    binary = b"\0" * 36 + ktx2_payload
     chunks = struct.pack("<II", len(encoded), 0x4E4F534A) + encoded
     chunks += struct.pack("<II", len(binary), 0x004E4942) + binary
     return struct.pack("<4sII", b"glTF", 2, 12 + len(chunks)) + chunks
@@ -155,7 +155,7 @@ class BuildingIntakeTests(unittest.TestCase):
     def test_rejects_malformed_embedded_ktx2_header(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            blob = make_glb(ktx2_payload=b"not-a-valid-ktx2-header".ljust(80, b"\\0"))
+            blob = make_glb(ktx2_payload=b"not-a-valid-ktx2-header".ljust(80, b"\0"))
             (root / "house.glb").write_bytes(blob)
             item = candidate(
                 state="downloaded_verified",
