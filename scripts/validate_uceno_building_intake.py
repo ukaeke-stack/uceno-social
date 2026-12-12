@@ -219,6 +219,7 @@ The intake gate rejects metadata-only claims, malformed containers, invalid vert
             return ["file: glTF extension declarations must be arrays"]
 
         referenced_images: set[int] = set()
+        basisu_images: set[int] = set()
         for texture in textures:
             if not isinstance(texture, dict):
                 return ["file: GLB texture entry must be an object"]
@@ -233,10 +234,19 @@ The intake gate rejects metadata-only claims, malformed containers, invalid vert
                 if not isinstance(basisu_source, int) or isinstance(basisu_source, bool) or not 0 <= basisu_source < len(images):
                     return ["file: KHR_texture_basisu references a missing image source"]
                 referenced_images.add(basisu_source)
+                basisu_images.add(basisu_source)
             if source is None and basisu_source is None:
                 return ["file: texture must reference an embedded image source"]
         if referenced_images != set(range(len(images))):
             return ["file: every embedded image must be referenced by a texture"]
+        ktx2_images = {
+            index for index, image in enumerate(images)
+            if image.get("mimeType") == "image/ktx2"
+            or (isinstance(image.get("uri"), str)
+                and image["uri"].lower().startswith("data:image/ktx2;"))
+        }
+        if not ktx2_images.issubset(basisu_images):
+            return ["file: every KTX2 image must be referenced through KHR_texture_basisu"]
         if has_ktx2:
             if "KHR_texture_basisu" not in extensions_used:
                 return ["file: KTX2 images require KHR_texture_basisu in extensionsUsed"]
