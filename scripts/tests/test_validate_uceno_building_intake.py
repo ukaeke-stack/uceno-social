@@ -23,7 +23,7 @@ def candidate(**updates):
     return value
 
 
-def make_glb(buffer_view_length=36, images=None, primitive_updates=None, indexed=False, ktx2_payload=None, ktx2_as_core_source=False):
+def make_glb(buffer_view_length=36, images=None, primitive_updates=None, indexed=False, ktx2_payload=None, ktx2_as_core_source=False, meshopt_fallback=False):
     primitive = {"attributes": {"POSITION": 0}, "material": 0}
     accessors = [{"bufferView": 0, "componentType": 5126, "count": 3, "type": "VEC3"}]
     if indexed:
@@ -66,6 +66,27 @@ def make_glb(buffer_view_length=36, images=None, primitive_updates=None, indexed
     if has_ktx2:
         document["extensionsUsed"] = ["KHR_texture_basisu"]
         document["extensionsRequired"] = ["KHR_texture_basisu"]
+    if meshopt_fallback:
+        document["buffers"] = [
+            {"byteLength": 36 + len(ktx2_payload)},
+            {"byteLength": buffer_view_length, "extensions": {"EXT_meshopt_compression": {"fallback": True}}},
+        ]
+        document["bufferViews"][0] = {
+            "buffer": 1,
+            "byteLength": buffer_view_length,
+            "extensions": {
+                "EXT_meshopt_compression": {
+                    "buffer": 0,
+                    "byteOffset": 0,
+                    "byteLength": 36,
+                    "byteStride": 12,
+                    "count": 3,
+                    "mode": "ATTRIBUTES",
+                }
+            },
+        }
+        document["extensionsUsed"].append("EXT_meshopt_compression")
+        document["extensionsRequired"].append("EXT_meshopt_compression")
     encoded = json.dumps(document, separators=(",", ":")).encode("utf-8")
     encoded += b" " * ((4 - len(encoded) % 4) % 4)
     binary = b"\0" * 36 + ktx2_payload
@@ -129,6 +150,41 @@ class BuildingIntakeTests(unittest.TestCase):
                 technical={"dimensions_m": [12, 8, 6], "polygon_count": 12000},
             )
             self.assertEqual(validate_candidate(item, root), [])
+
+    def test_accepts_required_meshopt_fallback_buffer(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            blob = make_glb(meshopt_fallback=True)
+            (root / "house.glb").write_bytes(blob)
+            item = candidate(
+                state="downloaded_verified",
+                file={"path": "house.glb", "bytes": len(blob), "sha256": hashlib.sha256(blob).hexdigest()},
+                technical={"dimensions_m": [12, 8, 6], "polygon_count": 12000},
+            )
+            self.assertEqual(validate_candidate(item, root), [])
+
+    def test_rejects_meshopt_fallback_buffer_without_required_extension(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            blob = make_glb(meshopt_fallback=True)
+            raw = bytearray(blob)
+            # The regression fixture's JSON is the first chunk; remove the required extension declaration.
+            json_length = struct.unpack("<I", raw[12:16])[0]
+            document = json.loads(bytes(raw[20:20 + json_length]).decode("utf-8").rstrip(" \\t\\r\\n\\0"))
+            document["extensionsRequired"].remove("EXT_meshopt_compression")
+            encoded = json.dumps(document, separators=(",", ":")).encode("utf-8")
+            encoded += b" " * ((4 - len(encoded) % 4) % 4)
+            binary_offset = 20 + json_length
+            binary = bytes(raw[binary_offset:])
+            rebuilt_chunks = struct.pack("<II", len(encoded), 0x4E4F534A) + encoded + binary
+            rebuilt = struct.pack("<4sII", b"glTF", 2, 12 + len(rebuilt_chunks)) + rebuilt_chunks
+            (root / "house.glb").write_bytes(rebuilt)
+            item = candidate(
+                state="downloaded_verified",
+                file={"path": "house.glb", "bytes": len(rebuilt), "sha256": hashlib.sha256(rebuilt).hexdigest()},
+                technical={"dimensions_m": [12, 8, 6], "polygon_count": 12000},
+            )
+            self.assertTrue(any("fallback buffers require EXT_meshopt_compression" in error for error in validate_candidate(item, root)))
 
     def test_accepts_embedded_ktx2_texture_with_basisu_extension(self):
         with tempfile.TemporaryDirectory() as tmp:
