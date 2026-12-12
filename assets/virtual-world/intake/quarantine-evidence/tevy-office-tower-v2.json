@@ -1,0 +1,69 @@
+{
+  "evidence_version": 1,
+  "status": "downloaded_quarantined",
+  "candidate_id": "tevy-office-tower-v2",
+  "provider": "tevy",
+  "title": "Office Tower",
+  "pinned_version": 2,
+  "source_page_url": "https://tevy.dev/models/office-tower",
+  "metadata_url": "https://tevy.dev/models/office-tower.json",
+  "download_url": "https://tevy.dev/models/office-tower/v2/lod0.glb",
+  "license_claim": "CC0-1.0",
+  "license_evidence_url": "https://tevy.dev/models/office-tower",
+  "retrieved_at_utc": "2026-12-12T07:02:36.969371+00:00",
+  "file": {
+    "filename": "d097adfb71480ac1d730a8eb02afe7368643e6453c056004b7aaa29ec723a33e.glb",
+    "bytes": 1087096,
+    "sha256": "d097adfb71480ac1d730a8eb02afe7368643e6453c056004b7aaa29ec723a33e",
+    "format": "glTF 2.0 binary"
+  },
+  "provider_metadata_checks": {
+    "live_metadata_retrieved": true,
+    "pinned_version_record_found": true,
+    "lod0_path_matched": true,
+    "provider_byte_size_matched": true,
+    "provider_sha256_matched": true
+  },
+  "structural_checks": {
+    "glb_header_and_declared_length": true,
+    "self_contained_binary_buffer": true,
+    "meshopt_fallback_buffer_layout": true,
+    "quantized_position_accessor_declarations": true,
+    "basisu_ktx2_texture_references": true,
+    "mesh_count": 2,
+    "primitive_count": 2,
+    "image_count": 3,
+    "texture_count": 3,
+    "material_count": 2,
+    "full_meshopt_and_ktx2_decoding": false
+  },
+  "independent_artifact_inspection": {
+    "artifact_run_id": 48944793795,
+    "artifact_id": 16603623204,
+    "artifact_name": "uceno-building-quarantine-48944793795",
+    "artifact_sha256": "3a09c1f777442211d550c602cc7458b30706d664716b4aab81e47901fd27c603",
+    "artifact_expires_at": "2026-12-26T07:02:37Z",
+    "archive_file_hash_matches_manifest": true,
+    "glb_magic_version_length_valid": true
+  },
+  "ci": {
+    "asset_download_pilot_run": 48944793795,
+    "asset_download_pilot_conclusion": "success",
+    "intake_validation_run": 48944768797,
+    "intake_validation_conclusion": "success"
+  },
+  "reviews": {
+    "visual_review": false,
+    "license_review": false,
+    "measured_dimensions_review": false,
+    "unity_import": false,
+    "approved_prefab": false
+  },
+  "counting": {
+    "candidate_inventory_total": 21,
+    "approved_prefabs": 0,
+    "required_prefabs": 108,
+    "counted_as_approved_prefab": false
+  },
+  "warning": "This record proves a provider-metadata-matched GLB download and structural intake pass only. It is not an asset approval or Unity import result. The binary is retained in the GitHub Actions artifact for 14 days and is not committed to the repository."
+}

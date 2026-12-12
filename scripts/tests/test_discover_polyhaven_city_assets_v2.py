@@ -140,6 +140,29 @@ class CityAssetDiscoveryTests(unittest.TestCase):
         }
         self.assertEqual(building_screen(asset), "not-building-category")
 
+    def test_zero_candidate_city_remains_an_explicit_coverage_gap(self):
+        coverage = summarize_city_coverage([])
+        cities_without_candidates = sorted(
+            city for city, data in coverage.items() if data["candidate_count"] == 0
+        )
+        cities_without_buildings = sorted(
+            city for city, data in coverage.items()
+            if data["unverified_whole_building_screen_candidates"] == 0
+        )
+        self.assertEqual(cities_without_candidates, sorted(CITY_THEMES))
+        self.assertEqual(cities_without_buildings, sorted(CITY_THEMES))
+
+    def test_nonbuilding_candidates_do_not_satisfy_whole_building_city_coverage(self):
+        coverage = summarize_city_coverage([{
+            "possible_city_theme_matches": {"EclipseCentral": ["downtown"]},
+            "roles": {"vegetation": ["tree"]},
+            "building_screen": "not-building-category",
+        }])
+        self.assertEqual(coverage["EclipseCentral"]["candidate_count"], 1)
+        self.assertEqual(
+            coverage["EclipseCentral"]["unverified_whole_building_screen_candidates"], 0
+        )
+
     def test_city_coverage_keeps_all_nine_cities_and_separates_possible_matches(self):
         coverage = summarize_city_coverage([{
             "possible_city_theme_matches": {"SolsticeBay": ["coastal"]},

@@ -26,7 +26,9 @@
           7.9
         ]
       },
-      "notes": "Standalone one-storey adobe house with walled yard; candidate only, visual and Unity checks outstanding."
+      "notes": "Standalone one-storey adobe house with walled yard; candidate only, visual and Unity checks outstanding.",
+      "download_url": "https://tevy.dev/models/adobe-house/v1/lod0.glb",
+      "metadata_url": "https://tevy.dev/models/adobe-house.json"
     },
     {
       "id": "tevy-pencil-building-v1",
@@ -50,7 +52,9 @@
           13.81
         ]
       },
-      "notes": "Narrow multi-tenant city building with shop and lift lobby; candidate only."
+      "notes": "Narrow multi-tenant city building with shop and lift lobby; candidate only.",
+      "download_url": "https://tevy.dev/models/pencil-building/v1/lod0.glb",
+      "metadata_url": "https://tevy.dev/models/pencil-building.json"
     },
     {
       "id": "tevy-hospital-building-v2",
@@ -74,7 +78,9 @@
           38.5
         ]
       },
-      "notes": "Six-storey hospital block with emergency entrance and rooftop helipad; candidate only."
+      "notes": "Six-storey hospital block with emergency entrance and rooftop helipad; candidate only.",
+      "download_url": "https://tevy.dev/models/hospital-building/v2/lod0.glb",
+      "metadata_url": "https://tevy.dev/models/hospital-building.json"
     },
     {
       "id": "tevy-office-tower-v2",
@@ -98,7 +104,9 @@
           29.3
         ]
       },
-      "notes": "Modern 15-storey slab office tower with glazed podium; candidate only."
+      "notes": "Modern 15-storey slab office tower with glazed podium; candidate only.",
+      "download_url": "https://tevy.dev/models/office-tower/v2/lod0.glb",
+      "metadata_url": "https://tevy.dev/models/office-tower.json"
     },
     {
       "id": "tevy-factory-hall-v1",
@@ -122,7 +130,9 @@
           46.35
         ]
       },
-      "notes": "Steel-frame production hall with crane and open end; candidate only."
+      "notes": "Steel-frame production hall with crane and open end; candidate only.",
+      "download_url": "https://tevy.dev/models/factory-hall/v1/lod0.glb",
+      "metadata_url": "https://tevy.dev/models/factory-hall.json"
     },
     {
       "id": "tevy-village-church-v2",
@@ -146,7 +156,9 @@
           12
         ]
       },
-      "notes": "Standalone village church with tower and spire; candidate only."
+      "notes": "Standalone village church with tower and spire; candidate only.",
+      "download_url": "https://tevy.dev/models/village-church/v2/lod0.glb",
+      "metadata_url": "https://tevy.dev/models/village-church.json"
     },
     {
       "id": "tevy-village-house-v2",
@@ -170,7 +182,9 @@
           11.61
         ]
       },
-      "notes": "Standalone two-storey timber house; candidate only."
+      "notes": "Standalone two-storey timber house; candidate only.",
+      "download_url": "https://tevy.dev/models/village-house/v2/lod0.glb",
+      "metadata_url": "https://tevy.dev/models/village-house.json"
     },
     {
       "id": "tevy-supermarket-shell-v2",
@@ -194,7 +208,113 @@
           21.93
         ]
       },
-      "notes": "Single-storey supermarket with empty interior ready for fit-out; candidate only."
+      "notes": "Single-storey supermarket with empty interior ready for fit-out; candidate only.",
+      "download_url": "https://tevy.dev/models/supermarket-shell/v2/lod0.glb",
+      "metadata_url": "https://tevy.dev/models/supermarket-shell.json"
+    },
+    {
+      "id": "tevy-apartment-block-v2",
+      "provider": "tevy",
+      "source_url": "https://tevy.dev/models/apartment-block",
+      "license": "CC0-1.0",
+      "license_url": "https://tevy.dev/models/apartment-block",
+      "title": "Apartment Block",
+      "category": "architecture/buildings/residential",
+      "state": "candidate",
+      "source_version": "v2",
+      "city_assignment": "unassigned",
+      "review_status": "not_reviewed",
+      "reported_technical": {
+        "triangles": 53690,
+        "file_size": "1.2 MB",
+        "lod_count": 3,
+        "dimensions_m": [
+          30.24,
+          22.32,
+          17.3
+        ]
+      },
+      "notes": "Six-storey residential block with three ground-floor shops; source describes detailed facade and night-lit windows. Candidate only; visual, licence and Unity checks outstanding.",
+      "download_url": "https://tevy.dev/models/apartment-block/v2/lod0.glb",
+      "metadata_url": "https://tevy.dev/models/apartment-block.json"
+    },
+    {
+      "id": "tevy-school-building-v1",
+      "provider": "tevy",
+      "source_url": "https://tevy.dev/models/school-building",
+      "license": "CC0-1.0",
+      "license_url": "https://tevy.dev/models/school-building",
+      "title": "School Building",
+      "category": "architecture/buildings/civic",
+      "state": "candidate",
+      "source_version": "v1",
+      "city_assignment": "unassigned",
+      "review_status": "not_reviewed",
+      "reported_technical": {
+        "triangles": 17178,
+        "file_size": "2.8 MB",
+        "lod_count": 3,
+        "dimensions_m": [
+          42.6,
+          10.13,
+          24.34
+        ]
+      },
+      "notes": "Two-storey school with sports-hall wing and fenced yard; candidate only; visual, licence and Unity checks outstanding.",
+      "download_url": "https://tevy.dev/models/school-building/v1/lod0.glb",
+      "metadata_url": "https://tevy.dev/models/school-building.json"
+    },
+    {
+      "id": "tevy-lighthouse-v2",
+      "provider": "tevy",
+      "source_url": "https://tevy.dev/models/lighthouse",
+      "license": "CC0-1.0",
+      "license_url": "https://tevy.dev/models/lighthouse",
+      "title": "Lighthouse",
+      "category": "architecture/buildings/civic",
+      "state": "candidate",
+      "source_version": "v2",
+      "city_assignment": "unassigned",
+      "review_status": "not_reviewed",
+      "reported_technical": {
+        "triangles": 19140,
+        "file_size": "2.7 MB",
+        "lod_count": 3,
+        "dimensions_m": [
+          25.03,
+          29.67,
+          17.11
+        ]
+      },
+      "notes": "Coastal lighthouse with attached keeper's cottage and moving lens; candidate only; visual, licence and Unity checks outstanding.",
+      "download_url": "https://tevy.dev/models/lighthouse/v2/lod0.glb",
+      "metadata_url": "https://tevy.dev/models/lighthouse.json"
+    },
+    {
+      "id": "tevy-timber-frame-house-v1",
+      "provider": "tevy",
+      "source_url": "https://tevy.dev/models/timber-frame-house",
+      "license": "CC0-1.0",
+      "license_url": "https://tevy.dev/models/timber-frame-house",
+      "title": "Timber-Framed House",
+      "category": "architecture/buildings/residential",
+      "state": "candidate",
+      "source_version": "v1",
+      "city_assignment": "unassigned",
+      "review_status": "not_reviewed",
+      "reported_technical": {
+        "triangles": 20308,
+        "file_size": "2.0 MB",
+        "lod_count": 3,
+        "dimensions_m": [
+          13.1,
+          10.44,
+          7.48
+        ]
+      },
+      "notes": "Two-storey timber-framed cottage with a furnished ground-floor room and animated doors/shutters; candidate only; visual, licence and Unity checks outstanding.",
+      "download_url": "https://tevy.dev/models/timber-frame-house/v1/lod0.glb",
+      "metadata_url": "https://tevy.dev/models/timber-frame-house.json"
     }
   ]
 }
