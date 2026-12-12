@@ -63,7 +63,7 @@ const checks = [
 
   ["Remote Addressables catalogs are checked and updated before city labels resolve", /CheckForCatalogUpdates\(false\)/.test(delivery) && /UpdateCatalogs\(catalogCheck.Result, false\)/.test(delivery)],
   ["Download progress is exposed", /ProgressChanged\?\.Invoke\(label, download\.PercentComplete\)/.test(delivery)],
-  ["Failures are retried with bounded attempts and increasing realtime backoff", /int attempts = Mathf.Max\(1, maxAttempts\)/.test(delivery) && /attempt < attempts/.test(delivery) && /WaitForSecondsRealtime\(retryDelay \* attempt\)/.test(delivery)],
+  ["Download failures and size-lookup failures use bounded increasing realtime backoff", /int attempts = Mathf.Max\(1, maxAttempts\)/.test(delivery) && /attempt < attempts/.test(delivery) && /WaitForSecondsRealtime\(retryDelay \* attempt\)/.test(delivery) && /Could not calculate the content download size[\s\S]*?WaitForSecondsRealtime\(retryDelay \* attempt\)/.test(delivery) && /if \(sizeHandle\.IsValid\(\)\) Addressables\.Release\(sizeHandle\)/.test(delivery)],
   ["Successful labels are cached in session", /readyLabels\.Add\(label\)/.test(delivery)],
   ["Developer preload list exists", /preloadLabels/.test(delivery) && /PreloadConfiguredContent/.test(delivery)],
   ["Remote catalog is configurable", /remoteCatalogUrl/.test(delivery)],
