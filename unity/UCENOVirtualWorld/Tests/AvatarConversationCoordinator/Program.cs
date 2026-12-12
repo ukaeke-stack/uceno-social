@@ -326,7 +326,9 @@ static class Tests
         Assert(scheduler.SubmitFrameAtDspTime(default, 141d, oldGeneration),
             "old DSP epoch frame queues before reset");
         TickScheduler(scheduler);
-        scheduler.SubmitReset();
+        typeof(AvatarTimestampedFaceFrameScheduler)
+            .GetMethod("OnAudioConfigurationChanged", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .Invoke(scheduler, new object[] { true });
         int newGeneration = scheduler.CurrentGeneration;
         Assert(newGeneration != oldGeneration, "reset establishes a new face generation");
 
