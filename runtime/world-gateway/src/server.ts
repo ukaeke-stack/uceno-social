@@ -33,6 +33,7 @@ import { createAgentAuthorizationHttpHandler } from "./agent-authorization-http.
 const PORT = Number(process.env.PORT || 8080);
 const INSTANCE_ID = process.env.WORLD_INSTANCE_ID || "";
 const DATABASE_URL = process.env.DATABASE_URL || "";
+const AGENT_AUTHORIZATION_DATABASE_URL = process.env.AGENT_AUTHORIZATION_DATABASE_URL || "";
 const TOKEN_SECRET = process.env.WORLD_TOKEN_SECRET || "";
 const SESSION_SECRET = process.env.SESSION_SECRET || "";
 // Explicit opt-in only: migrations 043–046 and least-privilege DB grants must be deployed first.
@@ -293,21 +294,33 @@ function resolveHorizontalMovement(player: Player, nextX: number, nextZ: number)
 if (!/^[0-9a-f-]{36}$/i.test(INSTANCE_ID) || !DATABASE_URL || TOKEN_SECRET.length < 32)
   throw new Error("WORLD_INSTANCE_ID, DATABASE_URL and a 32+ character WORLD_TOKEN_SECRET are required");
 
+if (AGENT_AUTHORIZATION_ENABLED &&
+    (!AGENT_AUTHORIZATION_DATABASE_URL || AGENT_AUTHORIZATION_DATABASE_URL === DATABASE_URL)) {
+  throw new Error("AGENT_AUTHORIZATION_DATABASE_URL must be a separate least-privilege login when agent authorization is enabled");
+}
 const sql = postgres(DATABASE_URL, { max: 8, idle_timeout: 20, connect_timeout: 10 });
-// Authorization stores use a dedicated pool so their server-enforced execution
-// limits do not change the latency policy for world simulation and persistence.
-// postgres@3.4.9 has no query_timeout or AbortSignal query API; PostgreSQL
-// statement_timeout is the supported hard bound for each authorization statement.
-const agentAuthorizationSql = postgres(DATABASE_URL, {
-  max: 4,
-  idle_timeout: 20,
-  connect_timeout: 10,
-  connection: {
-    application_name: "uceno-agent-authorization",
-    statement_timeout: 5000,
-    idle_in_transaction_session_timeout: 5000,
-  },
-});
+// Use a separately provisioned login for agent authorization. Its PostgreSQL
+// ALTER ROLE defaults enforce timeouts without relying on Neon proxy startup
+// parameter forwarding. Never inherit world-gateway credentials when enabled.
+const agentAuthorizationSql = postgres(
+  AGENT_AUTHORIZATION_DATABASE_URL || DATABASE_URL,
+  { max: 4, idle_timeout: 20, connect_timeout: 10 },
+);
+async function verifyAgentAuthorizationDatabasePolicy(): Promise<void> {
+  if (!AGENT_AUTHORIZATION_ENABLED) return;
+  const settings = await agentAuthorizationSql`
+    SELECT name, setting::int AS setting, unit
+    FROM pg_settings
+    WHERE name IN ('statement_timeout', 'idle_in_transaction_session_timeout')
+  `;
+  const byName = new Map(settings.map(row => [String(row.name), row]));
+  for (const name of ["statement_timeout", "idle_in_transaction_session_timeout"]) {
+    const setting = byName.get(name);
+    if (!setting || Number(setting.setting) !== 5000 || setting.unit !== "ms") {
+      throw new Error("Agent authorization database role must enforce " + name + " = 5000ms");
+    }
+  }
+}
 // Atomic PostgreSQL fixed-window counter shared by every gateway instance.
 // HMAC keys are derived from TOKEN_SECRET; raw peer addresses are never persisted.
 const agentAuthorizationRateLimiter = createSharedAgentAuthorizationRateLimiter({
@@ -2439,7 +2452,8 @@ setInterval(async () => {
   finally { objectRefreshInProgress = false; }
 }, 2500);
 
-void acquireProcessOwnership()
+void verifyAgentAuthorizationDatabasePolicy()
+  .then(() => acquireProcessOwnership())
   .then(async () => {
     await heartbeat();
     assertProcessAuthority();
