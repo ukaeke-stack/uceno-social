@@ -89,16 +89,31 @@ namespace UCENO.VirtualWorld
             var request = new ContentRequest();
             if (string.IsNullOrWhiteSpace(label))
             {
-                completed?.Invoke(false, "A content label is required.");
+                InvokeEnsureCompletion(completed, false, "A content label is required.");
                 return request;
             }
 
             StartCoroutine(EnsureContentSharedRoutine(label.Trim(), (ok, error) =>
             {
                 if (!request.IsCancelled)
-                    completed?.Invoke(ok, error);
+                    InvokeEnsureCompletion(completed, ok, error);
             }));
             return request;
+        }
+
+        // A consumer callback must not abort the shared completion fan-out and
+        // prevent unrelated waiters from receiving the same download result.
+        private void InvokeEnsureCompletion(Action<bool, string> completed, bool succeeded, string error)
+        {
+            if (completed == null) return;
+            try
+            {
+                completed(succeeded, error);
+            }
+            catch (Exception exception)
+            {
+                Debug.LogException(exception, this);
+            }
         }
 
         public void AcquireContent(string label, Action<bool, string> completed = null)
