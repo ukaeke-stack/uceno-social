@@ -148,3 +148,78 @@
 2. If compilation passes, inspect any subsequent audit assertions before further acquisition changes. Keep source manifests and model binaries as pending review until their provenance, dimensions, complete-building geometry, textures, city relevance and Unity import are verified.
 3. Continue source coverage work only after the audit tool is executable; do not relax candidate thresholds to force the nine-city gate green.
 4. Reconcile PR #38's stacked base and dependencies before any merge consideration. Keep PR #67 persistence schema and event-policy contract fixes isolated on their existing branch.
+
+
+## 2026-12-04 scheduled coordinator checkpoint — recovered city acquisition evidence
+
+| Requirement | State | Evidence | Blocker / dependency | Next action |
+|---|---|---|---|---|
+| Nine-city source acquisition | Partial; 29 source GLBs binary-audited | Run 47110954651 artifact 15722198439; 24 Tevy + 3 Innerscene + 2 3DAssets.dev; all nine cities have at least one source record | Only 1–6 source models per city in this batch; acquisition requires 12 unique candidates per city | Expand provider-diverse acquisition without weakening filters |
+| Source provenance / embedded texture integrity | Binary-audit passed for recovered files | Artifact quality audit reports zero binary/provenance errors; texture evidence for all 29 GLBs | Does not establish visual quality, complete-building geometry or city-theme suitability | Human geometry/material review and duplicate check |
+| Unity imported city prefabs | Blocked / not imported | Nine-city gate run 47110965811 failed; validator reports missing city manifests and configured prefab paths | Unity Editor import, 108 genuine prefabs, nine complete manifests | Import only reviewed assets after Unity Editor access is available |
+| City-specific HDRIs and districts | Not verified / incomplete | No qualifying nine-city HDRI or 36-scene completion evidence in this artifact | Acquisition, import and city-level review | Acquire/import and validate separately |
+| Asset acquisition workflow | Failed with partial evidence retained | 47110954651 job logs: Innerscene coverage threshold not met; 3D Valley yielded no qualifying candidates in some cities; eight 3DAssets.dev candidates rejected for texture evidence | Provider coverage and strict candidate quality | Diagnose provider gaps and continue with independent sources |
+
+The recovered artifact is not a release pack. Source files remain pending human visual approval and Unity import. No requirement was promoted to imported, visually approved, Addressables-published or device-verified.
+
+### Throughput — scheduled coordinator baseline
+
+This is the first scheduled-run telemetry entry with explicit run start time and tool-observed results in the current coordinator history. Historical scheduled/manual elapsed-time telemetry is incomplete, so no earlier cumulative runtime is inferred. This run inspected the live PR/branch/workflow state, recovered and audited one 56,058,951-byte artifact, recorded the evidence in the city audit and requirement ledger, and made two documentation commits. No continuous background time is counted.
+
+
+## 2026-12-04 manual coordinator checkpoint — city dimension validation
+
+| Requirement | State | Evidence | Blocker / dependency | Next action |
+|---|---|---|---|---|
+| Provider dimension semantics | Unverified; fail-closed | 3DAssets.dev OpenAPI exposes `stats.sizeMeters` as three numbers without axis labels/order; glTF 2.0 itself is +Y-up and metre-based | Provider metadata tuple ordering is not documented; GLB node transforms may affect world bounds | Compute world-space bounds from GLB geometry and full node transforms; retain provider tuple as audit-only |
+| Nine-city source acquisition | Partial; 29 source GLBs from the recovered artifact | Run 47110954651 / artifact 15722198439, as previously recorded in the asset audit | Fewer than 12 unique source candidates per city; current discovery workflow failed | Expand provider coverage without relaxing complete-building, licence, texture or city-theme rules |
+| Unity imported city art | Blocked / not imported | Latest PR #38 nine-city imported-art gate failed; no verified Unity import or visual approval | Unity Editor access/licensing, 108 genuine prefabs, nine manifests, nine HDRIs and 36 district scenes | Keep import and visual acceptance separate from source acquisition |
+
+The current discovery/acquisition code uses the second metadata dimension as height. The provider's published schema does not substantiate that ordering. No code change was made to that assumption in this checkpoint; changing it by guess could silently misclassify building height and city eligibility. The GLB standard defines +Y as up, but world-space extents must be derived from actual mesh positions with node transforms applied. See [3DAssets.dev API schema](https://3dassets.dev/api/v1/openapi.json) and [Khronos glTF 2.0 coordinate system](https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html#coordinate-system-and-units).
+
+At the inspected PR #38 head `7d14d2b65fafd341198e439428a035813c683b79`, all associated workflows were completed before this documentation update. The city audit regression and gateway/content source checks passed; city architecture discovery/acquisition and the nine-city imported-art release gate failed. No acquisition run was active at inspection. This documentation-only update does not claim those failures were repaired.
+
+
+## 2026-12-04 manual coordinator checkpoint — PR #38 CI result
+
+The complete workflow set triggered by head `d98155c385c1c8f0e4562d4e325e22caaf235adb` has now finished. All 12 workflows are complete:
+
+- **Passed (10):** City Asset Audit Regression; World Gateway Tests; World Gateway Activity Tests; World Gateway and Unity Client (web build, gateway build and Unity source validation); World Entry Gateway Source Contract; content delivery source checks; Humanoid Animation Source Contract; Home Interior Source Contract; Voice HUD Source Checks; Unity Build Automation artifact handoff source checks.
+- **Failed (2):** city architecture source discovery/acquisition; nine-city imported-art release gate.
+- Audit regression compiled and its regression tests passed. This is not proof of visual quality or Unity import.
+- The acquisition workflow retained partial evidence but failed the required 12 unique verified candidates per city. Its final combined counts were SolsticeBay 2, VerdantReach 4, NexusDelta 4, AuroraHeights 2, SaffronDunes 1, MonsoonHarbour 2, EclipseCentral 2, OriginPlains 3 and AtlasFrontier 4 (24 total). The 3DAssets.dev-specific pass acquired only one SolsticeBay and one MonsoonHarbour model; other cities had zero from that provider. The 3D Valley pass had zero qualifying candidates in every city. These provider-specific results explain the source-coverage failure; do not lower the filters.
+- The imported-art validator still reports missing city source manifests and configured prefab files. No Unity-imported prefab, visually approved model, Addressables bundle, or device-tested city is established by these runs.
+
+### Geometry metadata evidence update
+
+The provider's current API schema defines `stats.sizeMeters` as exactly three numeric values but does not state their ordering. Its current documentation says the models are authored in metres with +Y up and that the API publishes bounding-box dimensions. That supports using +Y as the GLB vertical axis, but the schema still does not explicitly define the tuple's field order. Keep the axis-order uncertainty explicit; compute mesh bounds from the downloaded GLB before using height as an acceptance criterion. References: [3DAssets.dev API schema](https://3dassets.dev/api/v1/openapi.json), [3DAssets.dev model-coordinate guidance](https://3dassets.dev/blog/ai-assistant-3d-models-mcp), [Khronos glTF 2.0 coordinate system](https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html#coordinate-system-and-units).
+
+No code change was made to geometry-axis handling in this checkpoint. No merges, deployments, production migrations, secrets, APK builds, payments or escrow changes were performed.
+
+
+## 2026-12-04 manual coordinator run #6 — latest acquisition failure diagnosis
+
+- Rechecked the current open PR inventory and PR #38 branch. PR #38 remains open, draft and unmerged; the city-acquisition and imported-art workflows associated with the previously recorded head `924657ed5d63224b94002ed25857c77c4b1b38d3` have completed. No acquisition job remains active, so the city-art workstream can be inspected safely. No merge, deployment, production migration, secret change, APK build, payment or escrow operation was performed.
+- Latest workflow runs:
+  - City architecture source discovery/acquisition: [47310523615](https://github.com/ukaeke-stack/uceno-social/actions/runs/47310523615) — failed final completeness guard; partial artifact [15830145734](https://github.com/ukaeke-stack/uceno-social/actions/runs/47310523615/artifacts/15830145734), 56,058,283 bytes, ZIP SHA-256 `7ee022292d01fed95eba9c9c1b8df077d7e1385362598d787257161b14a02306`.
+  - Nine-City Imported Art Release Gate: [47310523912](https://github.com/ukaeke-stack/uceno-social/actions/runs/47310523912) — failed because city source manifests and configured prefab paths remain absent.
+  - City Asset Audit Regression: [47310523837](https://github.com/ukaeke-stack/uceno-social/actions/runs/47310523837) — passed.
+  - Other source checks on this workflow set passed: World Gateway and Unity Client, World Entry Gateway Source Contract, content delivery, Voice HUD, Humanoid Animation, Home Interior, World Gateway Tests, World Gateway Activity Tests, and Unity Build Automation artifact handoff. These are source/CI checks, not Unity Editor or device acceptance.
+- Acquisition audit counted 24 Tevy models (72 LOD binaries), three Innerscene GLBs and two 3DAssets.dev GLBs; all 29 source records passed the binary/provenance/texture audit. This does not prove visual quality, city fit, complete-building geometry or Unity import.
+- The strict 3DAssets.dev discovery pass searched thousands of catalogue records but returned no eligible complete-building candidates for VerdantReach, NexusDelta, SaffronDunes, EclipseCentral and OriginPlains; one for AuroraHeights; two for MonsoonHarbour; seven for AtlasFrontier. Dominant rejection causes were wrong catalogue category, missing explicit realistic style, non-building titles, no exterior evidence and undersized/too-narrow objects. Keep these checks intact; broadening search vocabulary is acceptable, weakening acceptance criteria is not.
+- The acquisition pass downloaded only two additional GLBs: one SolsticeBay and one MonsoonHarbour. The AuroraHeights candidate and seven AtlasFrontier candidates were rejected because their GLBs did not contain an embedded image referenced by a material texture. Per-city acquired counts for this provider were SolsticeBay 1, MonsoonHarbour 1, and zero for the other seven cities. The Tevy and 3D Valley stages also failed; Innerscene and the binary audit completed. The workflow correctly failed rather than treating partial acquisition as release-ready.
+- The imported-art gate still reports missing source manifests and the configured prefabs across the city catalogue. No imported prefab, nine-city manifest set, city-specific HDRI, 36-scene district set, visually approved asset, Addressables bundle or device-tested city is established.
+- No source code was changed in this run. This checkpoint records newly inspected CI evidence and narrows the next technical investigation: improve genuinely eligible provider coverage and inspect why provider candidates lack embedded material textures; do not infer provider dimension-axis order from `sizeMeters`, and do not create placeholder manifests/prefabs.
+
+
+## 2026-12-04 manual coordinator run #7 — provider-stage evidence refinement
+
+- Fresh PR inspection confirms PR #38 is still open, draft and unmerged; base branch `feature/uceno-virtual-world-architecture`, head branch `feature/uceno-unity-foundation`, current head `0c7b967cba254f835c26a5cac1930a9832e92003`. GitHub reports mergeable, but this is not release approval and no merge was attempted. The current head has no associated pull-request workflow runs.
+- No new acquisition run was started. The most recent completed acquisition job remains run 47310523615; its source audit passed but its acquisition completeness guard failed. The nine-city imported-art gate also remains failed.
+- Re-read the actual acquisition job log rather than relying on the prior summary. The 3DAssets.dev catalogue discovery queried 1,574–2,488 raw records per city (about 17,809 across nine cities). Only SolsticeBay (3), AuroraHeights (1), MonsoonHarbour (2) and AtlasFrontier (7) produced qualifying candidates; VerdantReach, NexusDelta, SaffronDunes, EclipseCentral and OriginPlains produced zero. Most common rejection classes were non-building category and missing explicit realistic-style metadata, followed by title, exterior and scale failures. This indicates a provider metadata/catalogue coverage mismatch, not evidence that the strict building policy is wrong.
+- The 3D Valley job returned zero qualifying candidates in all nine cities. It rejected 23 records across the cities where results existed; no evidence in this log justifies weakening the complete-building or licensing policy.
+- The 3DAssets.dev acquisition stage obtained two models. The AuroraHeights hanok candidate and seven AtlasFrontier candidates failed the embedded material-texture evidence requirement. The current acquisition code only accepts embedded image evidence; the logs do not establish whether these models use external image URIs, unsupported image extensions, or genuinely have no material texture. Do not change acceptance behavior until the GLB JSON is inspected directly.
+- The same job reports Tevy, strict 3DAssets.dev discovery, acquisition and 3D Valley stages as failed; Innerscene and the binary/provenance audit passed. The log excerpts inspected here do not expose a precise Tevy failure cause, so it remains unknown rather than guessed.
+- The audit summary remains 24 valid Tevy source models / 72 LOD binaries, 3 valid Innerscene GLBs and 2 valid 3DAssets.dev GLBs. The audit passed for all 29 source records, including embedded-texture evidence for the downloaded records. This is source integrity only; it does not establish final visual quality, prefab import or city approval.
+- Engineering decision: next code work should add deterministic GLB texture-reference diagnostics that distinguish embedded bufferView/data-URI images from external URI images and unsupported extension-based texture sources, without accepting any newly discovered external asset as release-ready. Before implementing any automatic texture fetch or rewrite, inspect representative source GLBs and enforce host allowlists, MIME/size limits, checksum/provenance capture and full reference validation. In parallel, inspect the Tevy stage's full log to determine its real failure cause. Do not broaden provider filters or mark the city gate passed.
+- No source-code change, acquisition rerun, merge, deployment, production migration, secret change, APK build, Unity Editor operation, payment activation or escrow change was performed in this run. The requirement ledger itself is the only intended change for this checkpoint.

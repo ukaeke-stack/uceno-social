@@ -76,6 +76,12 @@ CITY_THEME_ANCHORS = {
     "AtlasFrontier": ("industrial", "factory", "warehouse", "hangar", "logistics", "workshop", "manufacturing", "terminal", "plant", "steel", "power station", "laboratory", "assay", "depot"),
 }
 
+# Prevent generic coastal keywords from routing visually unrelated architecture
+# into a city whose identity depends on a different climate or regional style.
+CITY_THEME_EXCLUSIONS = {
+    "MonsoonHarbour": ("greek", "mediterranean", "aegean", "cycladic"),
+}
+
 WHOLE_BUILDING_TITLE_TERMS = (
     "building", "skyscraper", "tower", "high rise", "high-rise", "office",
     "residential block", "apartment block", "apartment building", "hotel",
@@ -289,6 +295,11 @@ def validate_complete_building(detail, city):
         if not words_present(searchable, TOWER_TERMS):
             raise ValueError("Eclipse Central candidate is not a skyscraper/office tower")
     relevance_text = searchable + " " + " ".join(tags)
+    excluded_themes = words_present(relevance_text, CITY_THEME_EXCLUSIONS.get(city, ()))
+    if excluded_themes:
+        raise ValueError(
+            f"Asset conflicts with target-city exclusions: {', '.join(excluded_themes)}"
+        )
     if not words_present(relevance_text, CITY_RELEVANCE.get(city, ())):
         raise ValueError("Asset is not relevant to the target city")
     if not words_present(relevance_text, CITY_THEME_ANCHORS.get(city, ())):

@@ -7,7 +7,7 @@ import { serializeActivitySession, restoreActivitySession } from "./activity-per
 import { parseWorldDistricts, findWorldDistrict, type WorldDistrict } from "./district-policy.js";
 import { parseWorldCityCatalog, type WorldCity } from "./city-catalog-policy.js";
 import { resolveReadyCityRuntime, resolveCityRuntime, districtsForCity } from "./city-runtime-policy.js";
-import { matchesDistrictTransition, planDistrictTransition } from "./district-transition-policy.js";
+import { isDistrictTransitionExpired, matchesDistrictTransition, planDistrictTransition } from "./district-transition-policy.js";
 import { parseCityDistrictCollisionManifest } from "./district-collision-policy.js";
 import { sameSpatialVoiceRoom, isWithinVoiceRange, isWithinVoiceRangeWithHysteresis, isValidVoiceSignal } from "./voice-policy.js";
 import { resolveInteraction, isInteractionAllowed } from "./interaction-policy.js";
@@ -1274,11 +1274,21 @@ wss.on("connection", async (socket: WebSocket) => {
       if (msg && msg.type === "district_content_ready") {
         const pending = player.pendingDistrict;
         if (matchesDistrictTransition(pending, msg.districtId, msg.nonce)) {
+          // A client acknowledgement must not revive a transition that has
+          // already exceeded its server-side deadline, even if the next
+          // movement tick has not yet processed the timeout.
+          if (isDistrictTransitionExpired(pending, Date.now())) {
+            player.pendingDistrict = null;
+            send(socket, { type: "district_content_cancelled", districtId: pending.id,
+              nonce: pending.nonce, reason: "transition_timeout" });
+            return;
+          }
           await refreshDistrictObjectStates(player.worldId, pending.id);
           // The refresh yields to the event loop; reject an acknowledgement if
-          // this exact transition was cancelled or superseded while it ran.
+          // this exact transition expired, was cancelled, or was superseded.
           if (players.get(player.id) !== player || player.socket !== socket ||
               !matchesDistrictTransition(player.pendingDistrict, pending.id, pending.nonce) ||
+              isDistrictTransitionExpired(pending, Date.now()) ||
               socket.readyState !== WebSocket.OPEN) return;
           player.activeDistrictId = pending.id;
           player.pendingDistrict = null;

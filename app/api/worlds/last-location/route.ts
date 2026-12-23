@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getDb } from "@/lib/db";
 import { readSession } from "@/lib/session";
+import cityCatalog from "../../../../runtime/world-gateway/config/world-cities.json";
 
 export const runtime = "nodejs";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -19,6 +20,30 @@ function validVector(v: unknown, quaternion = false) {
 function bounded(value: unknown, maxBytes: number) {
   try { return Buffer.byteLength(JSON.stringify(value), "utf8") <= maxBytes; }
   catch { return false; }
+}
+function validDistrict(cityId: string, districtId: unknown) {
+  if (districtId === null || districtId === undefined) return true;
+  const city = cityCatalog.cities.find(candidate => candidate.id === cityId);
+  return !!city?.districts.some(district => district.id === districtId);
+}
+function validSavedPosition(cityId: string, value: unknown) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+  const position = value as Record<string, unknown>;
+  const city = cityCatalog.cities.find(candidate => candidate.id === cityId);
+  return !!city && typeof position.x === "number" && Number.isFinite(position.x) &&
+    typeof position.y === "number" && Number.isFinite(position.y) &&
+    typeof position.z === "number" && Number.isFinite(position.z) &&
+    position.x >= city.bounds.minX && position.x <= city.bounds.maxX &&
+    position.z >= city.bounds.minZ && position.z <= city.bounds.maxZ &&
+    position.y >= -100 && position.y <= 5000;
+}
+function validSavedRotation(value: unknown) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+  const rotation = value as Record<string, unknown>;
+  if (!["x", "y", "z", "w"].every(key => typeof rotation[key] === "number" &&
+      Number.isFinite(rotation[key]) && Math.abs(rotation[key] as number) <= 1.01)) return false;
+  const length = Math.hypot(rotation.x as number, rotation.y as number, rotation.z as number, rotation.w as number);
+  return length > 0.9 && length < 1.1;
 }
 async function accessibleWorld(worldId: string, userId: string) {
   const sql = getDb();
@@ -54,20 +79,29 @@ export async function GET() {
     if (!rows.length) return NextResponse.json({ location: null, canContinue: false });
     const location = rows[0];
     const world = await accessibleWorld(location.worldId, session.id);
+    if (!validSavedPosition(location.cityId, location.position) || !validSavedRotation(location.rotation) ||
+        !bounded(location.activityProgress, 4000) || !validDistrict(location.cityId, location.districtId)) {
+      return NextResponse.json({ location: null, canContinue: false, fallback: "gateway" });
+    }
     if (!world || world.cityId !== location.cityId)
       return NextResponse.json({ location: null, canContinue: false, fallback: "gateway" });
-    if (location.locationKind === "home" && location.targetId) {
+    if (!["world","home","event","social"].includes(location.locationKind) ||
+        ((location.locationKind === "home" || location.locationKind === "event") && !location.targetId)) {
+      return NextResponse.json({ location: null, canContinue: false, fallback: "gateway" });
+    }
+    if (location.locationKind === "home") {
       const home = await sql`SELECT id FROM virtual_homes h
         LEFT JOIN virtual_home_members hm ON hm.home_id = h.id AND hm.user_id = ${session.id}::uuid
-        WHERE h.id = ${location.targetId}::uuid
+        WHERE h.id = ${location.targetId}::uuid AND h.world_id = ${location.worldId}::uuid
           AND (h.owner_user_id = ${session.id}::uuid OR hm.user_id IS NOT NULL) LIMIT 1`;
       if (!home.length) return NextResponse.json({ location: null, canContinue: false, fallback: "gateway" });
     }
-    if (location.locationKind === "event" && location.targetId) {
+    if (location.locationKind === "event") {
       const event = await sql`SELECT id FROM virtual_world_events e
         JOIN virtual_world_event_attendees a ON a.event_id = e.id
-        WHERE e.id = ${location.targetId}::uuid AND a.user_id = ${session.id}::uuid
-          AND a.attendance_status = 'going' AND e.status = 'scheduled' AND e.ends_at > NOW() LIMIT 1`;
+        WHERE e.id = ${location.targetId}::uuid AND e.world_id = ${location.worldId}::uuid
+          AND a.user_id = ${session.id}::uuid AND a.attendance_status = 'going'
+          AND e.status = 'scheduled' AND e.ends_at > NOW() LIMIT 1`;
       if (!event.length) return NextResponse.json({ location: null, canContinue: false, fallback: "gateway" });
     }
     return NextResponse.json({ location, canContinue: true }, {
@@ -89,6 +123,8 @@ export async function PUT(request: NextRequest) {
       (body.districtId !== undefined && (typeof body.districtId !== "string" || !/^[a-z0-9-]{2,48}$/.test(body.districtId))) ||
       !["world","home","event","social"].includes(String(body.locationKind ?? "world")) ||
       (body.targetId !== undefined && body.targetId !== null && (typeof body.targetId !== "string" || !UUID.test(body.targetId))) ||
+      ((body.locationKind === "home" || body.locationKind === "event") &&
+        (typeof body.targetId !== "string" || !UUID.test(body.targetId))) ||
       (body.activityProgress !== undefined && !bounded(body.activityProgress, 4000))) {
     return NextResponse.json({ error: "Invalid saved location fields" }, { status: 400 });
   }
@@ -97,6 +133,8 @@ export async function PUT(request: NextRequest) {
     const world = await accessibleWorld(body.worldId, session.id);
     if (!world || !CITY_IDS.has(world.cityId))
       return NextResponse.json({ error: "World is unavailable" }, { status: 404 });
+    if (!validDistrict(world.cityId, body.districtId))
+      return NextResponse.json({ error: "District is not part of the selected city" }, { status: 400 });
     const checkpoint = await sql`
       SELECT position, rotation, updated_at AS "updatedAt"
       FROM virtual_world_player_state

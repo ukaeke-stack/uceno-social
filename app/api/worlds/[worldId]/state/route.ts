@@ -24,6 +24,11 @@ function quaternion(value: unknown): value is Quaternion {
   const length = Math.hypot(value.x as number, value.y as number, value.z as number, value.w as number);
   return length > 0.9 && length < 1.1;
 }
+function withinCityBounds(city: (typeof cityCatalog.cities)[number], position: Vector3): boolean {
+  return position.x >= city.bounds.minX && position.x <= city.bounds.maxX &&
+    position.z >= city.bounds.minZ && position.z <= city.bounds.maxZ &&
+    position.y >= -100 && position.y <= 5000;
+}
 
 async function canAccessWorld(worldId: string, userId: string) {
   const sql = getDb();
@@ -115,6 +120,8 @@ export async function PUT(request: NextRequest, { params }: Context) {
     const cityId = String(cityRows[0]?.cityId ?? "");
     const city = cityCatalog.cities.find(item => item.id === cityId);
     if (!city) return NextResponse.json({ error: "World city is not registered" }, { status: 409 });
+    if (!withinCityBounds(city, position))
+      return NextResponse.json({ error: "Checkpoint position is outside the selected city bounds" }, { status: 400 });
     const px = position.x as number, pz = position.z as number;
     const district = city.districts.find(item =>
       Math.hypot(px - item.center.x, pz - item.center.z) <= item.radius
