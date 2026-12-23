@@ -4,6 +4,11 @@ import path from "node:path";
 const root = process.cwd();
 const read = (relative) => fs.readFileSync(path.join(root, relative), "utf8");
 const manifest = JSON.parse(read("unity/UCENOVirtualWorld/Packages/manifest.json"));
+const projectVersion = read("unity/UCENOVirtualWorld/ProjectSettings/ProjectVersion.txt");
+const androidBuildWorkflow = read(".github/workflows/uceno-unity-android.yml");
+const contentExportWorkflow = read(".github/workflows/uceno-unity-content-export.yml");
+const editorVersionMatch = projectVersion.match(/^m_EditorVersion:\\s*(\\S+)\\s*$/m);
+const editorVersion = editorVersionMatch?.[1] ?? "";
 const delivery = read("unity/UCENOVirtualWorld/Assets/UCENO/Scripts/WorldContentDelivery.cs");
 const sceneBuilder = read("unity/UCENOVirtualWorld/Assets/UCENO/Editor/FreeAssetWorldSceneBuilder.cs");
 const cityScenePipeline = read("unity/UCENOVirtualWorld/Assets/UCENO/Editor/WorldCityScenePipeline.cs");
@@ -50,6 +55,13 @@ const checks = [
   ["Districts contain role, centre, radius and city-specific layout metadata", cityCatalog.cities.every(city => city.districts.every(district => district.role && district.center && Number.isFinite(district.radius) && district.layout === city.layout.pattern))],
   ["City catalogue tests cover duplicate IDs, bounds and incomplete districts", cityTests.includes("rejects fewer than ten cities") && cityTests.includes("invalid spawn bounds") && cityTests.includes("fewer than four districts")],
 
+  ["Unity Editor project version is explicitly pinned", /^m_EditorVersion:\\s*6000\\.3\\.\\d+f\\d+\\s*$/m.test(projectVersion)],
+  ["Android build workflow uses the exact project Editor version", Boolean(editorVersion) && androidBuildWorkflow.includes("unityVersion: " + editorVersion)],
+  ["Content-only export workflow uses the exact project Editor version", Boolean(editorVersion) && contentExportWorkflow.includes("unityVersion: " + editorVersion)],
+  ["Android build remains manual and explicitly feature-gated", /workflow_dispatch:/.test(androidBuildWorkflow) && /UCENO_UNITY_CI_ENABLED == 'true'/.test(androidBuildWorkflow)],
+  ["Android build targets ARM64 IL2CPP through the reviewed build method", /BuildAndroidDevelopment/.test(buildCommand) && /ScriptingImplementation\\.IL2CPP/.test(buildCommand) && /AndroidArchitecture\\.ARM64/.test(buildCommand)],
+  ["Content export remains manual, feature-gated and player-build-free", /workflow_dispatch:/.test(contentExportWorkflow) && /UCENO_UNITY_CONTENT_EXPORT_ENABLED == 'true'/.test(contentExportWorkflow) && /ExportWorldContentOnly/.test(contentExportWorkflow)],
+  ["Required networking and content packages are declared", Boolean(manifest.dependencies?.["com.endel.nativewebsocket"]) && Boolean(manifest.dependencies?.["io.livekit:client-sdk-unity"]) && manifest.dependencies?.["com.unity.addressables"] === "2.7.6"],
   ["Addressables package is declared", manifest.dependencies?.["com.unity.addressables"] === "2.7.6"],
   ["Addressables catalog refreshes versioned remote content", /CheckForCatalogUpdates\(false\)/.test(delivery) && /UpdateCatalogs\(catalogCheck.Result, false\)/.test(delivery)],
   ["On-demand dependency size is checked", /GetDownloadSizeAsync\(label\)/.test(delivery)],
