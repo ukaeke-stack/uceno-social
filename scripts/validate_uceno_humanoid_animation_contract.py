@@ -23,6 +23,7 @@ SPEECH_BRIDGE = ASSETS / "Scripts/AvatarRealtimeSpeechPlaybackBridge.cs"
 AUDIO_PUMP = ASSETS / "Scripts/AvatarRealtimeAudioOutputPump.cs"
 AUDIO_DRIVER = ASSETS / "Scripts/AvatarRealtimeAudioOutputDriver.cs"
 CONVERSATION_TESTS = ROOT / "unity/UCENOVirtualWorld/Tests/AvatarConversationCoordinator/Program.cs"
+AUDIO_BUFFER_TESTS = ROOT / "unity/UCENOVirtualWorld/Tests/RealtimeAudioPacketBuffer/Program.cs"
 CONVERSATION_PROJECT = ROOT / "unity/UCENOVirtualWorld/Tests/AvatarConversationCoordinator/AvatarConversationCoordinator.Tests.csproj"
 ANIMATION_ROOT = ASSETS / "Animations/Imported"
 BASE_AVATAR = ASSETS / "Characters/Imported/UCENO_Default_Avatar.fbx"
@@ -50,6 +51,7 @@ speech_bridge = SPEECH_BRIDGE.read_text(encoding="utf-8")
 audio_pump = AUDIO_PUMP.read_text(encoding="utf-8")
 audio_driver = AUDIO_DRIVER.read_text(encoding="utf-8")
 conversation_tests = CONVERSATION_TESTS.read_text(encoding="utf-8")
+audio_buffer_tests = AUDIO_BUFFER_TESTS.read_text(encoding="utf-8")
 appearance = APPEARANCE.read_text(encoding="utf-8")
 wardrobe_hud = WARDROBE_HUD.read_text(encoding="utf-8")
 wardrobe_controller = WARDROBE_CONTROLLER.read_text(encoding="utf-8")
@@ -360,7 +362,7 @@ for token in (
     "SchedulerTimelineCapacityRejectsAppendAtomically",
     "OutputCancellationStopsScheduledAudioAndRejectsOldGeneration",
 ):
-    require(token in conversation_tests, "deterministic conversation test case is missing: " + token)
+    require(token in audio_buffer_tests, "deterministic audio buffer test case is missing: " + token)
 print("- Deterministic conversation lifecycle test cases are present.")
 
 require("IngressGeneration" in audio_driver and
