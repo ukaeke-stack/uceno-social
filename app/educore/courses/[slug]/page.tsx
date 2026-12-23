@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { findLearningCourse, listLearningCourses } from "@/lib/educore/catalog";
 import LessonPlayer from "./lesson-player";
+import AssessmentPlayer from "./assessment-player";
 
 export function generateStaticParams() {
   return listLearningCourses().map((course) => ({ slug: course.slug }));
@@ -30,7 +31,7 @@ export default async function EducoreCoursePage({
           <div className="mt-5 flex flex-wrap gap-2 text-xs text-slate-300">
             <span className="rounded-full bg-white/10 px-3 py-2">{course.stages.length} stages</span>
             <span className="rounded-full bg-white/10 px-3 py-2">{course.estimatedMinutes} minute preview</span>
-            <span className="rounded-full bg-amber-400/15 px-3 py-2 text-amber-200">Editorial review required</span>
+            <span className="rounded-full bg-amber-400/15 px-3 py-2">Editorial review required</span>
           </div>
         </header>
 
@@ -40,6 +41,7 @@ export default async function EducoreCoursePage({
         </section>
 
         <LessonPlayer stages={course.stages} />
+        <AssessmentPlayer />
 
         <section className="mt-9" aria-labelledby="stages-heading">
           <h2 id="stages-heading" className="text-2xl font-bold">Learning sequence</h2>
@@ -47,9 +49,7 @@ export default async function EducoreCoursePage({
             {course.stages.map((stage, index) => (
               <li key={stage.id} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
                 <div className="flex items-start gap-4">
-                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-cyan-100 text-sm font-bold text-cyan-950">
-                    {index + 1}
-                  </span>
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-cyan-100 text-sm font-bold text-cyan-950">{index + 1}</span>
                   <div className="min-w-0">
                     <h3 className="text-lg font-bold">{stage.title}</h3>
                     <p className="mt-2 text-sm leading-6 text-slate-600">{stage.purpose}</p>
