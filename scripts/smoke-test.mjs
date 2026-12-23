@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 const base = (process.env.UCENO_BASE_URL || 'https://uceno-social.onrender.com').replace(/\/$/, '');
 const checks = [
   { name: 'home page responds', path: '/', expected: [200] },
+  { name: 'EDUCORE learning library responds', path: '/educore', expected: [200] },
+  { name: 'EDUCORE course catalogue API responds', path: '/api/educore/courses', expected: [200] },
   { name: 'account page responds', path: '/account', expected: [200] },
   { name: 'session endpoint responds', path: '/api/auth/me', expected: [200] },
   { name: 'media signature rejects anonymous uploads', path: '/api/media/signature', method: 'POST', expected: [401] },
