@@ -5,6 +5,7 @@ import { readSession } from "@/lib/session";
 export const runtime = "nodejs";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const ASSET_KEY = /^[a-zA-Z0-9][a-zA-Z0-9._/-]{0,179}$/;
+const AD_CATEGORIES = ["short_promo","standard_product","product_demo","service_explanation","premium_business","exclusive_takeover"] as const;
 
 function validDestination(value: unknown): value is string | null | undefined {
   if (value === undefined || value === null || value === "") return true;
@@ -55,11 +56,13 @@ export async function POST(request: NextRequest) {
 
   const paymentSource = body.paymentSource;
   const budgetAmount = body.budgetAmount;
+  const advertiserCategory = body.advertiserCategory ?? "standard_product";
   if (typeof body.name !== "string" || body.name.trim().length < 3 || body.name.trim().length > 120 ||
       typeof body.creativeAssetKey !== "string" || !ASSET_KEY.test(body.creativeAssetKey) ||
       body.creativeAssetKey.split("/").some(part => part === "." || part === "..") ||
       !validDestination(body.destinationUrl) ||
       !["real_money", "purchased_credits"].includes(String(paymentSource)) ||
+      !AD_CATEGORIES.includes(advertiserCategory as typeof AD_CATEGORIES[number]) ||
       typeof budgetAmount !== "number" || !Number.isSafeInteger(budgetAmount) ||
       budgetAmount < 1 || budgetAmount > 1_000_000_000_000 ||
       (body.worldId !== undefined && body.worldId !== null &&
@@ -102,16 +105,16 @@ export async function POST(request: NextRequest) {
     const inserted = await sql`
       INSERT INTO virtual_ad_campaigns
         (advertiser_user_id, world_id, name, creative_asset_key, destination_url,
-         payment_source, budget_minor, budget_unit, status, starts_at, ends_at)
+         payment_source, budget_minor, budget_unit, advertiser_category, status, starts_at, ends_at)
       VALUES (${session.id}::uuid, ${body.worldId ?? null}::uuid,
         ${body.name.trim()}, ${body.creativeAssetKey},
         ${typeof body.destinationUrl === "string" && body.destinationUrl ? body.destinationUrl : null},
-        ${paymentSource}, ${budgetAmount}, ${budgetUnit}, 'draft',
+        ${paymentSource}, ${budgetAmount}, ${budgetUnit}, ${advertiserCategory}, 'draft',
         ${startsAt ? startsAt.toISOString() : null}::timestamptz,
         ${endsAt ? endsAt.toISOString() : null}::timestamptz)
       RETURNING id, name, payment_source AS "paymentSource",
         budget_minor AS "budgetAmount", budget_unit AS "budgetUnit",
-        status, created_at AS "createdAt"
+        advertiser_category AS "advertiserCategory", status, created_at AS "createdAt"
     `;
     return NextResponse.json({
       campaign: inserted[0],

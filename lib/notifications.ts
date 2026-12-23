@@ -102,3 +102,47 @@ export async function notifyIncomingCall(input: {
   if (!sent) console.error("UCENO incoming-call push had no successful deliveries", result.responses.map((response) => response.error?.code ?? "unknown"));
   return { sent, reason: sent ? "sent" as const : "delivery-failed" as const };
 }
+
+export async function notifyEmergencyBroadcast(input: {
+  broadcastId: string;
+  title: string;
+  message: string;
+  cityIds: string[];
+}) {
+  const messaging = getFirebaseMessaging();
+  if (!messaging) return { sent: 0, reason: "firebase-not-configured" as const };
+  const sql = getDb();
+  const devices = await sql`
+    SELECT DISTINCT pt.token
+    FROM virtual_world_presence p
+    JOIN virtual_worlds w ON w.id = p.world_id
+    JOIN push_tokens pt ON pt.user_id = p.user_id
+    WHERE w.city_id = ANY(${input.cityIds}::text[])
+      AND p.last_seen >= NOW() - INTERVAL '2 minutes'
+  `;
+  const tokens = devices.map(row => String(row.token)).filter(Boolean);
+  let sent = 0;
+  for (let offset = 0; offset < tokens.length; offset += 500) {
+    const batch = tokens.slice(offset, offset + 500);
+    const result = await messaging.sendEachForMulticast({
+      tokens: batch,
+      notification: {
+        title: "UCENO Emergency Broadcast",
+        body: (input.title + (input.message ? ": " + input.message : "")).slice(0, 240)
+      },
+      data: {
+        type: "emergency_broadcast",
+        broadcastId: input.broadcastId,
+        url: "/?emergency=" + encodeURIComponent(input.broadcastId)
+      },
+      android: { priority: "high", notification: { channelId: "uceno_emergency", sound: "default", priority: "max" } },
+      apns: { payload: { aps: { sound: "default", "content-available": 1 } } }
+    });
+    sent += result.responses.filter(response => response.success).length;
+    const invalid = result.responses.flatMap((response, index) =>
+      !response.success && ["messaging/registration-token-not-registered", "messaging/invalid-registration-token"].includes(response.error?.code ?? "")
+        ? [batch[index]] : []);
+    if (invalid.length) await sql`DELETE FROM push_tokens WHERE token = ANY(${invalid}::text[])`;
+  }
+  return { sent, reason: sent ? "sent" as const : "no-active-device-deliveries" as const };
+}
