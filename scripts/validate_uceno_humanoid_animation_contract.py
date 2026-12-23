@@ -360,10 +360,11 @@ for token in (
     "SpeechTimelineCapacityRejectionIsAtomic",
     "SchedulerAppendsContinuousSpeechChunks",
     "SchedulerTimelineCapacityRejectsAppendAtomically",
-    "OutputCancellationStopsScheduledAudioAndRejectsOldGeneration",
 ):
-    require(token in audio_buffer_tests, "deterministic audio buffer test case is missing: " + token)
-print("- Deterministic conversation lifecycle test cases are present.")
+    require(token in conversation_tests, "deterministic conversation lifecycle test case is missing: " + token)
+require("OutputCancellationStopsScheduledAudioAndRejectsOldGeneration" in audio_buffer_tests,
+        "deterministic audio output cancellation regression test is missing")
+print("- Deterministic conversation lifecycle and audio cancellation test cases are present.")
 
 require("IngressGeneration" in audio_driver and
         "SubmitOutputPacket(AvatarRealtimeAudioPacket packet, int expectedGeneration)" in audio_driver and
