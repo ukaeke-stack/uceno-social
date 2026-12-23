@@ -119,7 +119,7 @@ const checks = [
   ["Cancelling one preload consumer does not cancel the shared Addressables operation", /StartCoroutine\(EnsureContentSharedRoutine\(label\.Trim\(\), \(ok, error\)/.test(delivery) && /return request;/.test(delivery)],
   ["Gateway disconnect suppresses stale home/event and activity preload callbacks", /spatialContentRequest\?\.Cancel\(\)/.test(gateway) && /activityContentRequest\?\.Cancel\(\)/.test(gateway) && /spatialContentRequest = contentDelivery\.EnsureContent/.test(gateway) && /activityContentRequest = contentDelivery\.EnsureContent/.test(gateway)],
 
-  ["A throwing preload consumer callback is isolated from other coalesced waiters", /InvokeEnsureCompletion\\(completed, ok, error\\)/.test(delivery) && /catch \\(Exception exception\\)/.test(delivery) && /Debug\\.LogException\\(exception, this\\)/.test(delivery)],
+  ["A throwing preload consumer callback is isolated from other coalesced waiters", /InvokeEnsureCompletion\(completed, ok, error\)/.test(delivery) && /catch \(Exception exception\)/.test(delivery) && /Debug\.LogException\(exception, this\)/.test(delivery)],
 ];
 
 let failed = false;
