@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { findLearningCourse, listLearningCourses } from "@/lib/educore/catalog";
+import LessonPlayer from "./lesson-player";
 
 export function generateStaticParams() {
   return listLearningCourses().map((course) => ({ slug: course.slug }));
@@ -37,6 +38,8 @@ export default async function EducoreCoursePage({
           <h2 className="font-bold text-amber-950">Regional context matters</h2>
           <p className="mt-2 text-sm leading-6 text-amber-900">{course.regionNote}</p>
         </section>
+
+        <LessonPlayer stages={course.stages} />
 
         <section className="mt-9" aria-labelledby="stages-heading">
           <h2 id="stages-heading" className="text-2xl font-bold">Learning sequence</h2>
