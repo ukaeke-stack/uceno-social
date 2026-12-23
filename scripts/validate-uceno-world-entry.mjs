@@ -44,7 +44,7 @@ assert.match(entryPage, /Explore the cities/);
 assert.match(entryPage, /entryKind/);
 assert.match(entryPage, /Prepare entry/);
 assert.match(entryPage, /import Link from "next\\/link"/);
-assert.match(entryPage, /<Link href="\\/">/);
+assert.ok(entryPage.includes('<Link href="/"'), "world entry navigation must use Next Link");
 assert.ok(!entryPage.includes("<a href=\"/\""), "world entry navigation must use Next Link");
 assert.ok(entryPage.includes("RSVP&apos;d Going"), "apostrophe in JSX text must be escaped");
 assert.match(homePage, /Virtual World/);
