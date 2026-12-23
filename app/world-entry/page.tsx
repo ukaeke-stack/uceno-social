@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import type { CSSProperties } from "react";
 import { ArrowLeft, ArrowRight, CalendarDays, Check, Copy, Globe2, House, MapPin, Users } from "lucide-react";
 
@@ -67,7 +68,7 @@ export default function WorldEntryPage() {
   return <main style={{minHeight:"100dvh",background:"radial-gradient(ellipse at 15% 0%,#294d78 0%,#111a2c 48%,#090e18 100%)",color:"#f6f8ff",padding:"max(22px,env(safe-area-inset-top)) 18px max(28px,env(safe-area-inset-bottom))",fontFamily:"Arial,sans-serif"}}>
     <div style={{maxWidth:1000,margin:"0 auto"}}>
       <header style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:12,marginBottom:30}}>
-        <a href="/" style={{color:"#dcecff",display:"inline-flex",alignItems:"center",gap:8,textDecoration:"none"}}><ArrowLeft size={18}/> UCENO Social</a>
+        <Link href="/" style={{color:"#dcecff",display:"inline-flex",alignItems:"center",gap:8,textDecoration:"none"}}><ArrowLeft size={18}/> UCENO Social</Link>
         <span style={{fontSize:12,letterSpacing:2,color:"#9fb9d9"}}>VIRTUAL WORLD</span>
       </header>
       <section style={{marginBottom:24}}>
@@ -114,7 +115,7 @@ export default function WorldEntryPage() {
         </div>
       </section>}
 
-      {mode==="events" && <section style={cardStyle}><h2 style={{marginTop:0}}>Events & activities</h2><p style={{color:"#c1d0e4"}}>Select an event in the currently selected world. Entry requires an active Going RSVP and an open admission window.</p><label style={{display:"block",margin:"12px 0",fontSize:13}}>World<select value={selectedWorld} onChange={e=>setSelectedWorld(e.target.value)} style={{display:"block",width:"100%",marginTop:6,padding:12,borderRadius:10,background:"#18253a",color:"white"}}>{data?.cities.flatMap(c=>c.worlds.map(w=><option key={w.id} value={w.id}>{c.name} — {w.name}</option>))}</select></label>{events.length===0?<p style={{color:"#aebed3"}}>No scheduled events are available in this world, or you have not RSVP'd Going.</p>:events.map(event=><div key={event.id} style={{...cardStyle,marginTop:10}}><strong>{event.title}</strong><p style={{fontSize:13,color:"#c1d0e4"}}>{event.activityType} · {event.locationLabel} · {new Date(event.startsAt).toLocaleString()}</p><button style={buttonStyle} disabled={busy||event.myAttendance!=="going"} onClick={()=>enter(selectedWorld,"event",event.id)}>{event.myAttendance==="going"?"Enter event":"Going RSVP required"} <ArrowRight size={16}/></button></div>)}</section>}
+      {mode==="events" && <section style={cardStyle}><h2 style={{marginTop:0}}>Events & activities</h2><p style={{color:"#c1d0e4"}}>Select an event in the currently selected world. Entry requires an active Going RSVP and an open admission window.</p><label style={{display:"block",margin:"12px 0",fontSize:13}}>World<select value={selectedWorld} onChange={e=>setSelectedWorld(e.target.value)} style={{display:"block",width:"100%",marginTop:6,padding:12,borderRadius:10,background:"#18253a",color:"white"}}>{data?.cities.flatMap(c=>c.worlds.map(w=><option key={w.id} value={w.id}>{c.name} — {w.name}</option>))}</select></label>{events.length===0?<p style={{color:"#aebed3"}}>No scheduled events are available in this world, or you have not RSVP&apos;d Going.</p>:events.map(event=><div key={event.id} style={{...cardStyle,marginTop:10}}><strong>{event.title}</strong><p style={{fontSize:13,color:"#c1d0e4"}}>{event.activityType} · {event.locationLabel} · {new Date(event.startsAt).toLocaleString()}</p><button style={buttonStyle} disabled={busy||event.myAttendance!=="going"} onClick={()=>enter(selectedWorld,"event",event.id)}>{event.myAttendance==="going"?"Enter event":"Going RSVP required"} <ArrowRight size={16}/></button></div>)}</section>}
 
       {mode==="people" && <section style={cardStyle}><h2 style={{marginTop:0}}>Join People</h2><p>Friend-location discovery is not yet connected to this entry screen. Private destinations will remain protected by membership and invitation checks.</p></section>}
 
