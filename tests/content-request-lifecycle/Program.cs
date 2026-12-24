@@ -124,5 +124,53 @@ Check("concurrent duplicate completions invoke exactly one callback", () =>
     }
 });
 
-Console.WriteLine($"ContentRequest regression tests: {passed}/9 passed.");
-if (passed != 9) Environment.ExitCode = 1;
+
+Check("shared waiter group fans one result out to every registered consumer", () =>
+{
+    var group = new SharedContentRequestGroup();
+    var first = 0;
+    var second = 0;
+    group.Add((ok, error) => { if (!ok || error != null) throw new Exception("first waiter received wrong result"); first++; });
+    group.Add((ok, error) => { if (!ok || error != null) throw new Exception("second waiter received wrong result"); second++; });
+    if (!group.Complete(true, null!)) throw new Exception("first group completion was rejected");
+    if (first != 1 || second != 1 || !group.IsCompleted) throw new Exception("waiter fan-out was incomplete");
+});
+
+Check("shared waiter group respects per-consumer cancellation", () =>
+{
+    var group = new SharedContentRequestGroup();
+    var cancelled = new ContentRequest();
+    var active = new ContentRequest();
+    var cancelledCalls = 0;
+    var activeCalls = 0;
+    group.Add((ok, error) => cancelled.TryComplete((_, _) => cancelledCalls++, ok, error));
+    group.Add((ok, error) => active.TryComplete((_, _) => activeCalls++, ok, error));
+    cancelled.Cancel();
+    group.Complete(true, null!);
+    if (cancelledCalls != 0 || activeCalls != 1) throw new Exception("one consumer's cancellation affected shared fan-out");
+});
+
+Check("throwing shared waiter does not block later consumers", () =>
+{
+    var group = new SharedContentRequestGroup();
+    var reported = 0;
+    var laterCalls = 0;
+    group.Add((_, _) => throw new InvalidOperationException("waiter failed"));
+    group.Add((_, _) => laterCalls++);
+    group.Complete(true, null!, _ => reported++);
+    if (reported != 1 || laterCalls != 1) throw new Exception("callback failure interrupted fan-out");
+});
+
+Check("shared waiter group rejects duplicate completion and safely serves late subscribers", () =>
+{
+    var group = new SharedContentRequestGroup();
+    var calls = 0;
+    group.Add((ok, error) => { if (!ok || error != null) throw new Exception("late waiter result changed"); calls++; });
+    if (!group.Complete(true, null!)) throw new Exception("initial completion failed");
+    if (group.Complete(false, "late failure")) throw new Exception("duplicate completion accepted");
+    group.Add((ok, error) => { if (!ok || error != null) throw new Exception("late subscriber received wrong cached result"); calls++; });
+    if (calls != 2) throw new Exception("late subscriber was not completed exactly once");
+});
+
+Console.WriteLine($"Content delivery lifecycle tests: {passed}/13 passed.");
+if (passed != 13) Environment.ExitCode = 1;
