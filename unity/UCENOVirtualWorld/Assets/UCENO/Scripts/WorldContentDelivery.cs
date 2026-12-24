@@ -525,8 +525,8 @@ namespace UCENO.VirtualWorld
 
             ensureInProgress.Remove(label);
             ensureWaiters.Remove(label);
-            completed?.Invoke(result, resultError);
             waiters.Complete(result, resultError, exception => Debug.LogException(exception, this));
+            completed?.Invoke(result, resultError);
         }
 
         private IEnumerator EnsureContentRoutine(string label, Action<bool, string> completed)
