@@ -31,8 +31,8 @@ namespace UCENO.VirtualWorld
 
         private readonly HashSet<string> readyLabels = new HashSet<string>(StringComparer.Ordinal);
         private readonly HashSet<string> ensureInProgress = new HashSet<string>(StringComparer.Ordinal);
-        private readonly Dictionary<string, List<Action<bool, string>>> ensureWaiters =
-            new Dictionary<string, List<Action<bool, string>>>(StringComparer.Ordinal);
+        private readonly Dictionary<string, SharedContentRequestGroup> ensureWaiters =
+            new Dictionary<string, SharedContentRequestGroup>(StringComparer.Ordinal);
         private readonly Dictionary<string, AsyncOperationHandle<IList<UnityEngine.Object>>> residentHandles =
             new Dictionary<string, AsyncOperationHandle<IList<UnityEngine.Object>>>(StringComparer.Ordinal);
         private readonly Dictionary<string, int> residencyReferences =
@@ -513,7 +513,7 @@ namespace UCENO.VirtualWorld
             }
 
             ensureInProgress.Add(label);
-            var waiters = new List<Action<bool, string>>();
+            var waiters = new SharedContentRequestGroup();
             ensureWaiters[label] = waiters;
             bool result = false;
             string resultError = null;
@@ -526,8 +526,7 @@ namespace UCENO.VirtualWorld
             ensureInProgress.Remove(label);
             ensureWaiters.Remove(label);
             completed?.Invoke(result, resultError);
-            foreach (var waiter in waiters)
-                waiter?.Invoke(result, resultError);
+            waiters.Complete(result, resultError, exception => Debug.LogException(exception, this));
         }
 
         private IEnumerator EnsureContentRoutine(string label, Action<bool, string> completed)
