@@ -260,8 +260,8 @@ namespace UCENO.VirtualWorld
         private string pendingTransferActivityId = "";
         private bool transferringGateway;
         private bool entryContextConsumed;
-        private WorldContentDelivery.ContentRequest spatialContentRequest;
-        private WorldContentDelivery.ContentRequest activityContentRequest;
+        private ContentRequest spatialContentRequest;
+        private ContentRequest activityContentRequest;
 
         public string ConnectionStatus { get; private set; } = "WAITING";
         public bool SetVoiceActive(bool active) =>
@@ -356,7 +356,7 @@ namespace UCENO.VirtualWorld
             bool completed = false;
             bool succeeded = false;
             string error = null;
-            WorldContentDelivery.ContentRequest request = contentDelivery.EnsureContent(label, (ok, message) =>
+            ContentRequest request = contentDelivery.EnsureContent(label, (ok, message) =>
             {
                 succeeded = ok;
                 error = message;
@@ -556,7 +556,7 @@ namespace UCENO.VirtualWorld
             bool completed = false;
             bool succeeded = false;
             string error = null;
-            WorldContentDelivery.ContentRequest request = contentDelivery.EnsureContent(label, (ok, message) =>
+            ContentRequest request = contentDelivery.EnsureContent(label, (ok, message) =>
             {
                 succeeded = ok;
                 error = message;
