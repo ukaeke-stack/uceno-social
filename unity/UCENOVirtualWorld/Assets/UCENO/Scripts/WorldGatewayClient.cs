@@ -260,6 +260,8 @@ namespace UCENO.VirtualWorld
         private string pendingTransferActivityId = "";
         private bool transferringGateway;
         private bool entryContextConsumed;
+        private WorldContentDelivery.ContentRequest spatialContentRequest;
+        private WorldContentDelivery.ContentRequest activityContentRequest;
 
         public string ConnectionStatus { get; private set; } = "WAITING";
         public bool SetVoiceActive(bool active) =>
@@ -354,23 +356,29 @@ namespace UCENO.VirtualWorld
             bool completed = false;
             bool succeeded = false;
             string error = null;
-            contentDelivery.EnsureContent(label, (ok, message) =>
+            WorldContentDelivery.ContentRequest request = contentDelivery.EnsureContent(label, (ok, message) =>
             {
                 succeeded = ok;
                 error = message;
                 completed = true;
             });
+            spatialContentRequest = request;
 
-            while (!completed && connected && !destroying)
+            // Observe the per-consumer token as well as connection state: a fast
+            // reconnect must not revive a request cancelled by the prior socket.
+            while (!completed && !request.IsCancelled && connected && !destroying)
                 yield return null;
 
-            if (!connected || destroying)
+            if (request.IsCancelled || !connected || destroying)
             {
+                request.Cancel();
+                spatialContentRequest = null;
                 spatialTransitionStatus = "Connection lost. You remain in the current area; retry travel when reconnected.";
                 spatialTransitionPending = false;
                 yield break;
             }
 
+            spatialContentRequest = null;
             if (!succeeded)
             {
                 spatialTransitionStatus = "Travel cancelled: required area content could not be downloaded. " +
@@ -548,22 +556,27 @@ namespace UCENO.VirtualWorld
             bool completed = false;
             bool succeeded = false;
             string error = null;
-            contentDelivery.EnsureContent(label, (ok, message) =>
+            WorldContentDelivery.ContentRequest request = contentDelivery.EnsureContent(label, (ok, message) =>
             {
                 succeeded = ok;
                 error = message;
                 completed = true;
             });
+            activityContentRequest = request;
 
-            while (!completed && connected && !destroying)
+            // A reconnect cannot make a cancelled activity preload eligible again.
+            while (!completed && !request.IsCancelled && connected && !destroying)
                 yield return null;
 
-            if (!connected || destroying)
+            if (request.IsCancelled || !connected || destroying)
             {
+                request.Cancel();
+                activityContentRequest = null;
                 spatialTransitionStatus = "Connection lost. Activity join was not sent.";
                 spatialTransitionPending = false;
                 yield break;
             }
+            activityContentRequest = null;
             if (!succeeded)
             {
                 spatialTransitionStatus = "Activity join cancelled: required content could not be downloaded. " +
@@ -747,6 +760,7 @@ namespace UCENO.VirtualWorld
             socket.OnClose += code =>
             {
                 if (socket != connectionSocket) return;
+                CancelPendingContentRequests();
                 connecting = false;
                 connected = false;
                 sendPending = false;
@@ -1309,7 +1323,16 @@ namespace UCENO.VirtualWorld
         private void OnApplicationQuit()
         {
             destroying = true;
+            CancelPendingContentRequests();
             _ = CloseSocket();
+        }
+
+        private void CancelPendingContentRequests()
+        {
+            spatialContentRequest?.Cancel();
+            spatialContentRequest = null;
+            activityContentRequest?.Cancel();
+            activityContentRequest = null;
         }
 
         private void OnDestroy()
@@ -1319,6 +1342,7 @@ namespace UCENO.VirtualWorld
             activeDistrictLabel = "";
             pendingDistrictResidentLabel = "";
             destroying = true;
+            CancelPendingContentRequests();
             _ = CloseSocket();
             foreach (RemotePlayer remote in remotePlayers.Values)
                 if (remote.root != null) Destroy(remote.root.gameObject);

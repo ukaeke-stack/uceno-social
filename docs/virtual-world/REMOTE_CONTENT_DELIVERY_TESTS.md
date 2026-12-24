@@ -62,11 +62,14 @@
 
 These cases distinguish cancelling a user's pending travel intent from cancelling a shared Addressables operation. A shared transfer may be serving multiple consumers; it must not be torn down merely because one consumer turns back.
 
-- [ ] Start a district download, cancel that user's boundary transition, then complete the download; confirm no stale `district_content_ready` acknowledgement is sent and the server movement gate remains closed until a new valid transition.
-- [ ] Start two consumers requesting the same label; cancel one consumer while the shared download is active; confirm the other consumer still receives the result and the shared operation's handle is released exactly once.
-- [ ] Cancel all consumers during a shared download; confirm the transfer may finish into the persistent Addressables cache, but no cancelled consumer receives a success callback that can trigger admission.
-- [ ] After cancellation, immediately request the same label again; confirm the new request either joins the still-running shared operation or reuses the completed cache, without duplicate downloads or stale callbacks.
-- [ ] Destroy the content-delivery component during a shared download; confirm unfinished Addressables handles remain owned until completion and are released exactly once, and no callbacks access the destroyed component.
+- [ ] Start two consumers requesting the same label; cancel one while the shared download is active; confirm the other still receives the result and the shared operation's handle is released exactly once.
+- [ ] Cancel every consumer during a shared transfer; confirm the transfer may finish into the persistent cache, but no cancelled callback can trigger admission.
+- [ ] Immediately request the same label after cancelling a consumer; confirm the new consumer joins the in-flight operation or reuses the completed cache without a duplicate download.
+- [ ] Disconnect during home/event or activity preload; confirm the local request is cancelled immediately by the socket-close handler, no stale admission callback runs, and the shared transfer is not torn down.
+- [ ] Disconnect during a preload and reconnect before the coroutine's next frame; confirm the cancelled request token still terminates the old coroutine, clears the pending transition, and never sends admission on the replacement connection.
+- [ ] Quit or destroy the application during a pending home/event or activity preload; confirm both consumer requests are cancelled before socket teardown and no stale admission callback runs.
+- [ ] Make one coalesced consumer's completion callback throw; confirm the exception is logged and every other consumer still receives its completion result.
+- [ ] Destroy the content-delivery component during a shared download; confirm unfinished Addressables handles remain owned until completion and are released exactly once, with no callback accessing the destroyed component.
 - [ ] Simulate insufficient active Unity AssetBundle cache quota before dependency download; confirm the cache-quota preflight fails with the active cache path and does not mark the label ready.
 - [ ] Verify the cache-quota preflight includes the configurable safety reserve and rejects an invalid, read-only, unready, or unknown-capacity cache.
 - [ ] Do not treat `Cache.spaceFree` as physical filesystem free space: Unity documents that it reports cache capacity and can exceed the disk space actually available. A platform-native probe of the cache volume is still required before claiming full low-storage protection.
@@ -75,3 +78,7 @@ These cases distinguish cancelling a user's pending travel intent from cancellin
 - [ ] Fill storage during a transfer; confirm the failed operation is surfaced as a storage failure, the active travel request is not admitted, and the next retry recalculates both cache state and available space.
 - [ ] Free storage and retry; confirm already verified cached bundles are reused and only missing or invalid bundles are downloaded again.
 - [ ] Test Android low-storage behavior on physical devices, including a nearly full internal volume and a cache path on a different volume where supported.
+
+## CI regression coverage
+
+- [ ] Change `WorldGatewayClient.cs` in a pull request and confirm the `UCENO content delivery source checks` workflow runs its `source-contract` job. The workflow path filter must include this file for both pull requests and pushes to `feature/uceno-unity-foundation`; the validator must fail if either entry is removed.
