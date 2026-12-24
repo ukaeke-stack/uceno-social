@@ -66,6 +66,7 @@ These cases distinguish cancelling a user's pending travel intent from cancellin
 - [ ] Cancel every consumer during a shared transfer; confirm the transfer may finish into the persistent cache, but no cancelled callback can trigger admission.
 - [ ] Immediately request the same label after cancelling a consumer; confirm the new consumer joins the in-flight operation or reuses the completed cache without a duplicate download.
 - [ ] Disconnect during home/event or activity preload; confirm the local request is cancelled immediately by the socket-close handler, no stale admission callback runs, and the shared transfer is not torn down.
+- [ ] Disconnect during a preload and reconnect before the coroutine's next frame; confirm the cancelled request token still terminates the old coroutine, clears the pending transition, and never sends admission on the replacement connection.
 - [ ] Quit or destroy the application during a pending home/event or activity preload; confirm both consumer requests are cancelled before socket teardown and no stale admission callback runs.
 - [ ] Make one coalesced consumer's completion callback throw; confirm the exception is logged and every other consumer still receives its completion result.
 - [ ] Destroy the content-delivery component during a shared download; confirm unfinished Addressables handles remain owned until completion and are released exactly once, with no callback accessing the destroyed component.
