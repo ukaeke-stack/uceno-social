@@ -1,6 +1,6 @@
 # ContentRequest lifecycle regression tests
 
-This project compiles the production `ContentRequest.cs` file directly into a .NET 8 console test harness. It does not copy or reimplement the state machine.
+This project compiles the production `ContentRequest.cs` and `SharedContentRequestGroup.cs` files directly into a .NET 8 console test harness. It does not copy or reimplement either production component.
 
 ## Run locally
 
@@ -14,7 +14,7 @@ The process exits non-zero if any assertion fails. GitHub Actions runs the same 
 
 ## Covered behavior
 
-The nine checks cover:
+The thirteen checks cover:
 
 1. A cancelled consumer does not receive its completion callback.
 2. An active consumer receives a successful result once.
@@ -25,7 +25,11 @@ The nine checks cover:
 7. A throwing callback does not reopen a terminal request.
 8. Cancellation racing completion leaves exactly one terminal winner (2,000 iterations).
 9. Two concurrent completion attempts invoke exactly one callback (2,000 iterations).
+10. The shared waiter group fans one result out to every registered consumer.
+11. Per-consumer cancellation suppresses only the cancelled consumer during shared fan-out.
+12. A throwing waiter does not prevent later consumers from receiving the result.
+13. Duplicate group completion is rejected, and late subscribers receive the stored terminal result.
 
 ## Explicit test boundary
 
-These tests validate the thread-safe state machine only. They do **not** run Unity, Addressables, MonoBehaviour coroutines, socket lifecycle handlers, scene loading, or Android storage APIs. Those integration behaviors remain separate acceptance gates and must be tested in the Unity Editor and on supported Android devices before release.
+These tests validate the production request state machine and the extracted shared-waiter fan-out component. They do not run Unity, Addressables, MonoBehaviour coroutines, socket lifecycle handlers, scene loading, or Android storage APIs. They do **not** run Unity, Addressables, MonoBehaviour coroutines, socket lifecycle handlers, scene loading, or Android storage APIs. Those integration behaviours remain separate acceptance gates and must be tested in the Unity Editor and on supported Android devices before release.
