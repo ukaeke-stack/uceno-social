@@ -32,4 +32,4 @@ The thirteen checks cover:
 
 ## Explicit test boundary
 
-These tests validate the production request state machine and the extracted shared-waiter fan-out component. They do not run Unity, Addressables, MonoBehaviour coroutines, socket lifecycle handlers, scene loading, or Android storage APIs. They do **not** run Unity, Addressables, MonoBehaviour coroutines, socket lifecycle handlers, scene loading, or Android storage APIs. Those integration behaviours remain separate acceptance gates and must be tested in the Unity Editor and on supported Android devices before release.
+These tests validate the production request state machine and the extracted shared-waiter fan-out component. They do not run Unity, Addressables, MonoBehaviour coroutines, socket lifecycle handlers, scene loading, or Android storage APIs. Those integration behaviours remain separate acceptance gates and must be tested in the Unity Editor and on supported Android devices before release.
