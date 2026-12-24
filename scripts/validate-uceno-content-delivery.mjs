@@ -25,6 +25,7 @@ const cityPolicy = read("runtime/world-gateway/src/city-catalog-policy.ts");
 const cityTests = read("runtime/world-gateway/tests/city-catalog-policy.test.mjs");
 const architecture = read("docs/virtual-world/REMOTE_CONTENT_DELIVERY.md");
 const tests = read("docs/virtual-world/REMOTE_CONTENT_DELIVERY_TESTS.md");
+const contentDeliveryWorkflow = read(".github/workflows/uceno-content-delivery-source.yml");
 
 const checks = [
   ["Ten distinct city catalogue entries are defined (not counted from districts)", Array.isArray(cityCatalog.cities) && cityCatalog.cities.length >= 10 && new Set(cityCatalog.cities.map(city => city.id)).size === cityCatalog.cities.length],
@@ -117,7 +118,8 @@ const checks = [
   ["Cache preflight checks the active writable Unity cache and configurable headroom", /minimumCacheHeadroomBytes/.test(delivery) && /Caching\.currentCacheForWriting/.test(delivery) && /cache\.valid/.test(delivery) && /cache\.ready/.test(delivery) && /cache\.readOnly/.test(delivery) && /cache\.spaceFree/.test(delivery) && /cache\.path/.test(delivery)],
   ["Cache preflight safely includes download bytes and safety reserve", /downloadBytes > long\.MaxValue - reserve/.test(delivery) && /downloadBytes \+ reserve/.test(delivery) && /cache\.spaceFree < required/.test(delivery)],
   ["Android physical storage check probes the active cache volume and fails closed", /#if UNITY_ANDROID && !UNITY_EDITOR[\s\S]*?new AndroidJavaObject\("android\.os\.StatFs", cache\.path\)[\s\S]*?getAvailableBytes[\s\S]*?catch \(Exception exception\)/.test(delivery) && /physicalAvailableBytes < required/.test(delivery)],
-  ["Acceptance tests cover interrupted downloads and district boundary gates", /Interrupt the connection mid-download/.test(tests) && /district boundary/.test(tests)]
+  ["Acceptance tests cover interrupted downloads and district boundary gates", /Interrupt the connection mid-download/.test(tests) && /district boundary/.test(tests)],
+  ["Gateway preload changes trigger the content-delivery source contract on pull requests and foundation pushes", (contentDeliveryWorkflow.match(/WorldGatewayClient\.cs/g) || []).length === 2]
 ];
 
 let failed = false;
