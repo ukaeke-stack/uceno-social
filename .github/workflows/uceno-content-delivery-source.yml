@@ -4,6 +4,7 @@ on:
   pull_request:
     paths:
       - "unity/UCENOVirtualWorld/Assets/UCENO/Scripts/WorldContentDelivery.cs"
+      - "unity/UCENOVirtualWorld/Assets/UCENO/Scripts/WorldGatewayClient.cs"
       - "unity/UCENOVirtualWorld/Assets/UCENO/Editor/WorldCityScenePipeline.cs"
       - "unity/UCENOVirtualWorld/Assets/UCENO/Editor/city-scene-asset-profiles.json"
       - "runtime/world-gateway/config/world-cities.json"
@@ -20,6 +21,7 @@ on:
       - feature/uceno-unity-foundation
     paths:
       - "unity/UCENOVirtualWorld/Assets/UCENO/Scripts/WorldContentDelivery.cs"
+      - "unity/UCENOVirtualWorld/Assets/UCENO/Scripts/WorldGatewayClient.cs"
       - "unity/UCENOVirtualWorld/Assets/UCENO/Editor/WorldCityScenePipeline.cs"
       - "unity/UCENOVirtualWorld/Assets/UCENO/Editor/city-scene-asset-profiles.json"
       - "runtime/world-gateway/config/world-cities.json"
