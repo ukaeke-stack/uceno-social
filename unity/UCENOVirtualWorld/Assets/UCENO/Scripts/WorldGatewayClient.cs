@@ -755,6 +755,7 @@ namespace UCENO.VirtualWorld
             socket.OnClose += code =>
             {
                 if (socket != connectionSocket) return;
+                CancelPendingContentRequests();
                 connecting = false;
                 connected = false;
                 sendPending = false;
@@ -1317,7 +1318,16 @@ namespace UCENO.VirtualWorld
         private void OnApplicationQuit()
         {
             destroying = true;
+            CancelPendingContentRequests();
             _ = CloseSocket();
+        }
+
+        private void CancelPendingContentRequests()
+        {
+            spatialContentRequest?.Cancel();
+            spatialContentRequest = null;
+            activityContentRequest?.Cancel();
+            activityContentRequest = null;
         }
 
         private void OnDestroy()
@@ -1327,10 +1337,7 @@ namespace UCENO.VirtualWorld
             activeDistrictLabel = "";
             pendingDistrictResidentLabel = "";
             destroying = true;
-            spatialContentRequest?.Cancel();
-            spatialContentRequest = null;
-            activityContentRequest?.Cancel();
-            activityContentRequest = null;
+            CancelPendingContentRequests();
             _ = CloseSocket();
             foreach (RemotePlayer remote in remotePlayers.Values)
                 if (remote.root != null) Destroy(remote.root.gameObject);
