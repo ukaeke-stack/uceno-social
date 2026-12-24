@@ -21,6 +21,7 @@ namespace UCENO.VirtualWorld
         [SerializeField] private string[] preloadLabels = Array.Empty<string>();
         [SerializeField, Min(1)] private int maxAttempts = 3;
         [SerializeField, Min(0.25f)] private float retryDelaySeconds = 2f;
+        [SerializeField, Min(0)] private long minimumCacheHeadroomBytes = 536870912;
         [SerializeField, Min(1)] private int maxConcurrentResidentLabels = 4;
 
         public event Action<string, float> ProgressChanged;
@@ -563,6 +564,14 @@ namespace UCENO.VirtualWorld
 
                 long bytes = sizeHandle.Result;
                 Addressables.Release(sizeHandle);
+                if (bytes > 0 && !HasCacheCapacity(bytes, out string storageError))
+                {
+                    lastError = storageError;
+                    StatusChanged?.Invoke(lastError);
+                    ContentFailed?.Invoke(label);
+                    completed?.Invoke(false, lastError);
+                    yield break;
+                }
                 if (bytes <= 0)
                 {
                     readyLabels.Add(label);
@@ -601,6 +610,58 @@ namespace UCENO.VirtualWorld
             StatusChanged?.Invoke(lastError);
             ContentFailed?.Invoke(label);
             completed?.Invoke(false, lastError);
+        }
+
+        /// <summary>
+        /// Checks both the configured Unity AssetBundle cache quota and, on Android,
+        /// physical free bytes on the exact active cache volume. Cache quota alone
+        /// does not prove that the underlying filesystem has sufficient space.
+        /// </summary>
+        private bool HasCacheCapacity(long downloadBytes, out string error)
+        {
+            error = null;
+            if (!Caching.ready)
+            {
+                error = "Storage check unavailable: Unity AssetBundle caching is not ready.";
+                return false;
+            }
+
+            Cache cache = Caching.currentCacheForWriting;
+            if (!cache.valid || !cache.ready || cache.readOnly || cache.spaceFree < 0 ||
+                string.IsNullOrWhiteSpace(cache.path))
+            {
+                error = "Storage check unavailable: the active Addressables cache is invalid, read-only, unready, or has unknown capacity/path.";
+                return false;
+            }
+
+            long reserve = Math.Max(0L, minimumCacheHeadroomBytes);
+            long required = downloadBytes > long.MaxValue - reserve ? long.MaxValue : downloadBytes + reserve;
+            if (cache.spaceFree < required)
+            {
+                error = "Insufficient Addressables cache quota at " + cache.path + ". Required " + required + " bytes including safety headroom; available " + cache.spaceFree + " bytes.";
+                return false;
+            }
+
+#if UNITY_ANDROID && !UNITY_EDITOR
+            try
+            {
+                using (var statFs = new AndroidJavaObject("android.os.StatFs", cache.path))
+                {
+                    long physicalAvailableBytes = statFs.Call<long>("getAvailableBytes");
+                    if (physicalAvailableBytes < required)
+                    {
+                        error = "Insufficient physical storage on the Addressables cache volume at " + cache.path + ". Required " + required + " bytes including safety headroom; available " + physicalAvailableBytes + " bytes.";
+                        return false;
+                    }
+                }
+            }
+            catch (Exception exception)
+            {
+                error = "Storage check unavailable for the active Addressables cache volume at " + cache.path + ": " + exception.Message;
+                return false;
+            }
+#endif
+            return true;
         }
 
         private IEnumerator PreloadRoutine(Action<bool, string> completed)

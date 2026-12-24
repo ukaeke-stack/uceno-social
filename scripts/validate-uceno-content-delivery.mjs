@@ -25,6 +25,7 @@ const cityPolicy = read("runtime/world-gateway/src/city-catalog-policy.ts");
 const cityTests = read("runtime/world-gateway/tests/city-catalog-policy.test.mjs");
 const architecture = read("docs/virtual-world/REMOTE_CONTENT_DELIVERY.md");
 const tests = read("docs/virtual-world/REMOTE_CONTENT_DELIVERY_TESTS.md");
+const contentDeliveryWorkflow = read(".github/workflows/uceno-content-delivery-source.yml");
 
 const checks = [
   ["Ten distinct city catalogue entries are defined (not counted from districts)", Array.isArray(cityCatalog.cities) && cityCatalog.cities.length >= 10 && new Set(cityCatalog.cities.map(city => city.id)).size === cityCatalog.cities.length],
@@ -53,6 +54,11 @@ const checks = [
   ["Addressables package is declared", manifest.dependencies?.["com.unity.addressables"] === "2.7.6"],
   ["Addressables catalog refreshes versioned remote content", /CheckForCatalogUpdates\(false\)/.test(delivery) && /UpdateCatalogs\(catalogCheck.Result, false\)/.test(delivery)],
   ["On-demand dependency size is checked", /GetDownloadSizeAsync\(label\)/.test(delivery)],
+  ["Downloads require a valid writable active cache and configurable safety headroom", delivery.includes("minimumCacheHeadroomBytes") && delivery.includes("Caching.currentCacheForWriting") && delivery.includes("cache.valid") && delivery.includes("cache.readOnly") && delivery.includes("cache.spaceFree < required") && delivery.includes("cache.path")],
+  ["Cache quota failures stop before dependency download and are not marked ready", delivery.includes("HasCacheCapacity(bytes, out string storageError)") && delivery.includes("Insufficient Addressables cache quota")],
+  ["Cache preflight implementation exists and checks active cache state and path", delivery.includes("private bool HasCacheCapacity(long downloadBytes, out string error)") && delivery.includes("Caching.currentCacheForWriting") && delivery.includes("string.IsNullOrWhiteSpace(cache.path)")],
+  ["Android checks physical free bytes on the exact active Addressables cache path", delivery.includes("#if UNITY_ANDROID && !UNITY_EDITOR") && delivery.includes("new AndroidJavaObject(\"android.os.StatFs\", cache.path)") && delivery.includes("Call<long>(\"getAvailableBytes\")") && delivery.includes("Insufficient physical storage on the Addressables cache volume")],
+  ["Android storage probe fails closed when the actual cache-volume check throws", delivery.includes("Storage check unavailable for the active Addressables cache volume") && delivery.includes("catch (Exception exception)")],
   ["Unknown or empty Addressables labels fail before zero-byte success", /LoadResourceLocationsAsync\(label\)/.test(delivery) && /locations.Result.Count > 0/.test(delivery) && /No Addressables entries were found/.test(delivery)],
   ["Pending resource-location handles are released during shutdown", /pendingLocationHandles/.test(delivery) && /foreach \(AsyncOperationHandle<IList<IResourceLocation>> handle in pendingLocationHandles.Values\)/.test(delivery)],
   ["Dependencies download asynchronously", /DownloadDependenciesAsync\(label, false\)/.test(delivery)],
@@ -109,7 +115,11 @@ const checks = [
   ["Canonical gateway district config has four matching Unity scene labels", districtConfig.districts?.length === 4 && ["civic-core", "exchange-quarter", "garden-ring", "old-port"].every(id => districtConfig.districts.some(d => d.id === id && d.contentLabel === "world-city-meridian-" + id))],
   ["Gateway tests exercise canonical district geometry fixture", /canonical gateway config matches Meridian catalogue geometry and streamed scene labels/.test(districtTests)],
   ["Architecture documents automatic loading and persistent cache", /automatically|on demand|preflight/i.test(architecture) && /persistent.*cache/i.test(architecture)],
-  ["Acceptance tests cover interrupted downloads and district boundary gates", /Interrupt the connection mid-download/.test(tests) && /district boundary/.test(tests)]
+  ["Cache preflight checks the active writable Unity cache and configurable headroom", /minimumCacheHeadroomBytes/.test(delivery) && /Caching\.currentCacheForWriting/.test(delivery) && /cache\.valid/.test(delivery) && /cache\.ready/.test(delivery) && /cache\.readOnly/.test(delivery) && /cache\.spaceFree/.test(delivery) && /cache\.path/.test(delivery)],
+  ["Cache preflight safely includes download bytes and safety reserve", /downloadBytes > long\.MaxValue - reserve/.test(delivery) && /downloadBytes \+ reserve/.test(delivery) && /cache\.spaceFree < required/.test(delivery)],
+  ["Android physical storage check probes the active cache volume and fails closed", /#if UNITY_ANDROID && !UNITY_EDITOR[\s\S]*?new AndroidJavaObject\("android\.os\.StatFs", cache\.path\)[\s\S]*?getAvailableBytes[\s\S]*?catch \(Exception exception\)/.test(delivery) && /physicalAvailableBytes < required/.test(delivery)],
+  ["Acceptance tests cover interrupted downloads and district boundary gates", /Interrupt the connection mid-download/.test(tests) && /district boundary/.test(tests)],
+  ["Gateway preload changes trigger the content-delivery source contract on pull requests and foundation pushes", (contentDeliveryWorkflow.match(/WorldGatewayClient\.cs/g) || []).length === 2]
 ];
 
 let failed = false;

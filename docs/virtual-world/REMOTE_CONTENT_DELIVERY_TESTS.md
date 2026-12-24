@@ -67,7 +67,9 @@ These cases distinguish cancelling a user's pending travel intent from cancellin
 - [ ] Cancel all consumers during a shared download; confirm the transfer may finish into the persistent Addressables cache, but no cancelled consumer receives a success callback that can trigger admission.
 - [ ] After cancellation, immediately request the same label again; confirm the new request either joins the still-running shared operation or reuses the completed cache, without duplicate downloads or stale callbacks.
 - [ ] Destroy the content-delivery component during a shared download; confirm unfinished Addressables handles remain owned until completion and are released exactly once, and no callbacks access the destroyed component.
-- [ ] Simulate insufficient free space at the actual Addressables cache destination before dependency download; confirm the operation fails with a storage-specific error and does not mark the label ready.
+- [ ] Simulate insufficient active Unity AssetBundle cache quota before dependency download; confirm the cache-quota preflight fails with the active cache path and does not mark the label ready.
+- [ ] Verify the cache-quota preflight includes the configurable safety reserve and rejects an invalid, read-only, unready, or unknown-capacity cache.
+- [ ] Do not treat `Cache.spaceFree` as physical filesystem free space: Unity documents that it reports cache capacity and can exceed the disk space actually available. A platform-native probe of the cache volume is still required before claiming full low-storage protection.
 - [ ] Verify the storage preflight reserves configurable safety headroom for catalog metadata, temporary bundle files and filesystem overhead; do not compare only the compressed download byte count.
 - [ ] Verify the storage check uses the active platform's actual cache volume/path; if free-space data is unavailable, apply an explicit conservative policy rather than assuming unlimited space.
 - [ ] Fill storage during a transfer; confirm the failed operation is surfaced as a storage failure, the active travel request is not admitted, and the next retry recalculates both cache state and available space.
