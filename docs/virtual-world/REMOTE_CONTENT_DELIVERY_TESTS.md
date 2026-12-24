@@ -78,3 +78,7 @@ These cases distinguish cancelling a user's pending travel intent from cancellin
 - [ ] Fill storage during a transfer; confirm the failed operation is surfaced as a storage failure, the active travel request is not admitted, and the next retry recalculates both cache state and available space.
 - [ ] Free storage and retry; confirm already verified cached bundles are reused and only missing or invalid bundles are downloaded again.
 - [ ] Test Android low-storage behavior on physical devices, including a nearly full internal volume and a cache path on a different volume where supported.
+
+## CI regression coverage
+
+- [ ] Change `WorldGatewayClient.cs` in a pull request and confirm the `UCENO content delivery source checks` workflow runs its `source-contract` job. The workflow path filter must include this file for both pull requests and pushes to `feature/uceno-unity-foundation`; the validator must fail if either entry is removed.
