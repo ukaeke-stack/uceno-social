@@ -6,6 +6,7 @@ const read = (relative) => fs.readFileSync(path.join(root, relative), "utf8");
 const manifest = JSON.parse(read("unity/UCENOVirtualWorld/Packages/manifest.json"));
 const delivery = read("unity/UCENOVirtualWorld/Assets/UCENO/Scripts/WorldContentDelivery.cs");
 const contentRequest = read("unity/UCENOVirtualWorld/Assets/UCENO/Scripts/ContentRequest.cs");
+const sharedWaiters = read("unity/UCENOVirtualWorld/Assets/UCENO/Scripts/SharedContentRequestGroup.cs");
 const sceneBuilder = read("unity/UCENOVirtualWorld/Assets/UCENO/Editor/FreeAssetWorldSceneBuilder.cs");
 const cityScenePipeline = read("unity/UCENOVirtualWorld/Assets/UCENO/Editor/WorldCityScenePipeline.cs");
 const buildCommand = read("unity/UCENOVirtualWorld/Assets/UCENO/Editor/BuildCommand.cs");
@@ -126,6 +127,8 @@ const checks = [
   ["Gateway disconnect, quit and destroy cancel pending home/event and activity preload callbacks", /spatialContentRequest = request/.test(gateway) && /activityContentRequest = request/.test(gateway) && /private void CancelPendingContentRequests\(\)/.test(gateway) && /socket\.OnClose[\s\S]*?CancelPendingContentRequests\(\)/.test(gateway) && /OnApplicationQuit[\s\S]*?CancelPendingContentRequests\(\)/.test(gateway) && /OnDestroy[\s\S]*?CancelPendingContentRequests\(\)/.test(gateway)],
   ["A throwing preload consumer callback is isolated from other coalesced waiters", /InvokeEnsureCompletion\(completed, ok, error\)/.test(delivery) && /catch \(Exception exception\)/.test(delivery) && /Debug\.LogException\(exception, this\)/.test(delivery)],
   ["Gateway preload changes trigger the content-delivery source contract on pull requests and foundation pushes", (contentDeliveryWorkflow.match(/WorldGatewayClient\.cs/g) || []).length === 2]
+  ["Production shared waiter group owns terminal fan-out and isolates callback failures", /public sealed class SharedContentRequestGroup/.test(sharedWaiters) && /public bool Complete/.test(sharedWaiters) && /waiters.ToArray\\(\\)/.test(sharedWaiters) && /InvokeSafely/.test(sharedWaiters) && /SharedContentRequestGroup> ensureWaiters/.test(delivery) && /waiters.Complete\\(result, resultError/.test(delivery)],
+  ["Shared waiter group is compiled from production source in lifecycle regression tests", /SharedContentRequestGroup.cs/.test(read("tests/content-request-lifecycle/ContentRequest.Lifecycle.Tests.csproj")) && /shared waiter group respects per-consumer cancellation/.test(read("tests/content-request-lifecycle/Program.cs"))],
 ];
 
 let failed = false;
