@@ -25,6 +25,7 @@ const cityPolicy = read("runtime/world-gateway/src/city-catalog-policy.ts");
 const cityTests = read("runtime/world-gateway/tests/city-catalog-policy.test.mjs");
 const architecture = read("docs/virtual-world/REMOTE_CONTENT_DELIVERY.md");
 const tests = read("docs/virtual-world/REMOTE_CONTENT_DELIVERY_TESTS.md");
+const contentDeliveryWorkflow = read(".github/workflows/uceno-content-delivery-source.yml");
 
 const checks = [
   ["Ten distinct city catalogue entries are defined (not counted from districts)", Array.isArray(cityCatalog.cities) && cityCatalog.cities.length >= 10 && new Set(cityCatalog.cities.map(city => city.id)).size === cityCatalog.cities.length],
@@ -121,6 +122,7 @@ const checks = [
   ["Gateway disconnect, quit and destroy cancel pending home/event and activity preload callbacks", /spatialContentRequest = request/.test(gateway) && /activityContentRequest = request/.test(gateway) && /private void CancelPendingContentRequests\(\)/.test(gateway) && /socket\.OnClose[\s\S]*?CancelPendingContentRequests\(\)/.test(gateway) && /OnApplicationQuit[\s\S]*?CancelPendingContentRequests\(\)/.test(gateway) && /OnDestroy[\s\S]*?CancelPendingContentRequests\(\)/.test(gateway)],
 
   ["A throwing preload consumer callback is isolated from other coalesced waiters", /InvokeEnsureCompletion\(completed, ok, error\)/.test(delivery) && /catch \(Exception exception\)/.test(delivery) && /Debug\.LogException\(exception, this\)/.test(delivery)],
+  ["Gateway preload changes trigger the content-delivery source contract on pull requests and foundation pushes", (contentDeliveryWorkflow.match(/WorldGatewayClient\\.cs/g) || []).length === 2],
 ];
 
 let failed = false;
