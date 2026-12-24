@@ -114,6 +114,9 @@ const checks = [
   ["Canonical gateway district config has four matching Unity scene labels", districtConfig.districts?.length === 4 && ["civic-core", "exchange-quarter", "garden-ring", "old-port"].every(id => districtConfig.districts.some(d => d.id === id && d.contentLabel === "world-city-meridian-" + id))],
   ["Gateway tests exercise canonical district geometry fixture", /canonical gateway config matches Meridian catalogue geometry and streamed scene labels/.test(districtTests)],
   ["Architecture documents automatic loading and persistent cache", /automatically|on demand|preflight/i.test(architecture) && /persistent.*cache/i.test(architecture)],
+  ["Cache preflight checks the active writable Unity cache and configurable headroom", /minimumCacheHeadroomBytes/.test(delivery) && /Caching\.currentCacheForWriting/.test(delivery) && /cache\.valid/.test(delivery) && /cache\.ready/.test(delivery) && /cache\.readOnly/.test(delivery) && /cache\.spaceFree/.test(delivery) && /cache\.path/.test(delivery)],
+  ["Cache preflight safely includes download bytes and safety reserve", /downloadBytes > long\.MaxValue - reserve/.test(delivery) && /downloadBytes \+ reserve/.test(delivery) && /cache\.spaceFree < required/.test(delivery)],
+  ["Android physical storage check probes the active cache volume and fails closed", /#if UNITY_ANDROID && !UNITY_EDITOR[\s\S]*?new AndroidJavaObject\("android\.os\.StatFs", cache\.path\)[\s\S]*?getAvailableBytes[\s\S]*?catch \(Exception exception\)/.test(delivery) && /physicalAvailableBytes < required/.test(delivery)],
   ["Acceptance tests cover interrupted downloads and district boundary gates", /Interrupt the connection mid-download/.test(tests) && /district boundary/.test(tests)]
 ];
 
