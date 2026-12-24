@@ -7,5 +7,6 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../../unity/UCENOVirtualWorld/Assets/UCENO/Scripts/ContentRequest.cs" Link="ContentRequest.cs" />
+    <Compile Include="../../unity/UCENOVirtualWorld/Assets/UCENO/Scripts/SharedContentRequestGroup.cs" Link="SharedContentRequestGroup.cs" />
   </ItemGroup>
 </Project>
