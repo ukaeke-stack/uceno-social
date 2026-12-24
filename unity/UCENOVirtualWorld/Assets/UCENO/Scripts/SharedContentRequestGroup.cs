@@ -14,6 +14,7 @@ namespace UCENO.VirtualWorld
         private bool completed;
         private bool succeeded;
         private string error;
+        private Action<Exception> callbackErrorHandler;
 
         public bool IsCompleted => completed;
 
@@ -22,7 +23,7 @@ namespace UCENO.VirtualWorld
             if (waiter == null) return;
             if (completed)
             {
-                InvokeSafely(waiter, succeeded, error, null);
+                InvokeSafely(waiter, succeeded, error, callbackErrorHandler);
                 return;
             }
             waiters.Add(waiter);
@@ -35,6 +36,7 @@ namespace UCENO.VirtualWorld
             completed = true;
             succeeded = result;
             error = message;
+            callbackErrorHandler = onCallbackError;
             var pending = waiters.ToArray();
             waiters.Clear();
 
