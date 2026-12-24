@@ -172,5 +172,15 @@ Check("shared waiter group rejects duplicate completion and safely serves late s
     if (calls != 2) throw new Exception("late subscriber was not completed exactly once");
 });
 
-Console.WriteLine($"Content delivery lifecycle tests: {passed}/13 passed.");
-if (passed != 13) Environment.ExitCode = 1;
+
+Check("late throwing waiter is reported without reopening completion", () =>
+{
+    var group = new SharedContentRequestGroup();
+    var reported = 0;
+    if (!group.Complete(true, null!, _ => reported++)) throw new Exception("initial completion failed");
+    group.Add((_, _) => throw new InvalidOperationException("late waiter failed"));
+    if (reported != 1 || !group.IsCompleted) throw new Exception("late callback failure was not isolated and reported");
+});
+
+Console.WriteLine($"Content delivery lifecycle tests: {passed}/14 passed.");
+if (passed != 14) Environment.ExitCode = 1;
