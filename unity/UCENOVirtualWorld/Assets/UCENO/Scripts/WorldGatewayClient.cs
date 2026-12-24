@@ -356,19 +356,22 @@ namespace UCENO.VirtualWorld
             bool completed = false;
             bool succeeded = false;
             string error = null;
-            spatialContentRequest = contentDelivery.EnsureContent(label, (ok, message) =>
+            WorldContentDelivery.ContentRequest request = contentDelivery.EnsureContent(label, (ok, message) =>
             {
                 succeeded = ok;
                 error = message;
                 completed = true;
             });
+            spatialContentRequest = request;
 
-            while (!completed && connected && !destroying)
+            // Observe the per-consumer token as well as connection state: a fast
+            // reconnect must not revive a request cancelled by the prior socket.
+            while (!completed && !request.IsCancelled && connected && !destroying)
                 yield return null;
 
-            if (!connected || destroying)
+            if (request.IsCancelled || !connected || destroying)
             {
-                spatialContentRequest?.Cancel();
+                request.Cancel();
                 spatialContentRequest = null;
                 spatialTransitionStatus = "Connection lost. You remain in the current area; retry travel when reconnected.";
                 spatialTransitionPending = false;
@@ -553,19 +556,21 @@ namespace UCENO.VirtualWorld
             bool completed = false;
             bool succeeded = false;
             string error = null;
-            activityContentRequest = contentDelivery.EnsureContent(label, (ok, message) =>
+            WorldContentDelivery.ContentRequest request = contentDelivery.EnsureContent(label, (ok, message) =>
             {
                 succeeded = ok;
                 error = message;
                 completed = true;
             });
+            activityContentRequest = request;
 
-            while (!completed && connected && !destroying)
+            // A reconnect cannot make a cancelled activity preload eligible again.
+            while (!completed && !request.IsCancelled && connected && !destroying)
                 yield return null;
 
-            if (!connected || destroying)
+            if (request.IsCancelled || !connected || destroying)
             {
-                activityContentRequest?.Cancel();
+                request.Cancel();
                 activityContentRequest = null;
                 spatialTransitionStatus = "Connection lost. Activity join was not sent.";
                 spatialTransitionPending = false;
