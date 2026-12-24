@@ -1,3 +1,5 @@
+using System.Threading;
+using System.Threading.Tasks;
 using UCENO.VirtualWorld;
 
 var passed = 0;
@@ -72,5 +74,55 @@ Check("throwing callback leaves request terminal and cannot be replayed", () =>
     if (request.TryComplete(null!, true, null!)) throw new Exception("callback failure reopened request");
 });
 
-Console.WriteLine($"ContentRequest regression tests: {passed}/7 passed.");
-if (passed != 7) Environment.ExitCode = 1;
+Check("cancellation and completion race has exactly one terminal winner", () =>
+{
+    const int iterations = 2000;
+    for (var i = 0; i < iterations; i++)
+    {
+        var request = new ContentRequest();
+        using var start = new ManualResetEventSlim(false);
+        var callbackCalls = 0;
+        var completionWon = false;
+        var cancelTask = Task.Run(() => { start.Wait(); request.Cancel(); });
+        var completeTask = Task.Run(() =>
+        {
+            start.Wait();
+            completionWon = request.TryComplete((_, _) => Interlocked.Increment(ref callbackCalls), true, null!);
+        });
+        start.Set();
+        Task.WaitAll(cancelTask, completeTask);
+
+        if (request.IsCancelled == completionWon)
+            throw new Exception("race did not leave exactly one terminal state");
+        if (callbackCalls != (completionWon ? 1 : 0))
+            throw new Exception("callback count did not match the winning transition");
+    }
+});
+
+Check("concurrent duplicate completions invoke exactly one callback", () =>
+{
+    const int iterations = 2000;
+    for (var i = 0; i < iterations; i++)
+    {
+        var request = new ContentRequest();
+        using var start = new ManualResetEventSlim(false);
+        var callbackCalls = 0;
+        var first = Task.Run(() =>
+        {
+            start.Wait();
+            return request.TryComplete((_, _) => Interlocked.Increment(ref callbackCalls), true, null!);
+        });
+        var second = Task.Run(() =>
+        {
+            start.Wait();
+            return request.TryComplete((_, _) => Interlocked.Increment(ref callbackCalls), true, null!);
+        });
+        start.Set();
+        Task.WaitAll(first, second);
+        if (first.Result == second.Result || callbackCalls != 1 || request.IsCancelled)
+            throw new Exception("concurrent completion was not exactly once");
+    }
+});
+
+Console.WriteLine($"ContentRequest regression tests: {passed}/9 passed.");
+if (passed != 9) Environment.ExitCode = 1;
