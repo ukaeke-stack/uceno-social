@@ -69,7 +69,9 @@ These cases distinguish cancelling a user's pending travel intent from cancellin
 - [ ] Destroy the content-delivery component during a shared download; confirm unfinished Addressables handles remain owned until completion and are released exactly once, and no callbacks access the destroyed component.
 - [ ] Simulate insufficient active Unity AssetBundle cache quota before dependency download; confirm the cache-quota preflight fails with the active cache path and does not mark the label ready.
 - [ ] Verify the cache-quota preflight includes the configurable safety reserve and rejects an invalid, read-only, unready, or unknown-capacity cache.
-- [ ] Do not treat `Cache.spaceFree` as physical filesystem free space: Unity documents that it reports cache capacity and can exceed the disk space actually available. A platform-native probe of the cache volume is still required before claiming full low-storage protection.
+- [ ] On Android player builds, query `android.os.StatFs` using the exact `Caching.currentCacheForWriting.path`; compare `getAvailableBytes()` against the download size plus configured reserve.
+- [ ] If Android cannot inspect that exact cache volume, fail closed with a storage-check-unavailable error; do not substitute `Application.persistentDataPath` or assume the same volume.
+- [ ] Verify cache quota and physical free bytes independently: cache quota is not physical disk capacity. The persistent-data directory is not proof of the Addressables cache location.
 - [ ] Verify the storage preflight reserves configurable safety headroom for catalog metadata, temporary bundle files and filesystem overhead; do not compare only the compressed download byte count.
 - [ ] Verify the storage check uses the active platform's actual cache volume/path; if free-space data is unavailable, apply an explicit conservative policy rather than assuming unlimited space.
 - [ ] Fill storage during a transfer; confirm the failed operation is surfaced as a storage failure, the active travel request is not admitted, and the next retry recalculates both cache state and available space.
