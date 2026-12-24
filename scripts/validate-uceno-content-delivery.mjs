@@ -122,7 +122,7 @@ const checks = [
   ["Gateway disconnect, quit and destroy cancel pending home/event and activity preload callbacks", /spatialContentRequest = request/.test(gateway) && /activityContentRequest = request/.test(gateway) && /private void CancelPendingContentRequests\(\)/.test(gateway) && /socket\.OnClose[\s\S]*?CancelPendingContentRequests\(\)/.test(gateway) && /OnApplicationQuit[\s\S]*?CancelPendingContentRequests\(\)/.test(gateway) && /OnDestroy[\s\S]*?CancelPendingContentRequests\(\)/.test(gateway)],
 
   ["A throwing preload consumer callback is isolated from other coalesced waiters", /InvokeEnsureCompletion\(completed, ok, error\)/.test(delivery) && /catch \(Exception exception\)/.test(delivery) && /Debug\.LogException\(exception, this\)/.test(delivery)],
-  ["Gateway preload changes trigger the content-delivery source contract on pull requests and foundation pushes", (contentDeliveryWorkflow.match(/WorldGatewayClient\\.cs/g) || []).length === 2],
+  ["Gateway preload changes trigger the content-delivery source contract on pull requests and foundation pushes", (contentDeliveryWorkflow.match(/WorldGatewayClient\.cs/g) || []).length === 2],
 ];
 
 let failed = false;
