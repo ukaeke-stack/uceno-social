@@ -65,7 +65,8 @@ These cases distinguish cancelling a user's pending travel intent from cancellin
 - [ ] Start two consumers requesting the same label; cancel one while the shared download is active; confirm the other still receives the result and the shared operation's handle is released exactly once.
 - [ ] Cancel every consumer during a shared transfer; confirm the transfer may finish into the persistent cache, but no cancelled callback can trigger admission.
 - [ ] Immediately request the same label after cancelling a consumer; confirm the new consumer joins the in-flight operation or reuses the completed cache without a duplicate download.
-- [ ] Disconnect during home/event or activity preload; confirm the local request is cancelled, no stale admission callback runs, and the shared transfer is not torn down.
+- [ ] Disconnect during home/event or activity preload; confirm the local request is cancelled immediately by the socket-close handler, no stale admission callback runs, and the shared transfer is not torn down.
+- [ ] Quit or destroy the application during a pending home/event or activity preload; confirm both consumer requests are cancelled before socket teardown and no stale admission callback runs.
 - [ ] Make one coalesced consumer's completion callback throw; confirm the exception is logged and every other consumer still receives its completion result.
 - [ ] Destroy the content-delivery component during a shared download; confirm unfinished Addressables handles remain owned until completion and are released exactly once, with no callback accessing the destroyed component.
 - [ ] Simulate insufficient active Unity AssetBundle cache quota before dependency download; confirm the cache-quota preflight fails with the active cache path and does not mark the label ready.
