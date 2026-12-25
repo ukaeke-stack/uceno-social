@@ -289,6 +289,17 @@ namespace UCENO.VirtualWorld
 
         private void OnDestroy()
         {
+            // Coroutines stop with this component, but EnsureContent callers may
+            // still be waiting on the shared groups. Fail them explicitly so no
+            // external consumer is left with a request that can never complete.
+            foreach (var entry in ensureWaiters)
+            {
+                entry.Value.Complete(
+                    false,
+                    "Content delivery was destroyed before the shared request completed.",
+                    exception => Debug.LogException(exception));
+            }
+
             foreach (AsyncOperationHandle<IList<UnityEngine.Object>> handle in residentHandles.Values)
                 if (handle.IsValid()) Addressables.Release(handle);
             // Coroutines stop when this component is destroyed, but Addressables
