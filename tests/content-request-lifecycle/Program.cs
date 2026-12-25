@@ -182,5 +182,38 @@ Check("late throwing waiter is reported without reopening completion", () =>
     if (reported != 1 || !group.IsCompleted) throw new Exception("late callback failure was not isolated and reported");
 });
 
-Console.WriteLine($"Content delivery lifecycle tests: {passed}/14 passed.");
-if (passed != 14) Environment.ExitCode = 1;
+
+Check("reentrant waiter registration receives the terminal result exactly once", () =>
+{
+    var group = new SharedContentRequestGroup();
+    var originalCalls = 0;
+    var reentrantCalls = 0;
+    var duplicateCompletionAccepted = false;
+    group.Add((ok, error) =>
+    {
+        if (!ok || error != null) throw new Exception("original waiter received wrong result");
+        originalCalls++;
+        group.Add((lateOk, lateError) =>
+        {
+            if (!lateOk || lateError != null) throw new Exception("reentrant waiter received wrong result");
+            reentrantCalls++;
+        });
+        duplicateCompletionAccepted = group.Complete(false, "duplicate");
+    });
+    if (!group.Complete(true, null!)) throw new Exception("initial completion failed");
+    if (originalCalls != 1 || reentrantCalls != 1 || duplicateCompletionAccepted)
+        throw new Exception("reentrant registration or duplicate completion was not handled exactly once");
+});
+
+Check("throwing callback error reporter cannot interrupt remaining shared waiters", () =>
+{
+    var group = new SharedContentRequestGroup();
+    var laterCalls = 0;
+    group.Add((_, _) => throw new InvalidOperationException("consumer callback failed"));
+    group.Add((_, _) => laterCalls++);
+    group.Complete(true, null!, _ => throw new InvalidOperationException("error reporter failed"));
+    if (laterCalls != 1) throw new Exception("error reporter failure interrupted waiter fan-out");
+});
+
+Console.WriteLine($"Content delivery lifecycle tests: {passed}/16 passed.");
+if (passed != 16) Environment.ExitCode = 1;
