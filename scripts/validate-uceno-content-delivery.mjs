@@ -129,6 +129,7 @@ const checks = [
   ["Gateway preload changes trigger the content-delivery source contract on pull requests and foundation pushes", (contentDeliveryWorkflow.match(/WorldGatewayClient\.cs/g) || []).length === 2],
   ["Production shared waiter group owns terminal fan-out and isolates callback failures", /public sealed class SharedContentRequestGroup/.test(sharedWaiters) && /public bool Complete/.test(sharedWaiters) && /waiters\.ToArray\(\)/.test(sharedWaiters) && /InvokeSafely/.test(sharedWaiters) && /SharedContentRequestGroup> ensureWaiters/.test(delivery) && /waiters\.Complete\(result, resultError/.test(delivery)],
   ["Shared waiter group is compiled from production source in lifecycle regression tests", /SharedContentRequestGroup.cs/.test(read("tests/content-request-lifecycle/ContentRequest.Lifecycle.Tests.csproj")) && /shared waiter group respects per-consumer cancellation/.test(read("tests/content-request-lifecycle/Program.cs"))],
+  ["Shared waiter lifecycle tests cover re-entrant registration and error-reporter isolation", /reentrant waiter registration receives the terminal result exactly once/.test(read("tests/content-request-lifecycle/Program.cs")) && /throwing callback error reporter cannot interrupt remaining shared waiters/.test(read("tests/content-request-lifecycle/Program.cs"))],
 ];
 
 let failed = false;
