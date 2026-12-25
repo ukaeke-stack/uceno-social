@@ -14,7 +14,7 @@ The process exits non-zero if any assertion fails. GitHub Actions runs the same 
 
 ## Covered behavior
 
-The fourteen checks cover:
+The sixteen checks cover:
 
 1. A cancelled consumer does not receive its completion callback.
 2. An active consumer receives a successful result once.
@@ -30,6 +30,8 @@ The fourteen checks cover:
 12. A throwing waiter does not prevent later consumers from receiving the result.
 13. Duplicate group completion is rejected, and late subscribers receive the stored terminal result.
 14. Exceptions from late subscribers are reported without reopening completion.
+15. A waiter can register another waiter during completion; the re-entrant waiter receives the terminal result once.
+16. A throwing callback-error reporter cannot interrupt delivery to later waiters.
 
 ## Explicit test boundary
 
