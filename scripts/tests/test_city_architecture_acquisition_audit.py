@@ -38,7 +38,8 @@ class CityArchitectureAcquisitionAuditTests(unittest.TestCase):
                 {"primitives": [{"attributes": {"POSITION": 0}, "material": 0}]},
                 {"primitives": [{"attributes": {"POSITION": 0}}]},
             ],
-            "materials": [{}],
+            "materials": [{"pbrMetallicRoughness": {"baseColorTexture": {"index": 0}}}],
+            "textures": [{"source": 0}],
             "images": [{"bufferView": 0, "mimeType": "image/png"}, {"uri": "https://example.invalid/a.png"}],
         }, binary=bytes(36))
         with tempfile.TemporaryDirectory() as directory:
@@ -51,6 +52,23 @@ class CityArchitectureAcquisitionAuditTests(unittest.TestCase):
         self.assertEqual(result["embedded_image_count"], 1)
         self.assertEqual(result["external_image_count"], 1)
 
+
+    def test_does_not_count_unreferenced_embedded_images_as_texture_evidence(self):
+        data = glb({
+            "asset": {"version": "2.0"},
+            "buffers": [{"byteLength": 36}],
+            "bufferViews": [{"buffer": 0, "byteLength": 36}],
+            "accessors": [{"bufferView": 0, "componentType": 5126, "count": 3, "type": "VEC3"}],
+            "meshes": [{"primitives": [{"attributes": {"POSITION": 0}, "material": 0}]}],
+            "materials": [{}],
+            "images": [{"bufferView": 0, "mimeType": "image/png"}],
+        }, binary=bytes(36))
+        with tempfile.TemporaryDirectory() as directory:
+            path = pathlib.Path(directory) / "unreferenced-image.glb"
+            path.write_bytes(data)
+            result = audit.inspect_glb(path)
+        self.assertEqual(result["image_count"], 1)
+        self.assertEqual(result["embedded_image_count"], 0)
 
     def test_reports_primitive_and_referenced_material_counts(self):
         data = glb({
