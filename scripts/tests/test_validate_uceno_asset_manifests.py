@@ -228,6 +228,18 @@ class UCENOAssetManifestTests(unittest.TestCase):
         manifest, source_files = self.performance_ready_manifest()
         self.assertEqual(self.validate_manifest(manifest, source_files), [])
 
+    def test_published_asset_passes_with_complete_release_evidence(self):
+        manifest, source_files = self.performance_ready_manifest()
+        manifest["pipeline"].update({
+            "status": "published",
+            "content_version": "uceno-city-2026.12.25.1",
+            "published_at": "2026-12-25T12:00:00Z",
+            "ci_run_url": "https://github.com/ukaeke-stack/uceno-social/actions/runs/123",
+        })
+        manifest["unity"]["addressables_group"] = "UCENO-Cities"
+        manifest["unity"]["addressable_key"] = "cities/meridian/tower"
+        self.assertEqual(self.validate_manifest(manifest, source_files), [])
+
     def test_published_asset_requires_addressables_and_release_evidence(self):
         manifest = valid_manifest()
         manifest["pipeline"]["status"] = "published"
