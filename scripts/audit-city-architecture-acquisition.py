@@ -411,7 +411,7 @@ def inspect_glb(path, expected_sha=None):
     if expected_sha and digest.lower() != str(expected_sha).lower():
         raise ValueError(f"{path}: SHA-256 mismatch")
     images = document.get("images", [])
-    embedded = 0
+    embedded_image_indices = set()
     for index, item in enumerate(images):
         if not isinstance(item, dict):
             raise ValueError(f"{path}: glTF image {index} must be an object")
@@ -422,12 +422,54 @@ def inspect_glb(path, expected_sha=None):
             or not 0 <= buffer_view < len(buffer_views)
         ):
             raise ValueError(f"{path}: glTF image {index} references an invalid bufferView")
-        if buffer_view is not None and not isinstance(item.get("mimeType"), str):
-            raise ValueError(f"{path}: glTF image {index} bufferView requires mimeType")
+        if buffer_view is not None:
+            if item.get("mimeType") not in {"image/png", "image/jpeg", "image/webp", "image/ktx2"}:
+                raise ValueError(f"{path}: glTF image {index} bufferView requires a supported image mimeType")
+            view = buffer_views[buffer_view]
+            if not isinstance(view, dict):
+                raise ValueError(f"{path}: glTF image {index} bufferView is malformed")
+            embedded_image_indices.add(index)
         if uri is not None and not isinstance(uri, str):
             raise ValueError(f"{path}: glTF image {index} has an invalid URI")
-        if buffer_view is not None or (isinstance(uri, str) and uri.startswith("data:")):
-            embedded += 1
+        if isinstance(uri, str) and uri.startswith("data:image/") and "," in uri:
+            embedded_image_indices.add(index)
+
+    # Count only embedded images reached through a texture used by a mesh
+    # material. An unused image in the GLB is not evidence of a textured model.
+    referenced_texture_indices = set()
+    for material_index in material_references:
+        stack = [materials[material_index]]
+        while stack:
+            value = stack.pop()
+            if isinstance(value, dict):
+                for key, child in value.items():
+                    if "texture" in key.lower() and isinstance(child, dict):
+                        texture_index = child.get("index")
+                        if (isinstance(texture_index, int) and not isinstance(texture_index, bool)
+                                and 0 <= texture_index < len(textures)):
+                            referenced_texture_indices.add(texture_index)
+                    if isinstance(child, (dict, list)):
+                        stack.append(child)
+            elif isinstance(value, list):
+                stack.extend(child for child in value if isinstance(child, (dict, list)))
+
+    referenced_embedded_images = set()
+    for texture_index in referenced_texture_indices:
+        texture = textures[texture_index]
+        image_index = texture.get("source")
+        if isinstance(image_index, int) and not isinstance(image_index, bool):
+            if image_index in embedded_image_indices:
+                referenced_embedded_images.add(image_index)
+        extensions = texture.get("extensions", {})
+        if isinstance(extensions, dict):
+            for extension in extensions.values():
+                if isinstance(extension, dict):
+                    extension_source = extension.get("source")
+                    if isinstance(extension_source, int) and not isinstance(extension_source, bool):
+                        if extension_source in embedded_image_indices:
+                            referenced_embedded_images.add(extension_source)
+
+    embedded = len(referenced_embedded_images)
     return {
         "bytes": len(data),
         "sha256": digest,
