@@ -79,11 +79,14 @@ namespace UCENO.VirtualWorld
                 return request;
             }
 
-            StartCoroutine(EnsureContentSharedRoutine(label.Trim(), (ok, error) =>
+            string normalizedLabel = label.Trim();
+            SharedContentRequestGroup waiters = GetOrStartSharedEnsureContent(normalizedLabel);
+            Action unregister = waiters.Add((ok, error) =>
             {
                 request.TryComplete((succeeded, failure) =>
                     InvokeEnsureCompletion(completed, succeeded, failure), ok, error);
-            }));
+            });
+            request.SetCancellation(unregister);
             return request;
         }
 
@@ -494,27 +497,21 @@ namespace UCENO.VirtualWorld
             completed?.Invoke(true, null);
         }
 
-        private IEnumerator EnsureContentSharedRoutine(string label, Action<bool, string> completed)
+        private SharedContentRequestGroup GetOrStartSharedEnsureContent(string label)
         {
-            if (ensureInProgress.Contains(label))
-            {
-                bool finished = false;
-                bool succeeded = false;
-                string error = null;
-                ensureWaiters[label].Add((ok, message) =>
-                {
-                    succeeded = ok;
-                    error = message;
-                    finished = true;
-                });
-                while (!finished) yield return null;
-                completed?.Invoke(succeeded, error);
-                yield break;
-            }
+            if (ensureWaiters.TryGetValue(label, out SharedContentRequestGroup existing))
+                return existing;
 
-            ensureInProgress.Add(label);
             var waiters = new SharedContentRequestGroup();
             ensureWaiters[label] = waiters;
+            ensureInProgress.Add(label);
+            StartCoroutine(CompleteSharedEnsureContentRoutine(label, waiters));
+            return waiters;
+        }
+
+        private IEnumerator CompleteSharedEnsureContentRoutine(
+            string label, SharedContentRequestGroup waiters)
+        {
             bool result = false;
             string resultError = null;
             yield return EnsureContentRoutine(label, (ok, message) =>
@@ -523,10 +520,30 @@ namespace UCENO.VirtualWorld
                 resultError = message;
             });
 
-            ensureInProgress.Remove(label);
-            ensureWaiters.Remove(label);
+            if (ensureWaiters.TryGetValue(label, out SharedContentRequestGroup current) &&
+                ReferenceEquals(current, waiters))
+            {
+                ensureWaiters.Remove(label);
+                ensureInProgress.Remove(label);
+            }
             waiters.Complete(result, resultError, exception => Debug.LogException(exception, this));
-            completed?.Invoke(result, resultError);
+        }
+
+        private IEnumerator EnsureContentSharedRoutine(string label, Action<bool, string> completed)
+        {
+            SharedContentRequestGroup waiters = GetOrStartSharedEnsureContent(label);
+            bool finished = false;
+            bool succeeded = false;
+            string error = null;
+            Action unregister = waiters.Add((ok, message) =>
+            {
+                succeeded = ok;
+                error = message;
+                finished = true;
+            });
+            while (!finished) yield return null;
+            unregister();
+            completed?.Invoke(succeeded, error);
         }
 
         private IEnumerator EnsureContentRoutine(string label, Action<bool, string> completed)
