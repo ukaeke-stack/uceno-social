@@ -141,6 +141,35 @@ class UCENOAssetManifestTests(unittest.TestCase):
         self.assertTrue(any("review.art_status" in error for error in errors))
         self.assertTrue(any("review.city_fit" in error for error in errors))
 
+    def test_technical_review_state_requires_explicit_pass(self):
+        manifest = valid_manifest()
+        manifest["pipeline"]["status"] = "technical_review_passed"
+        source_files = attach_source(manifest)
+        manifest["technical"] = {
+            "real_world_dimensions_m": [10, 20, 30],
+            "polygon_count": 1200,
+            "has_uvs": True,
+            "has_textures": True,
+            "dependencies_verified": True,
+        }
+        manifest["review"] = {"technical_status": "pending"}
+        errors = self.validate_manifest(manifest, source_files)
+        self.assertTrue(any("review.technical_status" in error for error in errors))
+
+    def test_technical_review_state_passes_only_with_recorded_technical_approval(self):
+        manifest = valid_manifest()
+        manifest["pipeline"]["status"] = "technical_review_passed"
+        source_files = attach_source(manifest)
+        manifest["technical"] = {
+            "real_world_dimensions_m": [10, 20, 30],
+            "polygon_count": 1200,
+            "has_uvs": True,
+            "has_textures": True,
+            "dependencies_verified": True,
+        }
+        manifest["review"] = {"technical_status": "passed"}
+        self.assertEqual(self.validate_manifest(manifest, source_files), [])
+
     def test_published_asset_requires_addressables_and_release_evidence(self):
         manifest = valid_manifest()
         manifest["pipeline"]["status"] = "published"
