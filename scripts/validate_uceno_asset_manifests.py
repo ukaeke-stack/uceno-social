@@ -96,6 +96,23 @@ def validate_pipeline_evidence(instance: dict[str, Any]) -> list[str]:
         require(bool(unity.get("addressable_key")), "unity.addressable_key",
                 "Addressables key is required")
 
+    if status in {"performance_passed", "release_candidate", "published"}:
+        performance = instance.get("performance", {})
+        require(performance.get("status") == "passed", "performance.status",
+                "measured performance evidence must be explicitly passed")
+        require(performance.get("platform") == "android", "performance.platform",
+                "Android device performance evidence is required")
+        require(performance.get("device_tier") in {"low", "mid", "high"},
+                "performance.device_tier", "a representative Android device tier is required")
+        for field in (
+            "device_model", "measured_at", "reviewer", "fps_min",
+            "frame_time_ms_p95", "memory_mb", "gpu_memory_mb", "draw_calls",
+            "triangle_count", "texture_memory_mb", "load_time_ms",
+            "addressables_download_bytes", "test_report_url",
+        ):
+            require(performance.get(field) is not None and performance.get(field) != "",
+                    f"performance.{field}", "measured performance evidence is required")
+
     if status == "published":
         require(bool(pipeline.get("content_version")), "pipeline.content_version",
                 "published content version is required")
