@@ -12,6 +12,22 @@ from typing import Any
 from jsonschema import Draft202012Validator, FormatChecker
 
 
+def _reject_duplicate_json_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    result: dict[str, Any] = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError(f"duplicate JSON object key: {key}")
+        result[key] = value
+    return result
+
+
+def load_json_without_duplicate_keys(path: Path) -> Any:
+    return json.loads(
+        path.read_text(encoding="utf-8"),
+        object_pairs_hook=_reject_duplicate_json_keys,
+    )
+
+
 DOWNLOADED_STATUSES = {
     "downloaded_verified", "technical_review_passed", "art_review_approved",
     "unity_imported", "prefab_approved", "scene_integrated",
@@ -183,15 +199,15 @@ def validate(
     manifest_paths: list[Path],
     source_root: Path | None = None,
 ) -> list[str]:
-    schema = json.loads(schema_path.read_text(encoding="utf-8"))
+    schema = load_json_without_duplicate_keys(schema_path)
     Draft202012Validator.check_schema(schema)
     validator = Draft202012Validator(schema, format_checker=FormatChecker())
     root = Path(source_root or Path.cwd()).resolve()
     failures: list[str] = []
     for path in manifest_paths:
         try:
-            instance = json.loads(path.read_text(encoding="utf-8"))
-        except (OSError, json.JSONDecodeError) as exc:
+            instance = load_json_without_duplicate_keys(path)
+        except (OSError, json.JSONDecodeError, ValueError) as exc:
             failures.append(f"{path}: cannot read valid JSON: {exc}")
             continue
         if not isinstance(instance, dict):
