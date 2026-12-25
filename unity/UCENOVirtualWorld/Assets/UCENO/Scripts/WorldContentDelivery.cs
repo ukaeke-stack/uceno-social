@@ -29,6 +29,8 @@ namespace UCENO.VirtualWorld
         public event Action<string> ContentReady;
         public event Action<string> ContentFailed;
 
+        private bool shuttingDown;
+
         private readonly HashSet<string> readyLabels = new HashSet<string>(StringComparer.Ordinal);
         private readonly HashSet<string> ensureInProgress = new HashSet<string>(StringComparer.Ordinal);
         private readonly Dictionary<string, SharedContentRequestGroup> ensureWaiters =
@@ -72,6 +74,13 @@ namespace UCENO.VirtualWorld
         public ContentRequest EnsureContent(string label, Action<bool, string> completed = null)
         {
             var request = new ContentRequest();
+            if (shuttingDown)
+            {
+                request.TryComplete((ok, error) => InvokeEnsureCompletion(completed, ok, error),
+                    false, "Content delivery is shutting down.");
+                return request;
+            }
+
             if (string.IsNullOrWhiteSpace(label))
             {
                 request.TryComplete((ok, error) => InvokeEnsureCompletion(completed, ok, error),
@@ -289,12 +298,14 @@ namespace UCENO.VirtualWorld
 
         private void OnDestroy()
         {
+            shuttingDown = true;
             // Coroutines stop with this component, but EnsureContent callers may
             // still be waiting on the shared groups. Fail them explicitly so no
             // external consumer is left with a request that can never complete.
-            foreach (var entry in ensureWaiters)
+            var pendingWaiterGroups = new List<SharedContentRequestGroup>(ensureWaiters.Values);
+            foreach (SharedContentRequestGroup waiters in pendingWaiterGroups)
             {
-                entry.Value.Complete(
+                waiters.Complete(
                     false,
                     "Content delivery was destroyed before the shared request completed.",
                     exception => Debug.LogException(exception));
