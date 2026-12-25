@@ -116,6 +116,12 @@ namespace UCENO.VirtualWorld
 
         public void AcquireContent(string label, Action<bool, string> completed = null)
         {
+            if (shuttingDown)
+            {
+                InvokeEnsureCompletion(completed, false, "Content delivery is shutting down.");
+                return;
+            }
+
             if (string.IsNullOrWhiteSpace(label))
             {
                 completed?.Invoke(false, "A content label is required.");
@@ -232,6 +238,7 @@ namespace UCENO.VirtualWorld
 
         public void ReleaseContent(string label)
         {
+            if (shuttingDown) return;
             if (string.IsNullOrWhiteSpace(label) || !residencyReferences.TryGetValue(label, out int count))
                 return;
             if (count > 1)
@@ -411,6 +418,12 @@ namespace UCENO.VirtualWorld
 
         public void PreloadConfiguredContent(Action<bool, string> completed = null)
         {
+            if (shuttingDown)
+            {
+                InvokeEnsureCompletion(completed, false, "Content delivery is shutting down.");
+                return;
+            }
+
             StartCoroutine(PreloadRoutine(completed));
         }
 
