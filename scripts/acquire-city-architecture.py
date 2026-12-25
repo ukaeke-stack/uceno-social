@@ -185,8 +185,8 @@ def verify_glb(data, expected_sha=None):
     return digest
 
 
-def verify_embedded_texture_evidence(data):
-    """Require a self-contained image to be referenced by a texture used by a material."""
+def texture_reference_report(data):
+    """Classify GLB image sources and trace material texture references without fetching external data."""
     document = glb_json_document(data)
     images = document.get("images", [])
     buffer_views = document.get("bufferViews", [])
@@ -195,6 +195,18 @@ def verify_embedded_texture_evidence(data):
     if not all(isinstance(value, list) for value in (images, buffer_views, textures, materials)):
         raise ValueError("GLB image, bufferView, texture and material collections must be arrays")
 
+    report = {
+        "image_count": len(images),
+        "embedded_buffer_view_images": [],
+        "embedded_data_uri_images": [],
+        "external_uri_images": [],
+        "unresolved_or_missing_source_images": [],
+        "invalid_image_references": [],
+        "texture_count": len(textures),
+        "texture_sources": [],
+        "material_texture_indices": [],
+        "referenced_embedded_texture_indices": [],
+    }
     embedded_images = set()
     for index, image in enumerate(images):
         if not isinstance(image, dict):
@@ -204,14 +216,21 @@ def verify_embedded_texture_evidence(data):
         if buffer_view is not None:
             if (not isinstance(buffer_view, int) or isinstance(buffer_view, bool)
                     or not 0 <= buffer_view < len(buffer_views)):
-                raise ValueError(f"GLB image {index} references an invalid bufferView")
+                report["invalid_image_references"].append(index)
+                continue
             mime_type = image.get("mimeType")
             if not isinstance(mime_type, str) or not mime_type.lower().startswith("image/"):
-                raise ValueError(f"GLB image {index} bufferView requires an image mimeType")
+                report["invalid_image_references"].append(index)
+                continue
             embedded_images.add(index)
-        elif (isinstance(uri, str) and uri.startswith("data:image/")
-              and "," in uri and bool(uri.split(",", 1)[1])):
+            report["embedded_buffer_view_images"].append(index)
+        elif isinstance(uri, str) and uri.startswith("data:image/") and "," in uri and bool(uri.split(",", 1)[1]):
             embedded_images.add(index)
+            report["embedded_data_uri_images"].append(index)
+        elif isinstance(uri, str) and uri.strip():
+            report["external_uri_images"].append(index)
+        else:
+            report["unresolved_or_missing_source_images"].append(index)
 
     embedded_textures = set()
     for index, texture in enumerate(textures):
@@ -226,9 +245,13 @@ def verify_embedded_texture_evidence(data):
         for extension in extensions.values():
             if isinstance(extension, dict) and "source" in extension:
                 sources.append(extension["source"])
-        if any(isinstance(source, int) and not isinstance(source, bool)
-               and source in embedded_images for source in sources):
+        valid_embedded = [
+            source for source in sources
+            if isinstance(source, int) and not isinstance(source, bool) and source in embedded_images
+        ]
+        if valid_embedded:
             embedded_textures.add(index)
+        report["texture_sources"].append({"texture": index, "sources": sources})
 
     material_textures = set()
     for material in materials:
@@ -248,10 +271,31 @@ def verify_embedded_texture_evidence(data):
             elif isinstance(value, list):
                 stack.extend(child for child in value if isinstance(child, (dict, list)))
 
-    if not embedded_textures or not material_textures.intersection(embedded_textures):
-        raise ValueError("GLB has no embedded image referenced by a material texture")
-    return len(embedded_images)
+    referenced_embedded = material_textures.intersection(embedded_textures)
+    report["material_texture_indices"] = sorted(material_textures)
+    report["referenced_embedded_texture_indices"] = sorted(referenced_embedded)
+    report["embedded_image_count"] = len(embedded_images)
+    report["embedded_texture_count"] = len(embedded_textures)
+    report["external_image_count"] = len(report["external_uri_images"])
+    return report
 
+
+def verify_embedded_texture_evidence(data):
+    """Require a self-contained image referenced by a material texture; never fetch external URIs."""
+    report = texture_reference_report(data)
+    if not report["referenced_embedded_texture_indices"]:
+        raise ValueError(
+            "GLB has no embedded image referenced by a material texture "
+            f"(images={report['image_count']}, "
+            f"embedded_buffer_view={report['embedded_buffer_view_images']}, "
+            f"embedded_data_uri={report['embedded_data_uri_images']}, "
+            f"external_uri={report['external_uri_images']}, "
+            f"missing_or_unresolved={report['unresolved_or_missing_source_images']}, "
+            f"invalid_image_refs={report['invalid_image_references']}, "
+            f"material_texture_indices={report['material_texture_indices']}, "
+            f"embedded_texture_indices={report['referenced_embedded_texture_indices']})"
+        )
+    return report["embedded_image_count"]
 
 def validate_complete_building(detail, city):
     category = detail.get("category")
