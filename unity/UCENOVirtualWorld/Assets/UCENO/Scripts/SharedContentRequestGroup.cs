@@ -4,45 +4,80 @@ using System.Collections.Generic;
 namespace UCENO.VirtualWorld
 {
     /// <summary>
-    /// Owns callback fan-out for one shared content operation. Individual consumer
-    /// cancellation remains the responsibility of each callback's ContentRequest.
-    /// Completion is terminal and each registered waiter is invoked at most once.
+    /// Owns callback fan-out for one shared content operation. A consumer can
+    /// unregister its waiter without cancelling the shared Addressables operation.
     /// </summary>
     public sealed class SharedContentRequestGroup
     {
-        private readonly List<Action<bool, string>> waiters = new List<Action<bool, string>>();
+        private sealed class Waiter
+        {
+            public long Id;
+            public Action<bool, string> Callback;
+        }
+
+        private readonly object sync = new object();
+        private readonly List<Waiter> waiters = new List<Waiter>();
+        private long nextId;
         private bool completed;
         private bool succeeded;
         private string error;
         private Action<Exception> callbackErrorHandler;
 
-        public bool IsCompleted => completed;
+        public bool IsCompleted { get { lock (sync) return completed; } }
+        public int PendingWaiterCount { get { lock (sync) return waiters.Count; } }
 
-        public void Add(Action<bool, string> waiter)
+        public Action Add(Action<bool, string> waiter)
         {
-            if (waiter == null) return;
-            if (completed)
+            if (waiter == null) return () => { };
+            long id;
+            bool invokeNow;
+            bool result;
+            string message;
+            Action<Exception> reporter;
+            lock (sync)
             {
-                InvokeSafely(waiter, succeeded, error, callbackErrorHandler);
-                return;
+                invokeNow = completed;
+                result = succeeded;
+                message = error;
+                reporter = callbackErrorHandler;
+                if (invokeNow) id = 0;
+                else
+                {
+                    id = ++nextId;
+                    waiters.Add(new Waiter { Id = id, Callback = waiter });
+                }
             }
-            waiters.Add(waiter);
+
+            if (invokeNow) InvokeSafely(waiter, result, message, reporter);
+            return () => Remove(id);
+        }
+
+        private void Remove(long id)
+        {
+            if (id == 0) return;
+            lock (sync)
+            {
+                if (completed) return;
+                waiters.RemoveAll(item => item.Id == id);
+            }
         }
 
         public bool Complete(bool result, string message, Action<Exception> onCallbackError = null)
         {
-            if (completed) return false;
-
-            completed = true;
-            succeeded = result;
-            error = message;
-            callbackErrorHandler = onCallbackError;
-            var pending = waiters.ToArray();
-            waiters.Clear();
+            Waiter[] pending;
+            lock (sync)
+            {
+                if (completed) return false;
+                completed = true;
+                succeeded = result;
+                error = message;
+                callbackErrorHandler = onCallbackError;
+                pending = waiters.ToArray();
+                waiters.Clear();
+            }
 
             foreach (var waiter in pending)
-                InvokeSafely(waiter, result, message, onCallbackError);
-
+                InvokeSafely(waiter.Callback, result, message, onCallbackError);
             return true;
         }
 
@@ -52,14 +87,11 @@ namespace UCENO.VirtualWorld
             string message,
             Action<Exception> onCallbackError)
         {
-            try
-            {
-                waiter(result, message);
-            }
+            try { waiter(result, message); }
             catch (Exception exception)
             {
                 try { onCallbackError?.Invoke(exception); }
-                catch { /* An error reporter must not break remaining waiter delivery. */ }
+                catch { /* A reporter must not interrupt delivery to other waiters. */ }
             }
         }
     }
