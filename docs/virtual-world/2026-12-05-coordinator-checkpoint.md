@@ -134,3 +134,16 @@ Inspected the retained archive from PR #38 acquisition run #47494132944 at `/mnt
 - No code, test, migration or configuration files changed. One existing coordinator evidence checkpoint was updated.
 - No production database or provider was accessed or modified; no secrets changed; no deployment, merge, APK build, Unity Editor test or Addressables publication occurred.
 - Next engineering milestone: remediate the missing-grant audit gap in the existing PR #88 stack with a schema-compatible event design and tests; retain PR #89 as an unmerged dependency-remediation candidate until deterministic lockfile and review requirements are satisfied. City acquisition remains the product-critical asset blocker and must continue independently.
+
+
+## City asset pipeline recheck — 2026-12-23 (PR #38 head)
+
+- Inspected acquisition workflow run **51404551020** (run 574) for PR #38 head `a2398ca3e36516678165ff075e5b248197024c7b`. The strict city-architecture unit suite passed **153/153**.
+- Tevy acquisition audit recorded **24 valid complete-building source models**, **72 LOD binaries**, and **24 textured LOD0** files across the nine city themes. These remain source candidates, not Unity-imported or visually approved assets.
+- 3DAssets.dev acquired **1** candidate for SolsticeBay; its other city searches did not produce a qualifying acquisition in this run.
+- Innerscene rejected all **3** downloaded candidates because their GLBs did not contain an embedded image referenced by a material texture. The quality gate was preserved; none was promoted.
+- The 3DAssets.dev discovery stage returned sparse qualifying results and failed its per-city coverage requirement. The acquisition stage acquired only one qualifying full-building GLB and failed the 12-per-city requirement. The combined binary audit itself succeeded.
+- The workflow uploaded partial evidence artifact **17692938664** (52,061,349 bytes; ZIP SHA-256 `b6a7d86d7291f94cc94fd6ceff38ba6759ee60698a839793aa72b2121fca61fd`). It then correctly failed the final completeness gate because Tevy, Innerscene, 3D Valley, discovery and acquisition stages were not all successful.
+- The nine-city imported-art release gate run **51404550962** also failed. No evidence in this run establishes the required 108 Unity prefabs, nine complete city source manifests, visual approvals, Unity import, Android performance or city acceptance.
+- **Correction to earlier coordinator wording:** the city acquisition workflow does exist on PR #38's feature branch as `.github/workflows/uceno-city-architecture-discovery.yml`; it is not present on the inspected default `main` tree. The import workflow's expected acquisition artifact is produced by this feature-branch workflow. The blocker is incomplete source coverage/quality, not an entirely absent acquisition implementation.
+- Next action: improve legal provider coverage and acquisition yield for the five low/zero-coverage city themes without relaxing embedded-texture, complete-building, licence, dimensions, LOD or city-fit requirements. Keep all source candidates in pending review until Unity import and human visual acceptance.
