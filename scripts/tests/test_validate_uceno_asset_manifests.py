@@ -170,6 +170,64 @@ class UCENOAssetManifestTests(unittest.TestCase):
         manifest["review"] = {"technical_status": "passed"}
         self.assertEqual(self.validate_manifest(manifest, source_files), [])
 
+    def performance_ready_manifest(self):
+        manifest = valid_manifest()
+        manifest["pipeline"]["status"] = "performance_passed"
+        source_files = attach_source(manifest)
+        manifest["technical"] = {
+            "real_world_dimensions_m": [10, 20, 30],
+            "polygon_count": 1200,
+            "has_uvs": True,
+            "has_textures": True,
+            "dependencies_verified": True,
+        }
+        manifest["review"] = {
+            "technical_status": "passed",
+            "art_status": "approved",
+            "city_fit": "approved",
+            "reviewer": "UCENO Art Review",
+            "reviewed_at": "2026-11-29T12:00:00Z",
+            "review_notes": "Visual and city-fit review completed.",
+        }
+        manifest["unity"] = {
+            "import_status": "passed",
+            "unity_version": "6000.3",
+            "imported_asset_path": "Assets/UCENO/Cities/meridian/tower.glb",
+            "prefab_path": "Assets/UCENO/Cities/meridian/tower.prefab",
+            "prefab_guid": "a" * 32,
+            "scene_paths": ["Assets/UCENO/Scenes/Meridian.unity"],
+        }
+        manifest["performance"] = {
+            "status": "passed",
+            "platform": "android",
+            "device_tier": "low",
+            "device_model": "Test Android Device",
+            "measured_at": "2026-11-30T12:00:00Z",
+            "reviewer": "UCENO Performance QA",
+            "fps_min": 30,
+            "frame_time_ms_p95": 33.3,
+            "memory_mb": 512,
+            "gpu_memory_mb": 128,
+            "draw_calls": 80,
+            "triangle_count": 250000,
+            "texture_memory_mb": 96,
+            "load_time_ms": 1800,
+            "addressables_download_bytes": 1024,
+            "test_report_url": "https://example.org/reports/android-performance",
+        }
+        return manifest, source_files
+
+    def test_performance_passed_state_requires_android_measurements(self):
+        manifest, source_files = self.performance_ready_manifest()
+        del manifest["performance"]
+        errors = self.validate_manifest(manifest, source_files)
+        self.assertTrue(any("performance.status" in error for error in errors))
+        self.assertTrue(any("performance.device_model" in error for error in errors))
+
+    def test_performance_passed_state_accepts_complete_android_measurement_record(self):
+        manifest, source_files = self.performance_ready_manifest()
+        self.assertEqual(self.validate_manifest(manifest, source_files), [])
+
     def test_published_asset_requires_addressables_and_release_evidence(self):
         manifest = valid_manifest()
         manifest["pipeline"]["status"] = "published"
