@@ -60,6 +60,24 @@ class UCENOAssetManifestTests(unittest.TestCase):
     def test_valid_minimal_discovery_manifest_passes_without_downloaded_file(self):
         self.assertEqual(self.validate_manifest(valid_manifest()), [])
 
+    def test_duplicate_manifest_json_keys_are_rejected(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            path = root / "duplicate.json"
+            path.write_text('{"schema_version": 1, "schema_version": 1}', encoding="utf-8")
+            errors = validate(SCHEMA, [path], source_root=root)
+        self.assertTrue(any("duplicate JSON object key: schema_version" in error for error in errors))
+
+    def test_duplicate_schema_json_keys_are_rejected(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            schema = root / "duplicate-schema.json"
+            schema.write_text('{"type": "object", "type": "array"}', encoding="utf-8")
+            manifest = root / "manifest.json"
+            manifest.write_text("{}", encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "duplicate JSON object key: type"):
+                validate(schema, [manifest], source_root=root)
+
     def test_missing_licence_provenance_fails(self):
         manifest = valid_manifest()
         del manifest["source"]["licence_url"]
