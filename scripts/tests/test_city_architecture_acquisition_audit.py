@@ -1025,3 +1025,40 @@ class InnersceneAuditIntegrationTests(unittest.TestCase):
                 audit.audit_innerscene(manifest, report)
             self.assertEqual(len(report["cities"]["NexusDelta"]["innerscene_invalid_models"]), 1)
             self.assertIn("embedded image evidence", report["errors"][0]["error"])
+
+
+class TextureExtensionEvidenceTests(unittest.TestCase):
+    def test_counts_embedded_khr_texture_basisu_image_referenced_by_mesh_material(self):
+        data = glb({
+            "asset": {"version": "2.0"},
+            "buffers": [{"byteLength": 36}],
+            "bufferViews": [{"buffer": 0, "byteLength": 36}],
+            "accessors": [{"bufferView": 0, "componentType": 5126, "count": 3, "type": "VEC3"}],
+            "meshes": [{"primitives": [{"attributes": {"POSITION": 0}, "material": 0}]}],
+            "materials": [{"pbrMetallicRoughness": {"baseColorTexture": {"index": 0}}}],
+            "textures": [{"extensions": {"KHR_texture_basisu": {"source": 0}}}],
+            "images": [{"bufferView": 0, "mimeType": "image/ktx2"}],
+        }, binary=bytes(36))
+        with tempfile.TemporaryDirectory() as directory:
+            path = pathlib.Path(directory) / "basisu-textured-building.glb"
+            path.write_bytes(data)
+            result = audit.inspect_glb(path)
+        self.assertEqual(result["referenced_material_count"], 1)
+        self.assertEqual(result["embedded_image_count"], 1)
+
+    def test_does_not_count_unreferenced_basisu_texture_image(self):
+        data = glb({
+            "asset": {"version": "2.0"},
+            "buffers": [{"byteLength": 36}],
+            "bufferViews": [{"buffer": 0, "byteLength": 36}],
+            "accessors": [{"bufferView": 0, "componentType": 5126, "count": 3, "type": "VEC3"}],
+            "meshes": [{"primitives": [{"attributes": {"POSITION": 0}, "material": 0}]}],
+            "materials": [{}],
+            "textures": [{"extensions": {"KHR_texture_basisu": {"source": 0}}}],
+            "images": [{"bufferView": 0, "mimeType": "image/ktx2"}],
+        }, binary=bytes(36))
+        with tempfile.TemporaryDirectory() as directory:
+            path = pathlib.Path(directory) / "unreferenced-basisu.glb"
+            path.write_bytes(data)
+            result = audit.inspect_glb(path)
+        self.assertEqual(result["embedded_image_count"], 0)
