@@ -29,10 +29,12 @@ namespace UCENO.VirtualWorld
         public event Action<string> ContentReady;
         public event Action<string> ContentFailed;
 
+        private bool shuttingDown;
+
         private readonly HashSet<string> readyLabels = new HashSet<string>(StringComparer.Ordinal);
         private readonly HashSet<string> ensureInProgress = new HashSet<string>(StringComparer.Ordinal);
-        private readonly Dictionary<string, List<Action<bool, string>>> ensureWaiters =
-            new Dictionary<string, List<Action<bool, string>>>(StringComparer.Ordinal);
+        private readonly Dictionary<string, SharedContentRequestGroup> ensureWaiters =
+            new Dictionary<string, SharedContentRequestGroup>(StringComparer.Ordinal);
         private readonly Dictionary<string, AsyncOperationHandle<IList<UnityEngine.Object>>> residentHandles =
             new Dictionary<string, AsyncOperationHandle<IList<UnityEngine.Object>>>(StringComparer.Ordinal);
         private readonly Dictionary<string, int> residencyReferences =
@@ -69,18 +71,57 @@ namespace UCENO.VirtualWorld
             yield return InitializeRoutine(null);
         }
 
-        public void EnsureContent(string label, Action<bool, string> completed = null)
+        public ContentRequest EnsureContent(string label, Action<bool, string> completed = null)
         {
+            var request = new ContentRequest();
+            if (shuttingDown)
+            {
+                request.TryComplete((ok, error) => InvokeEnsureCompletion(completed, ok, error),
+                    false, "Content delivery is shutting down.");
+                return request;
+            }
+
             if (string.IsNullOrWhiteSpace(label))
             {
-                completed?.Invoke(false, "A content label is required.");
-                return;
+                request.TryComplete((ok, error) => InvokeEnsureCompletion(completed, ok, error),
+                    false, "A content label is required.");
+                return request;
             }
-            StartCoroutine(EnsureContentSharedRoutine(label.Trim(), completed));
+
+            string normalizedLabel = label.Trim();
+            SharedContentRequestGroup waiters = GetOrStartSharedEnsureContent(normalizedLabel);
+            Action unregister = waiters.Add((ok, error) =>
+            {
+                request.TryComplete((succeeded, failure) =>
+                    InvokeEnsureCompletion(completed, succeeded, failure), ok, error);
+            });
+            request.SetCancellation(unregister);
+            return request;
+        }
+
+        // A consumer callback must not abort the shared completion fan-out and
+        // prevent unrelated waiters from receiving the same download result.
+        private void InvokeEnsureCompletion(Action<bool, string> completed, bool succeeded, string error)
+        {
+            if (completed == null) return;
+            try
+            {
+                completed(succeeded, error);
+            }
+            catch (Exception exception)
+            {
+                Debug.LogException(exception, this);
+            }
         }
 
         public void AcquireContent(string label, Action<bool, string> completed = null)
         {
+            if (shuttingDown)
+            {
+                InvokeEnsureCompletion(completed, false, "Content delivery is shutting down.");
+                return;
+            }
+
             if (string.IsNullOrWhiteSpace(label))
             {
                 completed?.Invoke(false, "A content label is required.");
@@ -197,6 +238,7 @@ namespace UCENO.VirtualWorld
 
         public void ReleaseContent(string label)
         {
+            if (shuttingDown) return;
             if (string.IsNullOrWhiteSpace(label) || !residencyReferences.TryGetValue(label, out int count))
                 return;
             if (count > 1)
@@ -263,6 +305,19 @@ namespace UCENO.VirtualWorld
 
         private void OnDestroy()
         {
+            shuttingDown = true;
+            // Coroutines stop with this component, but EnsureContent callers may
+            // still be waiting on the shared groups. Fail them explicitly so no
+            // external consumer is left with a request that can never complete.
+            var pendingWaiterGroups = new List<SharedContentRequestGroup>(ensureWaiters.Values);
+            foreach (SharedContentRequestGroup waiters in pendingWaiterGroups)
+            {
+                waiters.Complete(
+                    false,
+                    "Content delivery was destroyed before the shared request completed.",
+                    exception => Debug.LogException(exception));
+            }
+
             foreach (AsyncOperationHandle<IList<UnityEngine.Object>> handle in residentHandles.Values)
                 if (handle.IsValid()) Addressables.Release(handle);
             // Coroutines stop when this component is destroyed, but Addressables
@@ -363,6 +418,12 @@ namespace UCENO.VirtualWorld
 
         public void PreloadConfiguredContent(Action<bool, string> completed = null)
         {
+            if (shuttingDown)
+            {
+                InvokeEnsureCompletion(completed, false, "Content delivery is shutting down.");
+                return;
+            }
+
             StartCoroutine(PreloadRoutine(completed));
         }
 
@@ -471,27 +532,21 @@ namespace UCENO.VirtualWorld
             completed?.Invoke(true, null);
         }
 
-        private IEnumerator EnsureContentSharedRoutine(string label, Action<bool, string> completed)
+        private SharedContentRequestGroup GetOrStartSharedEnsureContent(string label)
         {
-            if (ensureInProgress.Contains(label))
-            {
-                bool finished = false;
-                bool succeeded = false;
-                string error = null;
-                ensureWaiters[label].Add((ok, message) =>
-                {
-                    succeeded = ok;
-                    error = message;
-                    finished = true;
-                });
-                while (!finished) yield return null;
-                completed?.Invoke(succeeded, error);
-                yield break;
-            }
+            if (ensureWaiters.TryGetValue(label, out SharedContentRequestGroup existing))
+                return existing;
 
-            ensureInProgress.Add(label);
-            var waiters = new List<Action<bool, string>>();
+            var waiters = new SharedContentRequestGroup();
             ensureWaiters[label] = waiters;
+            ensureInProgress.Add(label);
+            StartCoroutine(CompleteSharedEnsureContentRoutine(label, waiters));
+            return waiters;
+        }
+
+        private IEnumerator CompleteSharedEnsureContentRoutine(
+            string label, SharedContentRequestGroup waiters)
+        {
             bool result = false;
             string resultError = null;
             yield return EnsureContentRoutine(label, (ok, message) =>
@@ -500,11 +555,30 @@ namespace UCENO.VirtualWorld
                 resultError = message;
             });
 
-            ensureInProgress.Remove(label);
-            ensureWaiters.Remove(label);
-            completed?.Invoke(result, resultError);
-            foreach (var waiter in waiters)
-                waiter?.Invoke(result, resultError);
+            if (ensureWaiters.TryGetValue(label, out SharedContentRequestGroup current) &&
+                ReferenceEquals(current, waiters))
+            {
+                ensureWaiters.Remove(label);
+                ensureInProgress.Remove(label);
+            }
+            waiters.Complete(result, resultError, exception => Debug.LogException(exception, this));
+        }
+
+        private IEnumerator EnsureContentSharedRoutine(string label, Action<bool, string> completed)
+        {
+            SharedContentRequestGroup waiters = GetOrStartSharedEnsureContent(label);
+            bool finished = false;
+            bool succeeded = false;
+            string error = null;
+            Action unregister = waiters.Add((ok, message) =>
+            {
+                succeeded = ok;
+                error = message;
+                finished = true;
+            });
+            while (!finished) yield return null;
+            unregister();
+            completed?.Invoke(succeeded, error);
         }
 
         private IEnumerator EnsureContentRoutine(string label, Action<bool, string> completed)

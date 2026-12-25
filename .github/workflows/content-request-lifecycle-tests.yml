@@ -1,0 +1,30 @@
+name: UCENO content request lifecycle tests
+
+on:
+  pull_request:
+    paths:
+      - "unity/UCENOVirtualWorld/Assets/UCENO/Scripts/ContentRequest.cs"
+      - "unity/UCENOVirtualWorld/Assets/UCENO/Scripts/SharedContentRequestGroup.cs"
+      - "unity/UCENOVirtualWorld/Assets/UCENO/Scripts/WorldContentDelivery.cs"
+      - "tests/content-request-lifecycle/**"
+      - ".github/workflows/content-request-lifecycle-tests.yml"
+  push:
+    branches:
+      - feature/uceno-unity-foundation
+    paths:
+      - "unity/UCENOVirtualWorld/Assets/UCENO/Scripts/ContentRequest.cs"
+      - "unity/UCENOVirtualWorld/Assets/UCENO/Scripts/SharedContentRequestGroup.cs"
+      - "unity/UCENOVirtualWorld/Assets/UCENO/Scripts/WorldContentDelivery.cs"
+      - "tests/content-request-lifecycle/**"
+      - ".github/workflows/content-request-lifecycle-tests.yml"
+
+jobs:
+  content-request-lifecycle:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+      - name: Run production ContentRequest state-machine tests
+        run: dotnet run --configuration Release --project tests/content-request-lifecycle/ContentRequest.Lifecycle.Tests.csproj
