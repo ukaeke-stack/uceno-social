@@ -48,6 +48,8 @@ def validate_pipeline_evidence(instance: dict[str, Any]) -> list[str]:
         "prefab_approved", "scene_integrated", "performance_passed",
         "release_candidate", "published",
     }:
+        require(review.get("technical_status") == "passed", "review.technical_status",
+                "technical review must be explicitly passed before this state")
         dimensions = technical.get("real_world_dimensions_m")
         require(isinstance(dimensions, list) and len(dimensions) == 3,
                 "technical.real_world_dimensions_m", "three measured dimensions are required")
