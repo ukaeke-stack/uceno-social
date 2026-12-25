@@ -235,6 +235,24 @@ class UCENOAssetManifestTests(unittest.TestCase):
         self.assertTrue(any("unity.addressable_key" in error for error in errors))
         self.assertTrue(any("pipeline.content_version" in error for error in errors))
 
+    def test_downloaded_asset_rejects_symlink_escape_from_source_root(self):
+        manifest = valid_manifest()
+        manifest["pipeline"]["status"] = "downloaded_verified"
+        manifest["file"]["source_path"] = "Assets/Source/linked-tower.glb"
+        with tempfile.TemporaryDirectory() as directory, tempfile.TemporaryDirectory() as outside:
+            root = Path(directory)
+            outside_file = Path(outside) / "tower.glb"
+            outside_file.write_bytes(SOURCE_BYTES)
+            link = root / manifest["file"]["source_path"]
+            link.parent.mkdir(parents=True, exist_ok=True)
+            link.symlink_to(outside_file)
+            manifest["file"]["bytes"] = len(SOURCE_BYTES)
+            manifest["file"]["sha256"] = hashlib.sha256(SOURCE_BYTES).hexdigest()
+            path = root / "asset.json"
+            path.write_text(json.dumps(manifest), encoding="utf-8")
+            errors = validate(SCHEMA, [path], source_root=root)
+        self.assertTrue(any("resolved source file must remain inside" in error for error in errors))
+
 
 if __name__ == "__main__":
     unittest.main()
