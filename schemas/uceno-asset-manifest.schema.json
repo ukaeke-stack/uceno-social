@@ -354,6 +354,10 @@
             "rejected"
           ]
         },
+        "ci_run_url": {
+          "type": "string",
+          "format": "uri"
+        },
         "evidence_urls": {
           "type": "array",
           "items": {
