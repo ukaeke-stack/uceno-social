@@ -1,5 +1,6 @@
 import importlib.util
 import json
+import struct
 import pathlib
 import tempfile
 import unittest
@@ -11,6 +12,13 @@ spec = importlib.util.spec_from_file_location(
 )
 adapter = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(adapter)
+
+
+def make_glb(document):
+    payload = json.dumps(document, separators=(",", ":")).encode()
+    payload += b" " * ((4 - len(payload) % 4) % 4)
+    chunk = struct.pack("<II", len(payload), 0x4E4F534A) + payload
+    return b"glTF" + struct.pack("<II", 2, 12 + len(chunk)) + chunk
 
 
 class InnersceneTests(unittest.TestCase):
@@ -56,6 +64,45 @@ class InnersceneTests(unittest.TestCase):
             raw = path.read_bytes()
             self.assertTrue(raw.endswith(b"\n"))
             self.assertEqual(json.loads(raw), manifest)
+
+
+    def test_texture_report_classifies_external_uri_without_fetching_or_accepting_it(self):
+        data = make_glb({
+            "asset": {"version": "2.0"},
+            "images": [{"uri": "https://assets.example.invalid/texture.png"}],
+            "textures": [{"source": 0}],
+            "materials": [{"pbrMetallicRoughness": {"baseColorTexture": {"index": 0}}}],
+        })
+        report = adapter.acquisition.texture_reference_report(data)
+        self.assertEqual(report["external_uri_images"], [0])
+        self.assertEqual(report["embedded_image_count"], 0)
+        self.assertEqual(report["material_texture_indices"], [0])
+        with self.assertRaisesRegex(ValueError, "external_uri=\[0\]"):
+            adapter.acquisition.verify_embedded_texture_evidence(data)
+
+    def test_embedded_image_not_referenced_by_material_is_rejected_with_indices(self):
+        data = make_glb({
+            "asset": {"version": "2.0"},
+            "bufferViews": [{}],
+            "images": [{"bufferView": 0, "mimeType": "image/png"}],
+            "textures": [{"source": 0}],
+            "materials": [{"name": "untextured material"}],
+        })
+        with self.assertRaisesRegex(ValueError, "embedded_texture_indices=\[\]"):
+            adapter.acquisition.verify_embedded_texture_evidence(data)
+
+    def test_embedded_image_referenced_by_material_remains_accepted(self):
+        data = make_glb({
+            "asset": {"version": "2.0"},
+            "bufferViews": [{}],
+            "images": [{"bufferView": 0, "mimeType": "image/png"}],
+            "textures": [{"source": 0}],
+            "materials": [{"pbrMetallicRoughness": {"baseColorTexture": {"index": 0}}}],
+        })
+        report = adapter.acquisition.texture_reference_report(data)
+        self.assertEqual(report["embedded_buffer_view_images"], [0])
+        self.assertEqual(report["referenced_embedded_texture_indices"], [0])
+        self.assertEqual(adapter.acquisition.verify_embedded_texture_evidence(data), 1)
 
 
 if __name__ == "__main__":
