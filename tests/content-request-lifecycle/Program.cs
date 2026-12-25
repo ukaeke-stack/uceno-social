@@ -215,5 +215,40 @@ Check("throwing callback error reporter cannot interrupt remaining shared waiter
     if (laterCalls != 1) throw new Exception("error reporter failure interrupted waiter fan-out");
 });
 
-Console.WriteLine($"Content delivery lifecycle tests: {passed}/16 passed.");
-if (passed != 16) Environment.ExitCode = 1;
+
+Check("cancelling a consumer unregisters its waiter before shared completion", () =>
+{
+    var group = new SharedContentRequestGroup();
+    var request = new ContentRequest();
+    var calls = 0;
+    request.SetCancellation(group.Add((ok, error) =>
+        request.TryComplete((_, _) => calls++, ok, error)));
+    if (group.PendingWaiterCount != 1) throw new Exception("waiter was not registered");
+    request.Cancel();
+    if (group.PendingWaiterCount != 0) throw new Exception("cancelled waiter remained retained");
+    group.Complete(true, null!);
+    if (calls != 0) throw new Exception("cancelled waiter was invoked");
+});
+
+Check("completion and waiter unregistration are safe under concurrent races", () =>
+{
+    const int iterations = 2000;
+    for (var i = 0; i < iterations; i++)
+    {
+        var group = new SharedContentRequestGroup();
+        var request = new ContentRequest();
+        var calls = 0;
+        request.SetCancellation(group.Add((ok, error) =>
+            request.TryComplete((_, _) => Interlocked.Increment(ref calls), ok, error)));
+        using var start = new ManualResetEventSlim(false);
+        var cancel = Task.Run(() => { start.Wait(); request.Cancel(); });
+        var complete = Task.Run(() => { start.Wait(); group.Complete(true, null!); });
+        start.Set();
+        Task.WaitAll(cancel, complete);
+        if (calls > 1 || group.PendingWaiterCount != 0)
+            throw new Exception("waiter was duplicated or retained after terminal race");
+    }
+});
+
+Console.WriteLine($"Content delivery lifecycle tests: {passed}/18 passed.");
+if (passed != 18) Environment.ExitCode = 1;
