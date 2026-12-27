@@ -397,3 +397,30 @@ No GLB binary was downloaded in this screening step, no hash was recorded, and n
 
 Source: [Mint — African Village House](https://mint.gg/free-3d-models/african-village-house), model facts and license statements as published on 2026-12-27. The asset remains excluded from all nine-city accepted source inventories.
 
+
+
+## 2026-12-27 acquisition run 586 — artifact re-inspection
+
+The completed run [52151768432](https://github.com/ukaeke-stack/uceno-social/actions/runs/52151768432), triggered from commit `89f417b50852aab41807a083218b7df725795d2c`, uploaded artifact [17993481235](https://github.com/ukaeke-stack/uceno-social/actions/runs/52151768432/artifacts/17993481235). The downloaded ZIP is 52,061,493 bytes; its SHA-256 `3511eae76a26db82117ecd18051755ace48cefe65088dfe8f80f1653c4e66a9a` matches GitHub's artifact digest.
+
+### Recovered model evidence
+
+The artifact contains 24 Tevy source models (72 LOD GLBs) and one 3DAssets.dev model record. The Tevy audit reports 24 textured LOD0 files. The 3DAssets.dev acquisition manifest contains one textured GLB for SolsticeBay:
+
+- Model: [Cube House Wide — Greek Island Village and Harbour](https://3dassets.dev/assets/greek-island-village-and-harbour-cube-house-wide-6bc5d91a)
+- GLB: 143,232 bytes; SHA-256 `37fec4c9a4c8004d6f02e6e2d5e81470658381c4a93dbcf27a387f033480ed33`
+- Published licence metadata: CC0 1.0 Universal; this remains source-record evidence, not independent legal advice.
+- Reported dimensions: 5.13 × 6.16 × 4.519 metres; 4,712 triangles; 14 meshes; 5 materials; 2 embedded images; four door/shutter animations.
+- Binary re-inspection confirmed a GLB 2.0 container, 20 nodes, 14 meshes, 5 materials, 2 images and 4 animation clips. The material texture-reference and embedded-image checks passed in the pipeline audit.
+
+**Disposition: acquired source candidate only; visual review and Unity import remain pending.** The Greek-island architectural style may not fit SolsticeBay's tropical waterfront direction. Its relatively small scale and 4,712-triangle geometry also require inspection in the actual scene before it can be considered a meaningful building asset. It has no authored LOD set in this artifact and cannot satisfy the three-LOD acceptance requirement by itself.
+
+### Rejection and coverage evidence
+
+The acquisition manifest records seven further 3DAssets.dev candidates rejected for missing embedded images referenced by material textures, one AuroraHeights Hanok candidate rejected for the same reason, and one Greek-themed candidate rejected for conflicting with MonsoonHarbour's city exclusions. The workflow's strict completion gate failed: the acquisition step obtained one GLB in SolsticeBay and zero in each other city. Discovery, binary audit and artifact preservation completed; release completeness did not.
+
+The artifact audit reports 24 Tevy models and one 3DAssets.dev model, with no binary/provenance audit errors. This is an artifact-level inventory, not proof of 25 unique models across all historical runs; compare model slugs and hashes before aggregating runs. No model was promoted to visually accepted, Unity-imported or prefab status.
+
+### Evidence boundary
+
+The run's 12-candidates-per-city target remains unmet. The nine manifests, 108 imported prefabs, city-specific HDRIs, 36 district scenes, Unity visual review and Android performance gates remain unchanged. The workflow correctly failed rather than padding the inventory. No production asset manifest or Unity scene was modified by this run.
