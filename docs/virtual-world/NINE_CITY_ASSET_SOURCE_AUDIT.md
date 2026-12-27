@@ -387,3 +387,13 @@ Mint's public catalogue advertises CC0 GLB building models, but the inspected [A
 
 The 25 source models recorded in this run are **binary/provenance-audited candidates only**. They have not been visually accepted, imported into Unity, converted into approved prefabs, assigned to production scenes or performance-tested on Android. Keep the 12-per-city discovery target and all existing 108-prefab, nine-manifest, HDRI, district-scene, visual-review and Unity-import gates unchanged. Do not create placeholders or promote these candidates automatically.
 
+## 2026-12-27 provider screening — African Village House (Mint)
+
+The Mint [African Village House model page](https://mint.gg/free-3d-models/african-village-house) was reviewed as a possible regional-style asset lead for rural or low-density districts. The publisher reports a CC0 1.0 dedication, one mesh, one material, three embedded textures, 18,806 triangles and a delivered GLB size of 2,163,956 bytes. The published dimensions are 1.88 × 1.34 × 1.42 metres (X × Y × Z).
+
+**Disposition: not accepted as a city-scale building candidate.** The publisher explicitly characterizes the delivered 1.34-metre-tall shell as set dressing rather than a survey model. The page also reports two non-manifold edges. Uniform scaling could change its scene size but would not establish authentic building geometry, internal structure, walkable/occupiable interior, collision quality or district fit. It may be reconsidered only as a decorative village prop after binary inspection and project-specific visual review.
+
+No GLB binary was downloaded in this screening step, no hash was recorded, and no asset manifest or acquisition count was changed. The publisher's CC0 claim is page-level evidence only; it is not a substitute for preserving the actual file, checking embedded texture references and recording provenance in the project's asset pipeline.
+
+Source: [Mint — African Village House](https://mint.gg/free-3d-models/african-village-house), model facts and license statements as published on 2026-12-27. The asset remains excluded from all nine-city accepted source inventories.
+
