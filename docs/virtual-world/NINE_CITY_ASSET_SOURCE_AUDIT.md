@@ -435,3 +435,48 @@ The [Airport Terminal Building model page](https://mint.gg/free-3d-models/airpor
 **Decision:** do not bulk-acquire or bulk-accept Mint's collection based on its category, triangle count or CC0 claim. Continue model-by-model screening for delivered dimensions, actual mesh bounds, city fit, texture references, geometry integrity, LOD availability and Unity compatibility. No Mint binary was downloaded in this screening pass and no acquisition inventory was changed. The publisher's license statements remain source-page evidence pending project legal review.
 
 Source evidence: Mint collection catalogue and individual Airport Terminal Building file-facts page, inspected 2026-12-27.
+
+
+## 2026-12-27 acquisition run 587 — completed artifact audit
+
+The next acquisition run [52152320343](https://github.com/ukaeke-stack/uceno-social/actions/runs/52152320343), triggered from commit `792b67d46bd3bcfae6d4ad97270be057f0da9946`, completed with **failure at the intended completeness gate**. Its artifact [17992493767](https://github.com/ukaeke-stack/uceno-social/actions/runs/52152320343/artifacts/17992493767) was downloaded. The ZIP is 52,061,493 bytes; SHA-256 `302f2511baf5d47772c65c1225d88b2f3794e235ff5031d5d23040382efc9ba9` matches the GitHub artifact digest.
+
+### Binary/provenance audit
+
+The artifact quality report has `audit_status=passed`, zero binary/provenance errors, and these totals:
+
+| Provider | Source models | Valid models | Textured models | LOD binaries |
+|---|---:|---:|---:|---:|
+| Tevy | 24 | 24 | 24 | 72 |
+| 3DAssets.dev | 1 | 1 | 1 | 1 |
+| Innerscene | 0 | 0 | 0 | 0 |
+| **Total** | **25** | **25** | **25** | **73** |
+
+All 24 Tevy models have three separately hashed GLB LOD files. The one 3DAssets.dev model is the previously identified Cube House Wide (Greek Island Village and Harbour), assigned to SolsticeBay. Its binary audit again confirms 14 meshes/primitives, five referenced materials and two embedded images. No model in this artifact has passed Unity import or visual review.
+
+### Per-city inventory in this run
+
+| City | Tevy models | 3DAssets.dev models | Source models |
+|---|---:|---:|---:|
+| SolsticeBay | 2 | 1 | 3 |
+| VerdantReach | 4 | 0 | 4 |
+| NexusDelta | 4 | 0 | 4 |
+| AuroraHeights | 2 | 0 | 2 |
+| SaffronDunes | 1 | 0 | 1 |
+| MonsoonHarbour | 2 | 0 | 2 |
+| EclipseCentral | 2 | 0 | 2 |
+| OriginPlains | 3 | 0 | 3 |
+| AtlasFrontier | 4 | 0 | 4 |
+| **Total** | **24** | **1** | **25** |
+
+The 3DAssets.dev discovery process recorded 17,850 raw search results, 13 strict candidates and 17,837 rejections across the nine city searches. Only 10 candidate allocations were unique after cross-city/exclusion checks, and only one model was successfully acquired and passed the binary texture audit. The other eight candidate allocations did not become acquired assets. The Innerscene manifest contains zero accepted records and three texture-evidence failures. 3D Valley scanned five building results but yielded zero unique qualifying asset IDs.
+
+The 3DAssets.dev acquisition manifest records nine failures: one AuroraHeights candidate without an embedded material-referenced image; one Greek-themed MonsoonHarbour candidate rejected by city exclusions; and seven AtlasFrontier candidates without embedded material-referenced images.
+
+### What this means
+
+The binary/provenance audit passing is not a city-art acceptance pass. The acquisition job failed because the 12-candidates-per-city target remains unmet. Tevy's 24 models are unevenly distributed, and the one 3DAssets.dev model is still only a source candidate. Do not aggregate counts from older runs as if they were unique current assets without cross-run slug/hash deduplication.
+
+No production manifests, Unity prefabs, HDRIs or district scenes were created by this run. Keep all nine-city requirements unchanged: 108 distinct imported prefabs, nine source manifests, nine city-specific HDRIs, 36 additive district scenes, authored LOD validation, Unity visual review and Android performance acceptance.
+
+Artifact inspection was performed locally against the downloaded ZIP. Its SHA-256 was independently computed and matched the GitHub artifact digest. The workflow's source-level binary/provenance audit passed; Unity Editor and runtime validation remain outside this evidence.
