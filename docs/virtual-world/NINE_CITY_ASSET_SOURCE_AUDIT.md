@@ -424,3 +424,14 @@ The artifact audit reports 24 Tevy models and one 3DAssets.dev model, with no bi
 ### Evidence boundary
 
 The run's 12-candidates-per-city target remains unmet. The nine manifests, 108 imported prefabs, city-specific HDRIs, 36 district scenes, Unity visual review and Android performance gates remain unchanged. The workflow correctly failed rather than padding the inventory. No production asset manifest or Unity scene was modified by this run.
+
+
+## 2026-12-27 Mint civic-building catalogue — scale rejection example
+
+A further catalogue pass inspected Mint's [realistic public and civic buildings collection](https://mint.gg/free-3d-models/collection/public-and-civic-buildings/realistic). The publisher lists 126 realistic models, with GLB downloads and a CC0 1.0 claim. The visible catalogue includes useful subject categories such as hospitals, schools, terminals, stations, libraries and civic buildings. This is a discovery pool, not 126 qualified city-scale assets.
+
+The [Airport Terminal Building model page](https://mint.gg/free-3d-models/airport-terminal-building) demonstrates why every entry needs individual dimension checks: despite the realistic label, 18,626 triangles, three textures and a 2.5 MB GLB, its published delivered bounds are only 1.91 × 0.602 × 1.15 metres. The publisher explicitly describes the delivered shell as set dressing rather than a survey model. It is therefore rejected as a full-scale terminal/building candidate. The publisher also reports two non-manifold edges caused by zero-area triangles.
+
+**Decision:** do not bulk-acquire or bulk-accept Mint's collection based on its category, triangle count or CC0 claim. Continue model-by-model screening for delivered dimensions, actual mesh bounds, city fit, texture references, geometry integrity, LOD availability and Unity compatibility. No Mint binary was downloaded in this screening pass and no acquisition inventory was changed. The publisher's license statements remain source-page evidence pending project legal review.
+
+Source evidence: Mint collection catalogue and individual Airport Terminal Building file-facts page, inspected 2026-12-27.
