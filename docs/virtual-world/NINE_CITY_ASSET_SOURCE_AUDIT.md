@@ -351,3 +351,39 @@ The provider metadata contract was checked before changing the city dimension fi
 At the inspected PR #38 head `7d14d2b65fafd341198e439428a035813c683b79`, all associated workflows had completed before this documentation update. World Gateway Tests, Activity Tests, World Gateway/Unity Client, city audit regression, content delivery, UBA handoff, gateway source contract, voice HUD, humanoid animation and home-interior source checks succeeded. The nine-city imported-art gate and city architecture discovery/acquisition workflow failed. The latter remains a source-coverage failure, not permission to weaken candidate acceptance. No acquisition workflow was active at inspection time.
 
 No asset was promoted to visually accepted or Unity-imported. The 108-prefab, nine-manifest, nine-HDRI and 36-district-scene requirements remain unchanged.
+
+## 2026-12-25 acquisition run 585 — verified source inventory update
+
+The completed acquisition workflow run [585](https://github.com/ukaeke-stack/uceno-social/actions/runs/51814195322) retained artifact [17858609334](https://github.com/ukaeke-stack/uceno-social/actions/runs/51814195322), ZIP size 52,061,551 bytes, SHA-256 `1a530f8c1c294063280fddf2381fb82f73f9c167b070a0ef5374a727d03b80f4`. The artifact was downloaded and its archive digest independently matched GitHub's artifact digest.
+
+The artifact contains:
+- **24 Tevy source models**, with three separately pinned and checksum-verified LOD GLBs each (72 binaries). All 24 LOD0 files contain embedded images referenced by material textures.
+- **1 3DAssets.dev source model**, with an embedded image referenced by a material texture. It is assigned to SolsticeBay and remains subject to city-fit review.
+- **0 accepted Innerscene models**. Three downloaded candidates were rejected because their GLBs contained no embedded image referenced by a material texture.
+- 3D Valley discovery did not add an accepted model.
+
+The 24 Tevy candidates are distributed as follows:
+
+| City | Tevy candidates |
+|---|---:|
+| SolsticeBay | 2 |
+| VerdantReach | 4 |
+| NexusDelta | 4 |
+| AuroraHeights | 2 |
+| SaffronDunes | 1 |
+| MonsoonHarbour | 2 |
+| EclipseCentral | 2 |
+| OriginPlains | 3 |
+| AtlasFrontier | 4 |
+| **Total** | **24** |
+
+The binary audit and strict discovery/acquisition unit-test step succeeded, but the workflow correctly ended in failure because the candidate inventory remains incomplete. The release requirement is still 12 unique verified candidates per city; no city reaches that threshold. The nine-city imported-art gate also remains failed, with the nine source manifests and 108 configured Unity prefab paths still missing.
+
+### Additional provider screening — Mint
+
+Mint's public catalogue advertises CC0 GLB building models, but the inspected [Apartment Block model page](https://mint.gg/free-3d-models/apartment-tower-block) reports a delivered bounding box of only 0.828 × 1.9 × 0.659 metres and explicitly describes the 1.9-metre model as set dressing rather than a survey-scale building. It is a skyline/set-dressing lead only, not evidence of a complete city-scale building. No Mint binary was downloaded or inspected in this checkpoint, so no Mint model is included in the acquired inventory. Provider catalogue claims and preview renders are not substitutes for binary inspection, scale validation, city-fit review or independent acceptance.
+
+### Evidence boundary
+
+The 25 source models recorded in this run are **binary/provenance-audited candidates only**. They have not been visually accepted, imported into Unity, converted into approved prefabs, assigned to production scenes or performance-tested on Android. Keep the 12-per-city discovery target and all existing 108-prefab, nine-manifest, HDRI, district-scene, visual-review and Unity-import gates unchanged. Do not create placeholders or promote these candidates automatically.
+
