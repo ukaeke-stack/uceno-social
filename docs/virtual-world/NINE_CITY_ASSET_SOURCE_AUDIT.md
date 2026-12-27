@@ -482,7 +482,7 @@ No production manifests, Unity prefabs, HDRIs or district scenes were created by
 Artifact inspection was performed locally against the downloaded ZIP. Its SHA-256 was independently computed and matched the GitHub artifact digest. The workflow's source-level binary/provenance audit passed; Unity Editor and runtime validation remain outside this evidence.
 
 
-## 2026-12-27 acquisition run 588 — cross-run duplicate confirmation
+## 2026-12-27 acquisition workflow run 52162945162 — cross-run duplicate confirmation
 
 The acquisition workflow run [52162945162](https://github.com/ukaeke-stack/uceno-social/actions/runs/52162945162), triggered from commit `a00f405c07f822f4ece18c983301492a68df0ea9`, completed with **failure at the intended completeness gate**. Its artifact [17996874944](https://github.com/ukaeke-stack/uceno-social/actions/runs/52162945162/artifacts/17996874944) is 52,061,495 bytes. The downloaded ZIP's independently computed SHA-256 is `ada4339fc7699f6b4ff82cbcc8c25c4b165161034ed04dbcc68406de6ec6f7be`, matching the GitHub artifact digest.
 
@@ -499,7 +499,7 @@ The artifact quality report has `audit_status=passed`, zero binary/provenance er
 
 I downloaded both run 587 and run 588 artifacts and compared every GLB's SHA-256. All 73 binary hashes are identical across the two runs; there are **zero newly acquired unique binaries** in run 588. The Tevy source slugs and city allocations are also identical. The 3DAssets.dev candidate is the same Cube House Wide (Greek Island Village and Harbour) model assigned to SolsticeBay. Its published dimensions in the acquisition manifest are 5.13 × 6.16 × 4.519 metres; visual suitability remains pending. The independent artifact-level checks confirmed all 72 Tevy LOD hashes and the one 3DAssets.dev model hash against their manifests.
 
-This is a repeat acquisition artifact, not an additional 25-model increment. Do not add run 588's counts to run 587's inventory.
+This is a repeat acquisition artifact, not an additional 25-model increment. Do not add this run's counts to run 587's inventory.
 
 ### Workflow result and evidence boundary
 
