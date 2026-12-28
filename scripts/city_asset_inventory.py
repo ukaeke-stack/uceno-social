@@ -184,7 +184,6 @@ def reconcile_observation(inventory, observation):
         item["acquired_at"] = _utc(observation.get("acquired_at"), "acquired_at")
         if not any(x.get("sha256") == item["sha256"] for x in history):
             history.append(item)
-        found["binary"] = item
     if observation.get("city") is not None:
         found["city"] = _nonempty(observation["city"], "city")
     result = {"schema_version": SCHEMA_VERSION,
