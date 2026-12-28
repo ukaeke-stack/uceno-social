@@ -67,6 +67,27 @@ class CityAssetInventoryTests(unittest.TestCase):
         result = reconcile_observation(result, observation(licence=changed))
         self.assertEqual(result["records"][0]["state"], "held")
 
+    def test_conflicting_licence_claim_does_not_overwrite_canonical_claim(self):
+        result = reconcile_observation(base_inventory(), observation(licence=LICENCE))
+        conflicting = {"name": "CC BY-SA 4.0", "evidence_url": "https://example.org/other",
+                       "review_status": "unverified"}
+        result = reconcile_observation(result, observation(licence=conflicting))
+        record = result["records"][0]
+        self.assertEqual(record["state"], "held")
+        self.assertEqual(record["licence"], LICENCE)
+        self.assertEqual(len(record["licence_claims"]), 2)
+
+    def test_conflicting_licence_claim_history_requires_held_state(self):
+        record = {"provider_id": "p", "source_model_id": "m",
+            "source_url": "https://example.org/m", "state": "discovered",
+            "licence": {"review_status": "unverified"},
+            "licence_claims": [
+                {"name": "CC0 1.0", "evidence_url": "https://example.org/a"},
+                {"name": "CC BY-SA 4.0", "evidence_url": "https://example.org/b"},
+            ]}
+        with self.assertRaisesRegex(InventoryError, "conflicting licence claims require held review"):
+            validate_inventory(base_inventory([record]))
+
     def test_missing_or_malformed_hash_is_rejected(self):
         for digest in (None, "not-a-hash", "A" * 64):
             with self.subTest(digest=digest):
