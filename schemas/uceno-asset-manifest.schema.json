@@ -309,6 +309,28 @@
         }
       }
     },
+    "performance": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "status": { "enum": ["pending", "passed", "failed"] },
+        "platform": { "enum": ["android", "desktop"] },
+        "device_tier": { "enum": ["low", "mid", "high"] },
+        "device_model": { "type": "string", "minLength": 2 },
+        "measured_at": { "type": "string", "format": "date-time" },
+        "reviewer": { "type": "string", "minLength": 2 },
+        "fps_min": { "type": "number", "exclusiveMinimum": 0 },
+        "frame_time_ms_p95": { "type": "number", "exclusiveMinimum": 0 },
+        "memory_mb": { "type": "number", "exclusiveMinimum": 0 },
+        "gpu_memory_mb": { "type": "number", "minimum": 0 },
+        "draw_calls": { "type": "integer", "minimum": 0 },
+        "triangle_count": { "type": "integer", "minimum": 0 },
+        "texture_memory_mb": { "type": "number", "minimum": 0 },
+        "load_time_ms": { "type": "number", "minimum": 0 },
+        "addressables_download_bytes": { "type": "integer", "minimum": 0 },
+        "test_report_url": { "type": "string", "format": "uri" }
+      }
+    },
     "pipeline": {
       "type": "object",
       "additionalProperties": false,
@@ -332,16 +354,16 @@
             "rejected"
           ]
         },
+        "ci_run_url": {
+          "type": "string",
+          "format": "uri"
+        },
         "evidence_urls": {
           "type": "array",
           "items": {
             "type": "string",
             "format": "uri"
           }
-        },
-        "ci_run_url": {
-          "type": "string",
-          "format": "uri"
         },
         "content_version": {
           "type": "string"

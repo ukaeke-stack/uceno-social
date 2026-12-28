@@ -12,6 +12,22 @@ from typing import Any
 from jsonschema import Draft202012Validator, FormatChecker
 
 
+def _reject_duplicate_json_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    result: dict[str, Any] = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError(f"duplicate JSON object key: {key}")
+        result[key] = value
+    return result
+
+
+def load_json_without_duplicate_keys(path: Path) -> Any:
+    return json.loads(
+        path.read_text(encoding="utf-8"),
+        object_pairs_hook=_reject_duplicate_json_keys,
+    )
+
+
 DOWNLOADED_STATUSES = {
     "downloaded_verified", "technical_review_passed", "art_review_approved",
     "unity_imported", "prefab_approved", "scene_integrated",
@@ -48,6 +64,8 @@ def validate_pipeline_evidence(instance: dict[str, Any]) -> list[str]:
         "prefab_approved", "scene_integrated", "performance_passed",
         "release_candidate", "published",
     }:
+        require(review.get("technical_status") == "passed", "review.technical_status",
+                "technical review must be explicitly passed before this state")
         dimensions = technical.get("real_world_dimensions_m")
         require(isinstance(dimensions, list) and len(dimensions) == 3,
                 "technical.real_world_dimensions_m", "three measured dimensions are required")
@@ -93,6 +111,23 @@ def validate_pipeline_evidence(instance: dict[str, Any]) -> list[str]:
                 "Addressables group is required")
         require(bool(unity.get("addressable_key")), "unity.addressable_key",
                 "Addressables key is required")
+
+    if status in {"performance_passed", "release_candidate", "published"}:
+        performance = instance.get("performance", {})
+        require(performance.get("status") == "passed", "performance.status",
+                "measured performance evidence must be explicitly passed")
+        require(performance.get("platform") == "android", "performance.platform",
+                "Android device performance evidence is required")
+        require(performance.get("device_tier") in {"low", "mid", "high"},
+                "performance.device_tier", "a representative Android device tier is required")
+        for field in (
+            "device_model", "measured_at", "reviewer", "fps_min",
+            "frame_time_ms_p95", "memory_mb", "gpu_memory_mb", "draw_calls",
+            "triangle_count", "texture_memory_mb", "load_time_ms",
+            "addressables_download_bytes", "test_report_url",
+        ):
+            require(performance.get(field) is not None and performance.get(field) != "",
+                    f"performance.{field}", "measured performance evidence is required")
 
     if status == "published":
         require(bool(pipeline.get("content_version")), "pipeline.content_version",
@@ -164,15 +199,15 @@ def validate(
     manifest_paths: list[Path],
     source_root: Path | None = None,
 ) -> list[str]:
-    schema = json.loads(schema_path.read_text(encoding="utf-8"))
+    schema = load_json_without_duplicate_keys(schema_path)
     Draft202012Validator.check_schema(schema)
     validator = Draft202012Validator(schema, format_checker=FormatChecker())
     root = Path(source_root or Path.cwd()).resolve()
     failures: list[str] = []
     for path in manifest_paths:
         try:
-            instance = json.loads(path.read_text(encoding="utf-8"))
-        except (OSError, json.JSONDecodeError) as exc:
+            instance = load_json_without_duplicate_keys(path)
+        except (OSError, json.JSONDecodeError, ValueError) as exc:
             failures.append(f"{path}: cannot read valid JSON: {exc}")
             continue
         if not isinstance(instance, dict):
