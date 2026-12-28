@@ -33,6 +33,10 @@ jobs:
           exit 1
       - name: Verify public routes and authentication boundaries
         run: UCENO_BASE_URL=http://127.0.0.1:3000 npm run test:smoke
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Run browser regression tests
+        run: npm run test:e2e
 
   android-shell:
     if: github.event_name == 'workflow_dispatch' && inputs.build_android == true
