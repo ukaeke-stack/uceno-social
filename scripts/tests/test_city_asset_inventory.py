@@ -1,4 +1,3 @@
-import copy
 import unittest
 
 from scripts.city_asset_inventory import (
@@ -74,14 +73,13 @@ class CityAssetInventoryTests(unittest.TestCase):
         with self.assertRaises(InventoryError):
             validate_inventory(base_inventory([record | {"binary": {"sha256": "bad", "bytes": 4, "path": "m.glb"}}]))
 
-    def test_duplicate_city_allocation_is_rejected(self):
+    def test_multiple_distinct_models_can_be_allocated_to_one_city(self):
         records = []
         for source in ("a", "b"):
             records.append({"provider_id": "p", "source_model_id": source,
                 "source_url": "https://example.org/m", "state": "discovered",
                 "licence": {"review_status": "unverified"}, "city": "SolsticeBay"})
-        with self.assertRaisesRegex(InventoryError, "multiple source allocations"):
-            validate_inventory(base_inventory(records))
+        self.assertEqual(validate_inventory(base_inventory(records))["record_count"], 2)
 
     def test_discovered_record_cannot_skip_screening_or_acquisition(self):
         result = reconcile_observation(base_inventory(), observation())
