@@ -130,6 +130,23 @@ class CityAssetInventoryTests(unittest.TestCase):
         result = reconcile_observation(base_inventory(), observation())
         self.assertEqual(result["records"][0]["state"], "discovered")
 
+    def test_complete_evidence_chain_can_reach_visual_acceptance(self):
+        result = reconcile_observation(base_inventory(), observation(licence=LICENCE))
+        result = transition_record(result, "provider-a", "model-1", "screened",
+                                   {"screening_ref": "screen-1"})
+        result = transition_record(result, "provider-a", "model-1", "acquired",
+            {"sha256": "a" * 64, "bytes": 128, "path": "SolsticeBay/model.glb"})
+        result = transition_record(result, "provider-a", "model-1", "imported",
+            {"project_version": "6000.3", "evidence_ref": "unity-import-report"})
+        result = transition_record(result, "provider-a", "model-1", "visually_accepted",
+            {"reviewer": "reviewer-1", "evidence_ref": "city-visual-review",
+             "reviewed_at": STAMP})
+        record = result["records"][0]
+        self.assertEqual(record["state"], "visually_accepted")
+        self.assertEqual(len(record["state_history"]), 5)
+        self.assertEqual(len(record["acquisition_history"]), 1)
+        self.assertEqual(validate_inventory(result)["unique_binary_count"], 1)
+
 
 if __name__ == "__main__":
     unittest.main()
