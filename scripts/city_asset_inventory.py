@@ -172,6 +172,7 @@ def validate_record(record):
     if not isinstance(acquisitions, list):
         raise InventoryError("acquisition_history must be an array")
     seen_revisions = set()
+    hash_sizes = {}
     prior_acquisition_time = None
     for item in acquisitions:
         if not isinstance(item, dict):
@@ -183,6 +184,9 @@ def validate_record(record):
         if prior_acquisition_time is not None and acquired_time < prior_acquisition_time:
             raise InventoryError("acquisition history timestamps must be chronological")
         prior_acquisition_time = acquired_time
+        previous_size = hash_sizes.setdefault(digest, item["bytes"])
+        if previous_size != item["bytes"]:
+            raise InventoryError("one SHA-256 digest cannot have conflicting byte counts")
         revision = (digest, item["bytes"], item["path"])
         if revision in seen_revisions:
             raise InventoryError("duplicate acquisition history revision")
