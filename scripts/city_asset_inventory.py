@@ -7,7 +7,6 @@ provider observations and verified binary evidence explicitly.
 from __future__ import annotations
 
 import copy
-import hashlib
 import re
 from datetime import datetime, timezone
 
@@ -112,7 +111,7 @@ def validate_record(record):
 
 
 def validate_inventory(inventory):
-    """Validate schema, primary identities, exclusive city allocation and hashes."""
+    """Validate schema, primary identities and binary hashes."""
     if not isinstance(inventory, dict) or inventory.get("schema_version") != SCHEMA_VERSION:
         raise InventoryError(f"inventory schema_version must be {SCHEMA_VERSION}")
     _utc(inventory.get("updated_at"), "updated_at")
@@ -155,7 +154,7 @@ def reconcile_observation(inventory, observation):
             "source_url": source_url, "state": "discovered",
             "licence": {"review_status": "unverified"},
             "licence_claims": [], "observations": [], "acquisition_history": [],
-            "state_history": [{"state": "discovered", "at": observed_at, "evidence": {"source_url": source_url}}],
+            "allocation_history": [], "state_history": [{"state": "discovered", "at": observed_at, "evidence": {"source_url": source_url}}],
         }
         records.append(found)
     found["source_url"] = source_url
@@ -189,7 +188,11 @@ def reconcile_observation(inventory, observation):
         if not any(x.get("sha256") == item["sha256"] for x in history):
             history.append(item)
     if observation.get("city") is not None:
-        found["city"] = _nonempty(observation["city"], "city")
+        city = _nonempty(observation["city"], "city")
+        allocations = found.setdefault("allocation_history", [])
+        if not allocations or allocations[-1].get("city") != city:
+            allocations.append({"city": city, "assigned_at": observed_at})
+        found["city"] = city
     result = {"schema_version": SCHEMA_VERSION,
               "updated_at": observed_at, "records": records}
     validate_inventory(result)
