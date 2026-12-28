@@ -542,3 +542,34 @@ On PR #38 head `1a534f446782217377b4535d1bf2dcf3c71e9d75`, the city asset audit 
 This run adds **no new unique model binaries** and does not increase the source inventory. No candidate was promoted to visually accepted, Unity-imported or prefab status. No production manifests, Unity prefabs, HDRIs or district scenes were created. The 108-prefab, nine-manifest, nine-HDRI, 36-district-scene, visual-review and Android-performance requirements remain unchanged.
 
 The repeated identical outputs establish that rerunning the current provider queries is not a useful acquisition strategy. The next sourcing increment must introduce genuinely new provider coverage or materially different discovery inputs, while keeping exact cross-run slug/hash deduplication in the inventory accounting. Do not rerun unchanged searches merely to produce another artifact.
+
+
+## 2026-12-28 Mint realistic-architecture catalogue — model-level scale screening
+
+A broader Mint catalogue route was inspected after the earlier African Village House and Airport Terminal checks. The current Mint realistic architectural buildings/facades page advertises **443 realistic entries out of 525 total**, downloadable as GLB, with 18,270–19,992 triangles and a CC0 1.0 claim. This is a useful discovery index, but its category-level counts and labels are not acceptance evidence. The catalogue says each model page exposes its own dimensions, textures and file facts.
+
+Four individual model pages were checked against the acquisition pipeline's existing minimums (5 m vertical extent and 4 m minimum footprint):
+
+| Model | Published GLB bounds (X × Y × Z) | Published technical facts | Screening result |
+|---|---:|---|---|
+| [City Hall Building](https://mint.gg/free-3d-models/city-hall-building) | 1.89 × 1.87 × 1.11 m | 18,760 triangles, 1 mesh, 1 material, 3 embedded textures, 3.2 MB, CC0 1.0 | Reject as a full-scale building candidate; 1.87 m high and 1.11 m depth are below the current scale floor. |
+| [Ancient Stone Temple](https://mint.gg/free-3d-models/ancient-stone-temple) | 1.93 × 1.73 × 1.90 m | 18,790 triangles, 1 mesh, 1 material, 3 embedded textures, 2.9 MB, CC0 1.0 | Reject as a city-building candidate; below scale minimum, and the page explicitly describes the delivered shell as set dressing rather than a survey model. |
+| [Cyberpunk City Building](https://mint.gg/free-3d-models/cyberpunk-city-building) | 0.56 × 1.90 × 0.554 m | 19,616 triangles, 1 mesh, 1 material, 3 embedded textures, 2.5 MB, CC0 1.0 | Reject; narrow miniature footprint and 1.90 m height fail the building-scale and 35 m EclipseCentral tower requirements. |
+| [Factory Complex Diorama](https://mint.gg/free-3d-models/factory-complex-diorama) | 1.70 × 1.15 × 1.89 m | 19,630 triangles, 1 mesh, 1 material, 3 embedded textures, 2.8 MB, CC0 1.0 | Reject as full-scale AtlasFrontier industrial architecture; the page describes a small diorama and the delivered bounds fail the scale minimum. |
+
+The earlier Mint [Airport Terminal Building](https://mint.gg/free-3d-models/airport-terminal-building) check also remains rejected: its published delivered height is 0.602 m. These samples show that a realistic style label, approximately 19K triangles, embedded textures and a CC0 page claim do not establish a full-scale building. Uniformly scaling a miniature does not create missing architectural detail, floor structure, interiors, or authored LODs.
+
+### Provider decision
+
+- Keep Mint on the **free catalogue screening** shortlist only. Its catalogue breadth justifies targeted page-level screening, but the four checked examples are not qualified full-building candidates.
+- Do not bulk-download or count the 443 catalogue entries. Continue to require individual dimensions, embedded material texture evidence, city theme fit, source identity, exact binary hashes and three authored LOD levels before any asset can enter the accepted inventory.
+- Mint's developer documentation distinguishes free no-account CC0 catalogue downloads from Modeler generation. Modeler generation/revision requires paid Credits (Low tier reserves up to 2,000 Credits). Paid generation is not used or authorized for this project; no credits were purchased or spent.
+- No Mint GLB binary was downloaded in this screening pass. No candidate, source manifest, prefab, HDRI or district scene was added or promoted.
+
+Sources inspected on 2026-12-28: [Mint realistic architecture catalogue](https://mint.gg/free-3d-models/collection/architectural-buildings-and-facades/realistic), the four individual model pages linked above, and [Mint Modeler API documentation](https://docs.mint.gg/developers/modeler). The provider's CC0 and model-fact statements are recorded as publisher evidence; they are not independent legal verification.
+
+### Acquisition pipeline implications
+
+The existing discovery and acquisition scripts are specific to 3DAssets.dev; Tevy, Innerscene and 3D Valley are separate workflow stages. The current global allocator deduplicates 3DAssets.dev candidate slugs within one discovery run, and the acquisition script tracks seen slugs within one run. That does not create a durable cross-run registry across providers. Mint's free catalogue does not yet justify adding a new provider adapter because the sampled candidates fail the existing scale floor and the provider's generation API is paid. Do not add a paid generation path or a speculative adapter without a qualifying free binary source and reproducible provider contract.
+
+The next sourcing work should prioritize providers with downloadable, independently attributable, full-scale building GLBs and documented model dimensions. Preserve the existing minimums and keep discovery candidates, acquired binaries, imported prefabs and visually accepted assets as separate states.
