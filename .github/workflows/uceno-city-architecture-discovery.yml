@@ -11,6 +11,8 @@ on:
       - "scripts/discover-tevy-city-architecture.py"
       - "scripts/audit-city-architecture-acquisition.py"
       - "scripts/tests/test_city_architecture_acquisition_audit.py"
+      - "scripts/city_asset_inventory.py"
+      - "scripts/tests/test_city_asset_inventory.py"
       - "scripts/tests/test_city_architecture_screening.py"
       - "scripts/tests/test_tevy_city_architecture.py"
       - "scripts/tests/test_3d_valley_city_architecture.py"
@@ -46,6 +48,8 @@ jobs:
           python-version: "3.12"
       - name: Test strict city-building discovery and acquisition filters
         run: python -m unittest discover -s scripts/tests -p "test_*city_architecture*.py"
+      - name: Test durable city asset inventory reconciliation and state gates
+        run: python -m unittest discover -s scripts/tests -p "test_city_asset_inventory.py"
       - id: innerscene
         name: Acquire individually verified Innerscene CC0 city-building GLBs
         if: always()
