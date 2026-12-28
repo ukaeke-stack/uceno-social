@@ -663,3 +663,19 @@ The canonical inventory should be a reviewed, version-controlled JSON document. 
 ### Current implementation status
 
 This is a design decision, not a claim that the registry has already been implemented. The repository currently has no durable cross-provider inventory, no registry reconciliation tests and no registry CI gate. The workflow's read-only permission and expiring artifacts are intentional constraints for the next implementation increment. No provider binary was imported or promoted by this design work.
+
+
+### 2026-12-28 implementation update — inventory core and read-only validation
+
+The first implementation increment is now present on this branch:
+
+- `scripts/city_asset_inventory.py` provides deterministic inventory validation, provider/source identity reconciliation, binary-hash duplicate reporting, acquisition revision history and explicit state transitions.
+- Licence claims are retained. Conflicting licence names place a record in `held` rather than silently replacing prior provenance.
+- A discovery observation does not promote a record to acquired. Promotion requires the explicit screening and acquisition transitions, verified licence evidence and a valid SHA-256/byte-count/path tuple.
+- Imported and visually accepted states require their own Unity import and visual-review evidence. Held/rejected records cannot be promoted through the ordinary transition function.
+- `data/virtual-world/city-asset-inventory.json` is the durable, version-controlled registry starting point. It is intentionally empty: no source candidate has been promoted or invented.
+- `scripts/validate_city_asset_inventory.py` validates the committed registry offline. The city-architecture workflow now runs the inventory tests and validator while retaining `contents: read`; it does not write to the repository.
+
+The tests cover repeated provider/source identities, same slug across providers, identical cross-provider binary hashes, changed binary revisions, conflicting licence claims, malformed hashes, tampered registry hash values, multiple assets in one city, skipped transitions, missing licence/import/visual evidence, and held/rejected promotion attempts.
+
+**Evidence boundary:** code and tests have been committed, but the latest GitHub Actions run is still pending/queued. No test pass is claimed until its result is available. The registry currently contains zero assets. No binary was imported, and no Unity or Android acceptance is claimed.
