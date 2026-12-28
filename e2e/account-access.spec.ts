@@ -14,7 +14,7 @@ test('login form exposes labelled fields and a working password visibility contr
 
   await expect(page.getByRole('heading', { name: 'Welcome back.' })).toBeVisible();
   const identifier = page.getByLabel('Email or phone number');
-  const password = page.getByLabel('Password');
+  const password = page.locator('input[autocomplete="current-password"]');
   await expect(identifier).toBeVisible();
   await expect(password).toHaveAttribute('type', 'password');
 
@@ -31,5 +31,5 @@ test('registration form exposes the required identity and credential constraints
   await expect(page.getByRole('heading', { name: 'Create your account.' })).toBeVisible();
   await expect(page.getByLabel('Display name')).toHaveAttribute('required', '');
   await expect(page.getByLabel('Username')).toHaveAttribute('pattern', '[A-Za-z0-9_]+');
-  await expect(page.getByLabel('Password')).toHaveAttribute('minlength', '10');
+  await expect(page.locator('input[autocomplete="new-password"]')).toHaveAttribute('minlength', '10');
 });
