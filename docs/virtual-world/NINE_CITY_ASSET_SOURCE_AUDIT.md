@@ -497,7 +497,7 @@ The artifact quality report has `audit_status=passed`, zero binary/provenance er
 | Innerscene | 0 | 0 | 0 | 0 |
 | **Total** | **25** | **25** | **25** | **73** |
 
-I downloaded both run 587 and run 588 artifacts and compared every GLB's SHA-256. All 73 binary hashes are identical across the two runs; there are **zero newly acquired unique binaries** in run 588. The Tevy source slugs and city allocations are also identical. The 3DAssets.dev candidate is the same Cube House Wide (Greek Island Village and Harbour) model assigned to SolsticeBay. Its published dimensions in the acquisition manifest are 5.13 × 6.16 × 4.519 metres; visual suitability remains pending. The independent artifact-level checks confirmed all 72 Tevy LOD hashes and the one 3DAssets.dev model hash against their manifests.
+I downloaded both run 587 and run 588 artifacts and compared every GLB's SHA-256. All 73 binary hashes are identical across runs 587 and 588; there are **zero newly acquired unique binaries** in run 588. The Tevy source slugs and city allocations are also identical. The 3DAssets.dev candidate is the same Cube House Wide (Greek Island Village and Harbour) model assigned to SolsticeBay. Its published dimensions in the acquisition manifest are 5.13 × 6.16 × 4.519 metres; visual suitability remains pending. The independent artifact-level checks confirmed all 72 Tevy LOD hashes and the one 3DAssets.dev model hash against their manifests.
 
 This is a repeat acquisition artifact, not an additional 25-model increment. Do not add this run's counts to run 587's inventory.
 
@@ -506,3 +506,39 @@ This is a repeat acquisition artifact, not an additional 25-model increment. Do 
 The strict discovery/filter tests and provider acquisition/audit steps completed successfully. The workflow failed only at the required completeness gate because the target of 12 candidates per city remains unmet. No asset passed Unity import or visual review as a result of this run. The nine source manifests, 108 imported prefabs, nine city-specific HDRIs, 36 additive district scenes, visual review and Android performance gates remain unchanged.
 
 No production manifests, prefabs, HDRIs or district scenes were created. This run adds audit evidence only; it does not increase the accepted or unique asset inventory.
+
+
+## 2026-12-27 acquisition workflow run 52163659734 — third exact duplicate audit
+
+The acquisition workflow run [52163659734](https://github.com/ukaeke-stack/uceno-social/actions/runs/52163659734), triggered from the current PR #38 head `1a534f446782217377b4535d1bf2dcf3c71e9d75`, completed with **failure at the intended completeness gate**. Its retained artifact [17998345358](https://github.com/ukaeke-stack/uceno-social/actions/runs/52163659734/artifacts/17998345358) is 52,061,493 bytes. The downloaded ZIP's independently computed SHA-256 is `fc252cae4d8b77f78d7802c846ed1190e4183a1d57d4325671cec91232302f95`, matching GitHub's artifact digest.
+
+### Independent inventory comparison
+
+The artifact contains 73 GLB files: 72 Tevy LOD binaries across 24 source models and one 3DAssets.dev model. Every GLB was hashed locally. I re-downloaded run 587's artifact [17992493767](https://github.com/ukaeke-stack/uceno-social/actions/runs/52152320343/artifacts/17992493767) and compared the two complete GLB hash sets:
+
+- Run 587: 73 files, 73 unique SHA-256 hashes.
+- Run 592 / workflow run 52163659734: 73 files, 73 unique SHA-256 hashes.
+- Hashes shared by both artifacts: **73**.
+- Newly acquired unique binaries in run 592: **0**.
+- Binaries present in run 587 but absent from run 592: **0**.
+
+The 3DAssets.dev model remains the same Cube House Wide (Greek Island Village and Harbour), SHA-256 `37fec4c9a4c8004d6f02e6e2d5e81470658381c4a93dbcf27a387f033480ed33`. The Tevy source models, city allocations and all LOD binaries are unchanged. Do not count the repeated artifact as another 25-model increment.
+
+### Provider outcomes and failure causes
+
+- **Tevy:** 24 source models acquired (72 LOD binaries), but the per-city target remains unmet. Counts are SolsticeBay 2, VerdantReach 4, NexusDelta 4, AuroraHeights 2, SaffronDunes 1, MonsoonHarbour 2, EclipseCentral 2, OriginPlains 3 and AtlasFrontier 4.
+- **3DAssets.dev:** 2,149–2,553 raw results in several city searches, but strict complete-building filtering produced zero candidates for five cities. Across all nine cities, only 13 strict allocations were found and only one model was acquired; that is the already-known SolsticeBay Cube House Wide.
+- **Innerscene:** zero accepted models. Three downloaded candidates were rejected because their GLBs had no embedded image referenced by a material texture.
+- **3D Valley:** zero qualifying candidates in all nine cities; 46 candidates were rejected across the city searches.
+
+The provider steps and binary/provenance audit ran and preserved evidence. The workflow's strict final gate failed because source acquisition remains incomplete. This is a coverage failure, not a binary-integrity failure. Do not loosen the embedded-texture, complete-building, scale, licence, city-fit or uniqueness rules to convert these rejected candidates into accepted inventory.
+
+### CI status at this checkpoint
+
+On PR #38 head `1a534f446782217377b4535d1bf2dcf3c71e9d75`, the city asset audit regression, home interior source contract, content delivery checks, voice HUD source checks, world-entry gateway source contract, humanoid animation source contract, Unity build artifact handoff checks, World Gateway and Unity Client, World Gateway Tests, and World Gateway Activity Tests completed successfully. The nine-city imported-art release gate and acquisition workflow completed with failure as described above.
+
+### Evidence boundary and next decision
+
+This run adds **no new unique model binaries** and does not increase the source inventory. No candidate was promoted to visually accepted, Unity-imported or prefab status. No production manifests, Unity prefabs, HDRIs or district scenes were created. The 108-prefab, nine-manifest, nine-HDRI, 36-district-scene, visual-review and Android-performance requirements remain unchanged.
+
+The repeated identical outputs establish that rerunning the current provider queries is not a useful acquisition strategy. The next sourcing increment must introduce genuinely new provider coverage or materially different discovery inputs, while keeping exact cross-run slug/hash deduplication in the inventory accounting. Do not rerun unchanged searches merely to produce another artifact.
