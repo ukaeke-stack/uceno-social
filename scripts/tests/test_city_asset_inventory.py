@@ -44,7 +44,8 @@ class CityAssetInventoryTests(unittest.TestCase):
         for provider in ("provider-a", "provider-b"):
             records.append({"provider_id": provider, "source_model_id": "id",
                 "source_url": "https://example.org/model", "state": "acquired",
-                "licence": LICENCE, "binary": {"sha256": digest, "bytes": 9, "path": "x.glb"}})
+                "licence": LICENCE, "binary": {"sha256": digest, "bytes": 9, "path": "x.glb"},
+                "acquisition_history": [{"sha256": digest, "bytes": 9, "path": "x.glb", "acquired_at": STAMP}]})
         report = validate_inventory(base_inventory(records))
         self.assertEqual(len(report["duplicate_binary_groups"]), 1)
 
@@ -86,7 +87,8 @@ class CityAssetInventoryTests(unittest.TestCase):
         for source in ("a", "b"):
             records.append({"provider_id": "p", "source_model_id": source,
                 "source_url": "https://example.org/m", "state": "discovered",
-                "licence": {"review_status": "unverified"}, "city": "SolsticeBay"})
+                "licence": {"review_status": "unverified"}, "city": "SolsticeBay",
+                "allocation_history": [{"city": "SolsticeBay", "assigned_at": STAMP}]})
         self.assertEqual(validate_inventory(base_inventory(records))["record_count"], 2)
 
     def test_discovered_record_cannot_skip_screening_or_acquisition(self):
@@ -129,6 +131,51 @@ class CityAssetInventoryTests(unittest.TestCase):
     def test_observation_does_not_promote_a_discovered_record_without_evidence(self):
         result = reconcile_observation(base_inventory(), observation())
         self.assertEqual(result["records"][0]["state"], "discovered")
+
+    def test_state_history_rejects_skipped_transition(self):
+        record = {"provider_id": "p", "source_model_id": "m",
+            "source_url": "https://example.org/m", "state": "acquired",
+            "licence": LICENCE,
+            "binary": {"sha256": "a" * 64, "bytes": 4, "path": "m.glb"},
+            "acquisition_history": [{"sha256": "a" * 64, "bytes": 4,
+                "path": "m.glb", "acquired_at": STAMP}],
+            "state_history": [
+                {"state": "discovered", "at": STAMP, "evidence": {}},
+                {"state": "acquired", "at": STAMP, "evidence": {}},
+            ]}
+        with self.assertRaisesRegex(InventoryError, "invalid state transition"):
+            validate_inventory(base_inventory([record]))
+
+    def test_state_history_rejects_non_chronological_events(self):
+        earlier = "2026-12-27T10:00:00Z"
+        later = "2026-12-28T10:00:00Z"
+        record = {"provider_id": "p", "source_model_id": "m",
+            "source_url": "https://example.org/m", "state": "screened",
+            "licence": {"review_status": "unverified"},
+            "state_history": [
+                {"state": "discovered", "at": later, "evidence": {}},
+                {"state": "screened", "at": earlier, "evidence": {}},
+            ]}
+        with self.assertRaisesRegex(InventoryError, "chronological"):
+            validate_inventory(base_inventory([record]))
+
+    def test_acquired_record_requires_current_binary_in_history(self):
+        record = {"provider_id": "p", "source_model_id": "m",
+            "source_url": "https://example.org/m", "state": "acquired",
+            "licence": LICENCE,
+            "binary": {"sha256": "a" * 64, "bytes": 4, "path": "m.glb"},
+            "acquisition_history": [{"sha256": "b" * 64, "bytes": 4,
+                "path": "old.glb", "acquired_at": STAMP}]}
+        with self.assertRaisesRegex(InventoryError, "current binary must be represented"):
+            validate_inventory(base_inventory([record]))
+
+    def test_city_must_match_latest_allocation_event(self):
+        record = {"provider_id": "p", "source_model_id": "m",
+            "source_url": "https://example.org/m", "state": "discovered",
+            "licence": {"review_status": "unverified"}, "city": "MonsoonHarbour",
+            "allocation_history": [{"city": "SolsticeBay", "assigned_at": STAMP}]}
+        with self.assertRaisesRegex(InventoryError, "latest allocation history city"):
+            validate_inventory(base_inventory([record]))
 
     def test_complete_evidence_chain_can_reach_visual_acceptance(self):
         result = reconcile_observation(base_inventory(), observation(licence=LICENCE))
