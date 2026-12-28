@@ -203,6 +203,18 @@ class CityAssetInventoryTests(unittest.TestCase):
         with self.assertRaisesRegex(InventoryError, "observation timestamps must be chronological"):
             validate_inventory(base_inventory([record]))
 
+    def test_same_acquisition_hash_cannot_claim_conflicting_byte_counts(self):
+        record = {"provider_id": "p", "source_model_id": "m",
+            "source_url": "https://example.org/m", "state": "acquired",
+            "licence": LICENCE,
+            "binary": {"sha256": "a" * 64, "bytes": 4, "path": "m.glb"},
+            "acquisition_history": [
+                {"sha256": "a" * 64, "bytes": 4, "path": "m.glb", "acquired_at": STAMP},
+                {"sha256": "a" * 64, "bytes": 5, "path": "copy.glb", "acquired_at": STAMP},
+            ]}
+        with self.assertRaisesRegex(InventoryError, "conflicting byte counts"):
+            validate_inventory(base_inventory([record]))
+
     def test_acquisition_history_rejects_non_chronological_revisions(self):
         earlier = "2026-12-27T10:00:00Z"
         later = "2026-12-28T10:00:00Z"
