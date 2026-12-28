@@ -149,14 +149,24 @@ def validate_record(record):
     claims = record.get("licence_claims", [])
     if not isinstance(claims, list):
         raise InventoryError("licence_claims must be an array")
+    claim_names = set()
     for claim in claims:
         if not isinstance(claim, dict):
             raise InventoryError("each licence claim must be an object")
         for field in ("name", "evidence_url"):
             if field in claim:
                 _nonempty(claim[field], "licence_claims." + field)
+        if "name" in claim:
+            claim_names.add(claim["name"].strip().casefold())
         if "review_status" in claim and claim["review_status"] not in {"verified", "unverified", "rejected"}:
             raise InventoryError("licence_claims.review_status is invalid")
+    current_licence_name = licence.get("name")
+    if current_licence_name:
+        claim_names.add(current_licence_name.strip().casefold())
+    if len(claim_names) > 1 and state != "held":
+        raise InventoryError("conflicting licence claims require held review")
+    if len(claim_names) > 1 and not record.get("hold_reason"):
+        raise InventoryError("conflicting licence claims require a hold_reason")
 
     acquisitions = record.get("acquisition_history", [])
     if not isinstance(acquisitions, list):
@@ -285,7 +295,13 @@ def reconcile_observation(inventory, observation):
         claims = found.setdefault("licence_claims", [])
         if incoming_licence not in claims:
             claims.append(copy.deepcopy(incoming_licence))
-        if prior.get("name") and incoming_licence.get("name") and prior["name"] != incoming_licence["name"]:
+        known_names = {
+            item.get("name", "").strip().casefold()
+            for item in claims if isinstance(item.get("name"), str) and item.get("name", "").strip()
+        }
+        if prior.get("name"):
+            known_names.add(prior["name"].strip().casefold())
+        if len(known_names) > 1:
             if found["state"] != "held":
                 found.setdefault("state_history", []).append({
                     "state": "held", "at": observed_at,
@@ -293,7 +309,11 @@ def reconcile_observation(inventory, observation):
                 })
             found["state"] = "held"
             found["hold_reason"] = "conflicting licence claims require review"
-        found["licence"] = {**prior, **copy.deepcopy(incoming_licence)}
+            # Preserve the previously recorded canonical licence claim. The
+            # conflicting observation remains separately auditable in claims.
+            found["licence"] = prior
+        else:
+            found["licence"] = {**prior, **copy.deepcopy(incoming_licence)}
     binary = observation.get("binary")
     if binary is not None:
         if not isinstance(binary, dict):
