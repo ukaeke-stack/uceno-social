@@ -133,10 +133,14 @@ def validate_record(record):
     observations = record.get("observations", [])
     if not isinstance(observations, list):
         raise InventoryError("observations must be an array")
+    prior_observation_time = None
     for item in observations:
         if not isinstance(item, dict):
             raise InventoryError("each observation must be an object")
-        _history_timestamp(item.get("observed_at"), "observations.observed_at")
+        observed_time = _history_timestamp(item.get("observed_at"), "observations.observed_at")
+        if prior_observation_time is not None and observed_time < prior_observation_time:
+            raise InventoryError("observation timestamps must be chronological")
+        prior_observation_time = observed_time
         if item.get("source_revision") is not None:
             _nonempty(item["source_revision"], "observations.source_revision")
         if item.get("city") is not None:
@@ -158,13 +162,17 @@ def validate_record(record):
     if not isinstance(acquisitions, list):
         raise InventoryError("acquisition_history must be an array")
     seen_revisions = set()
+    prior_acquisition_time = None
     for item in acquisitions:
         if not isinstance(item, dict):
             raise InventoryError("each acquisition history entry must be an object")
         digest = _digest(item.get("sha256"), "acquisition_history.sha256")
         _positive_int(item.get("bytes"), "acquisition_history.bytes")
         _nonempty(item.get("path"), "acquisition_history.path")
-        _history_timestamp(item.get("acquired_at"), "acquisition_history.acquired_at")
+        acquired_time = _history_timestamp(item.get("acquired_at"), "acquisition_history.acquired_at")
+        if prior_acquisition_time is not None and acquired_time < prior_acquisition_time:
+            raise InventoryError("acquisition history timestamps must be chronological")
+        prior_acquisition_time = acquired_time
         revision = (digest, item["bytes"], item["path"])
         if revision in seen_revisions:
             raise InventoryError("duplicate acquisition history revision")
