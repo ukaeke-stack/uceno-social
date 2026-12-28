@@ -13,6 +13,8 @@ on:
       - "scripts/tests/test_city_architecture_acquisition_audit.py"
       - "scripts/city_asset_inventory.py"
       - "scripts/tests/test_city_asset_inventory.py"
+      - "scripts/validate_city_asset_inventory.py"
+      - "data/virtual-world/city-asset-inventory.json"
       - "scripts/tests/test_city_architecture_screening.py"
       - "scripts/tests/test_tevy_city_architecture.py"
       - "scripts/tests/test_3d_valley_city_architecture.py"
@@ -50,6 +52,8 @@ jobs:
         run: python -m unittest discover -s scripts/tests -p "test_*city_architecture*.py"
       - name: Test durable city asset inventory reconciliation and state gates
         run: python -m unittest discover -s scripts/tests -p "test_city_asset_inventory.py"
+      - name: Validate committed durable city asset inventory
+        run: python scripts/validate_city_asset_inventory.py
       - id: innerscene
         name: Acquire individually verified Innerscene CC0 city-building GLBs
         if: always()
