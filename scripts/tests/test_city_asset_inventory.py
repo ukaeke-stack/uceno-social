@@ -169,6 +169,33 @@ class CityAssetInventoryTests(unittest.TestCase):
         with self.assertRaisesRegex(InventoryError, "current binary must be represented"):
             validate_inventory(base_inventory([record]))
 
+    def test_observation_history_rejects_non_chronological_events(self):
+        earlier = "2026-12-27T10:00:00Z"
+        later = "2026-12-28T10:00:00Z"
+        record = {"provider_id": "p", "source_model_id": "m",
+            "source_url": "https://example.org/m", "state": "discovered",
+            "licence": {"review_status": "unverified"},
+            "observations": [
+                {"observed_at": later},
+                {"observed_at": earlier},
+            ]}
+        with self.assertRaisesRegex(InventoryError, "observation timestamps must be chronological"):
+            validate_inventory(base_inventory([record]))
+
+    def test_acquisition_history_rejects_non_chronological_revisions(self):
+        earlier = "2026-12-27T10:00:00Z"
+        later = "2026-12-28T10:00:00Z"
+        record = {"provider_id": "p", "source_model_id": "m",
+            "source_url": "https://example.org/m", "state": "acquired",
+            "licence": LICENCE,
+            "binary": {"sha256": "b" * 64, "bytes": 5, "path": "new.glb"},
+            "acquisition_history": [
+                {"sha256": "a" * 64, "bytes": 4, "path": "old.glb", "acquired_at": later},
+                {"sha256": "b" * 64, "bytes": 5, "path": "new.glb", "acquired_at": earlier},
+            ]}
+        with self.assertRaisesRegex(InventoryError, "acquisition history timestamps must be chronological"):
+            validate_inventory(base_inventory([record]))
+
     def test_city_must_match_latest_allocation_event(self):
         record = {"provider_id": "p", "source_model_id": "m",
             "source_url": "https://example.org/m", "state": "discovered",
