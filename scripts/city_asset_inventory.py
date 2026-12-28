@@ -64,7 +64,7 @@ def validate_record(record):
     if not isinstance(record.get("licence"), dict):
         raise InventoryError("licence must be an object")
     licence = record["licence"]
-    if state not in {"discovered", "rejected", "held"}:
+    if state in {"acquired", "imported", "visually_accepted"}:
         _nonempty(licence.get("name"), "licence.name")
         _nonempty(licence.get("evidence_url"), "licence.evidence_url")
         if licence.get("review_status") != "verified":
@@ -119,18 +119,13 @@ def validate_inventory(inventory):
     records = inventory.get("records")
     if not isinstance(records, list):
         raise InventoryError("records must be an array")
-    identities, allocations, hashes = set(), {}, {}
+    identities, hashes = set(), {}
     for record in records:
         validate_record(record)
         identity = tuple(record[field] for field in REQUIRED_IDENTITY)
         if identity in identities:
             raise InventoryError(f"duplicate provider/source identity: {identity}")
         identities.add(identity)
-        city = record.get("city")
-        if city and record["state"] not in TERMINAL_REVIEW_STATES:
-            if city in allocations:
-                raise InventoryError(f"city {city} has multiple active source allocations")
-            allocations[city] = identity
         binary = record.get("binary")
         if binary:
             digest = binary["sha256"]
@@ -190,8 +185,6 @@ def reconcile_observation(inventory, observation):
         if not any(x.get("sha256") == item["sha256"] for x in history):
             history.append(item)
         found["binary"] = item
-        if found["state"] in {"discovered", "screened"} and found["licence"].get("review_status") == "verified":
-            found["state"] = "acquired"
     if observation.get("city") is not None:
         found["city"] = _nonempty(observation["city"], "city")
     result = {"schema_version": SCHEMA_VERSION,
