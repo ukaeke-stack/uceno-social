@@ -154,7 +154,8 @@ def reconcile_observation(inventory, observation):
             "provider_id": provider, "source_model_id": source_id,
             "source_url": source_url, "state": "discovered",
             "licence": {"review_status": "unverified"},
-            "observations": [], "acquisition_history": [],
+            "licence_claims": [], "observations": [], "acquisition_history": [],
+            "state_history": [{"state": "discovered", "at": observed_at, "evidence": {"source_url": source_url}}],
         }
         records.append(found)
     found["source_url"] = source_url
@@ -168,6 +169,9 @@ def reconcile_observation(inventory, observation):
         if not isinstance(incoming_licence, dict):
             raise InventoryError("observation.licence must be an object")
         prior = found.get("licence") or {}
+        claims = found.setdefault("licence_claims", [])
+        if incoming_licence not in claims:
+            claims.append(copy.deepcopy(incoming_licence))
         if prior.get("name") and incoming_licence.get("name") and prior["name"] != incoming_licence["name"]:
             found["state"] = "held"
             found["hold_reason"] = "conflicting licence claims require review"
@@ -227,6 +231,10 @@ def transition_record(inventory, provider_id, source_model_id, new_state, eviden
         _nonempty(evidence.get("evidence_ref"), "evidence_ref")
         _nonempty(evidence.get("reviewed_at"), "reviewed_at")
         record["visual_review"] = copy.deepcopy(evidence)
+    record.setdefault("state_history", []).append({
+        "state": new_state, "at": inventory["updated_at"],
+        "evidence": copy.deepcopy(evidence),
+    })
     record["state"] = new_state
     result = {**copy.deepcopy(inventory), "records": records}
     validate_inventory(result)
