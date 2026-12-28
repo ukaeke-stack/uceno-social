@@ -91,6 +91,18 @@ def validate_record(record):
     city = record.get("city")
     if city is not None:
         _nonempty(city, "city")
+    history = record.get("state_history")
+    if history is not None:
+        if not isinstance(history, list) or not history:
+            raise InventoryError("state_history must be a non-empty array")
+        for event in history:
+            if not isinstance(event, dict) or event.get("state") not in STATES:
+                raise InventoryError("state_history contains an invalid event")
+            _utc(event.get("at"), "state_history.at")
+            if not isinstance(event.get("evidence"), dict):
+                raise InventoryError("state_history evidence must be an object")
+        if history[-1]["state"] != state:
+            raise InventoryError("latest state_history event must match current state")
     if "lods" in record:
         if not isinstance(record["lods"], list):
             raise InventoryError("lods must be an array")
@@ -129,8 +141,10 @@ def validate_inventory(inventory):
         if binary:
             digest = binary["sha256"]
             hashes.setdefault(digest, []).append(identity)
+    duplicate_groups = [items for items in hashes.values() if len(items) > 1]
     return {"record_count": len(records), "identity_count": len(identities),
-            "duplicate_binary_groups": [items for items in hashes.values() if len(items) > 1]}
+            "unique_binary_count": len(hashes),
+            "duplicate_binary_groups": duplicate_groups}
 
 
 def reconcile_observation(inventory, observation):
@@ -172,6 +186,11 @@ def reconcile_observation(inventory, observation):
         if incoming_licence not in claims:
             claims.append(copy.deepcopy(incoming_licence))
         if prior.get("name") and incoming_licence.get("name") and prior["name"] != incoming_licence["name"]:
+            if found["state"] != "held":
+                found.setdefault("state_history", []).append({
+                    "state": "held", "at": observed_at,
+                    "evidence": {"reason": "conflicting licence claims"},
+                })
             found["state"] = "held"
             found["hold_reason"] = "conflicting licence claims require review"
         found["licence"] = {**prior, **copy.deepcopy(incoming_licence)}
@@ -225,6 +244,9 @@ def transition_record(inventory, provider_id, source_model_id, new_state, eviden
         if record["licence"].get("review_status") != "verified":
             raise InventoryError("cannot acquire without verified licence evidence")
         record["binary"] = {k: evidence[k] for k in ("sha256", "bytes", "path")}
+        history = record.setdefault("acquisition_history", [])
+        if not any(item.get("sha256") == evidence["sha256"] for item in history):
+            history.append({**record["binary"], "acquired_at": inventory["updated_at"]})
     elif new_state == "imported":
         _nonempty(evidence.get("project_version"), "project_version")
         _nonempty(evidence.get("evidence_ref"), "evidence_ref")
