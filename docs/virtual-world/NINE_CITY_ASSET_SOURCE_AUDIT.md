@@ -573,3 +573,49 @@ Sources inspected on 2026-12-28: [Mint realistic architecture catalogue](https:/
 The existing discovery and acquisition scripts are specific to 3DAssets.dev; Tevy, Innerscene and 3D Valley are separate workflow stages. The current global allocator deduplicates 3DAssets.dev candidate slugs within one discovery run, and the acquisition script tracks seen slugs within one run. That does not create a durable cross-run registry across providers. Mint's free catalogue does not yet justify adding a new provider adapter because the sampled candidates fail the existing scale floor and the provider's generation API is paid. Do not add a paid generation path or a speculative adapter without a qualifying free binary source and reproducible provider contract.
 
 The next sourcing work should prioritize providers with downloadable, independently attributable, full-scale building GLBs and documented model dimensions. Preserve the existing minimums and keep discovery candidates, acquired binaries, imported prefabs and visually accepted assets as separate states.
+
+
+## 2026-12-28 additional open-source architecture screening — Codriver and Monuments
+
+Two new GitHub-hosted sources were inspected at repository, licence, model-manifest and model-documentation level. Neither is promoted into the nine-city accepted inventory.
+
+### Codriver 3D assets
+
+Repository: [codriver-io/codriver-3d-assets](https://github.com/codriver-io/codriver-3d-assets), default branch `main`, inspected at repository revision `493795fbe2879d838576898592750e544630c4f9` (the import manifest's recorded source revision).
+
+The repository advertises 675 landmarks and four reusable bridge components, represented by 1,366 self-contained GLB variants. It supplies near and far exports plus JSON manifests. The model licence is CC BY 4.0; the original procedural code is MIT. Geographic footprints, alignments and placement data are ODbL 1.0 and require their own attribution/compliance. The publisher expressly says the models are visual approximations, not surveys or engineering documents.
+
+Model-level checks:
+- [Transamerica Pyramid manifest](https://raw.githubusercontent.com/codriver-io/codriver-3d-assets/main/public/models/buildings/transamerica-pyramid.json): 260 m stated height; near 17,088 triangles / 220,660 bytes; far 2,970 triangles / 48,892 bytes; identical published bounds; two detail variants only.
+- [San Francisco City Hall manifest](https://raw.githubusercontent.com/codriver-io/codriver-3d-assets/main/public/models/buildings/san-francisco-city-hall.json): 93.7 m stated height; near 12,112 triangles / 162,324 bytes; far 4,682 triangles / 74,620 bytes; two detail variants only.
+- [Painted Ladies manifest](https://raw.githubusercontent.com/codriver-io/codriver-3d-assets/main/public/models/buildings/painted-ladies.json): 15.1 m stated height; near 10,956 triangles / 170,244 bytes; far 2,506 triangles / 53,184 bytes; two detail variants only.
+
+The repository's own San Francisco production notes say its exported models use named, untextured materials. The near/far pair is not the required three authored LOD levels, and the absence of embedded textures fails the current texture-evidence gate. These are useful geographically grounded low-cost landmark/blockout references, but they are **not eligible** for the current imported-art acceptance inventory. The San Francisco examples also do not establish a match to any of the nine fictional city briefs.
+
+### Monuments — Devonaboy Jome Masjidi
+
+Repository: [bilol-makhmudov/monuments](https://github.com/bilol-makhmudov/monuments), default branch `main`, inspected at repository tree `e4b45342b98bd8473498d4e51ea8f9f1840367d5`.
+
+This is a materially stronger single-building candidate for heritage review:
+- One self-contained GLB, published at 11.3 MB, 415,504 triangles, 630,791 vertices, 69 materials and 149 embedded textures.
+- Published dimensions: 54.3 m high, with a 62 × 60 m building shell; metres, Y-up.
+- The author publishes a dimension register of 160 measurements: 57 high confidence, 68 medium, 17 low and 18 unresolved. The documentation explicitly distinguishes measured/sourced geometry from reconstruction and assumptions.
+- The model includes the exterior and prayer hall, but some interior and unobserved elevations are reconstructed rather than verified.
+
+**Blocking conditions:** the repository contains one GLB detail level, not three authored LODs. The model and photo-derived texture set are CC BY-SA 4.0, requiring attribution and share-alike. The attribution file identifies several CC BY-SA 4.0 source photographs and an unresolved source-identification question. This licence and derivative obligation must be reviewed against UCENO's intended distribution before use. The model depicts one specific mosque in Andijan, Uzbekistan; no current nine-city brief has been established as a factual match.
+
+This source is therefore recorded as a **heritage-specific candidate for further review only**, not an accepted city building. No binary was downloaded into the project, no manifest was authored, and no asset was imported into Unity.
+
+### Comparative decision
+
+| Source | Scale / texture evidence | Detail levels | Licence / provenance | Current decision |
+|---|---|---|---|---|
+| Codriver | Real-metre manifests; explicitly untextured | Near + far (2) | CC BY 4.0 models; ODbL geographic data | Reject for current imported-art gate |
+| Monuments / Devonaboy | 54.3 m; 149 embedded textures | One GLB (1) | CC BY-SA 4.0 plus photo attribution | Hold for licence and city-fit review; not accepted |
+| Mint catalogue | Individual model facts vary; previously sampled models failed scale | Not established as 3 authored LODs | Publisher claims CC0 1.0 | Continue page-level screening only |
+
+No source in this screening satisfies the full current requirement set. Do not generate artificial LODs and label them authored source LODs, do not substitute untextured procedural geometry for textured architecture, and do not treat a source's published dimensions or licence statement as independent Unity or legal acceptance.
+
+### Evidence boundary
+
+The Codriver and Monuments checks were repository/document/manifest inspections. Their GLB binaries were not independently downloaded, hashed or parsed in this pass. Therefore, embedded-texture counts and mesh facts above are publisher-declared metadata, not independent binary-audit results. No new acquired or accepted GLB, Unity prefab, city manifest, HDRI or district scene is recorded.
