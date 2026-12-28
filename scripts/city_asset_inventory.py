@@ -50,6 +50,41 @@ def _positive_int(value, field):
     return value
 
 
+def _history_timestamp(value, field):
+    normalized = _utc(value, field)
+    return datetime.fromisoformat(normalized.replace("Z", "+00:00"))
+
+
+def _validate_state_history(history, current_state):
+    if not isinstance(history, list) or not history:
+        raise InventoryError("state_history must be a non-empty array")
+    order = ["discovered", "screened", "acquired", "imported", "visually_accepted"]
+    previous_state = None
+    previous_time = None
+    for event in history:
+        if not isinstance(event, dict) or event.get("state") not in STATES:
+            raise InventoryError("state_history contains an invalid event")
+        event_time = _history_timestamp(event.get("at"), "state_history.at")
+        if not isinstance(event.get("evidence"), dict):
+            raise InventoryError("state_history evidence must be an object")
+        if previous_time is not None and event_time < previous_time:
+            raise InventoryError("state_history timestamps must be chronological")
+        state = event["state"]
+        if previous_state is None:
+            if state != "discovered":
+                raise InventoryError("state_history must begin at discovered")
+        elif previous_state in TERMINAL_REVIEW_STATES:
+            raise InventoryError("state_history cannot continue after held or rejected")
+        elif state in TERMINAL_REVIEW_STATES:
+            pass
+        elif previous_state not in order or state not in order or order.index(state) != order.index(previous_state) + 1:
+            raise InventoryError("state_history contains an invalid state transition")
+        previous_state = state
+        previous_time = event_time
+    if previous_state != current_state:
+        raise InventoryError("latest state_history event must match current state")
+
+
 def validate_record(record):
     """Validate one registry record without mutating it."""
     if not isinstance(record, dict):
@@ -91,18 +126,75 @@ def validate_record(record):
     city = record.get("city")
     if city is not None:
         _nonempty(city, "city")
-    history = record.get("state_history")
-    if history is not None:
-        if not isinstance(history, list) or not history:
-            raise InventoryError("state_history must be a non-empty array")
-        for event in history:
-            if not isinstance(event, dict) or event.get("state") not in STATES:
-                raise InventoryError("state_history contains an invalid event")
-            _utc(event.get("at"), "state_history.at")
-            if not isinstance(event.get("evidence"), dict):
-                raise InventoryError("state_history evidence must be an object")
-        if history[-1]["state"] != state:
-            raise InventoryError("latest state_history event must match current state")
+
+    if "state_history" in record:
+        _validate_state_history(record["state_history"], state)
+
+    observations = record.get("observations", [])
+    if not isinstance(observations, list):
+        raise InventoryError("observations must be an array")
+    for item in observations:
+        if not isinstance(item, dict):
+            raise InventoryError("each observation must be an object")
+        _history_timestamp(item.get("observed_at"), "observations.observed_at")
+        if item.get("source_revision") is not None:
+            _nonempty(item["source_revision"], "observations.source_revision")
+        if item.get("city") is not None:
+            _nonempty(item["city"], "observations.city")
+
+    claims = record.get("licence_claims", [])
+    if not isinstance(claims, list):
+        raise InventoryError("licence_claims must be an array")
+    for claim in claims:
+        if not isinstance(claim, dict):
+            raise InventoryError("each licence claim must be an object")
+        for field in ("name", "evidence_url"):
+            if field in claim:
+                _nonempty(claim[field], "licence_claims." + field)
+        if "review_status" in claim and claim["review_status"] not in {"verified", "unverified", "rejected"}:
+            raise InventoryError("licence_claims.review_status is invalid")
+
+    acquisitions = record.get("acquisition_history", [])
+    if not isinstance(acquisitions, list):
+        raise InventoryError("acquisition_history must be an array")
+    seen_revisions = set()
+    for item in acquisitions:
+        if not isinstance(item, dict):
+            raise InventoryError("each acquisition history entry must be an object")
+        digest = _digest(item.get("sha256"), "acquisition_history.sha256")
+        _positive_int(item.get("bytes"), "acquisition_history.bytes")
+        _nonempty(item.get("path"), "acquisition_history.path")
+        _history_timestamp(item.get("acquired_at"), "acquisition_history.acquired_at")
+        revision = (digest, item["bytes"], item["path"])
+        if revision in seen_revisions:
+            raise InventoryError("duplicate acquisition history revision")
+        seen_revisions.add(revision)
+    if state in {"acquired", "imported", "visually_accepted"}:
+        current = record["binary"]
+        if not any(item["sha256"] == current["sha256"] and item["bytes"] == current["bytes"]
+                   for item in acquisitions):
+            raise InventoryError("current binary must be represented in acquisition_history")
+
+    allocations = record.get("allocation_history", [])
+    if not isinstance(allocations, list):
+        raise InventoryError("allocation_history must be an array")
+    prior_city = None
+    prior_time = None
+    for item in allocations:
+        if not isinstance(item, dict):
+            raise InventoryError("each allocation history entry must be an object")
+        assigned_city = _nonempty(item.get("city"), "allocation_history.city")
+        assigned_at = _history_timestamp(item.get("assigned_at"), "allocation_history.assigned_at")
+        if assigned_city == prior_city:
+            raise InventoryError("consecutive duplicate city allocations are not allowed")
+        if prior_time is not None and assigned_at < prior_time:
+            raise InventoryError("allocation history timestamps must be chronological")
+        prior_city, prior_time = assigned_city, assigned_at
+    if allocations and allocations[-1]["city"] != city:
+        raise InventoryError("latest allocation history city must match current city")
+    if city is not None and not allocations:
+        raise InventoryError("city assignment requires allocation history")
+
     if "lods" in record:
         if not isinstance(record["lods"], list):
             raise InventoryError("lods must be an array")
