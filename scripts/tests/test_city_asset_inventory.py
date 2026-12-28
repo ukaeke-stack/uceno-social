@@ -30,6 +30,14 @@ class CityAssetInventoryTests(unittest.TestCase):
         result = reconcile_observation(result, observation("provider-b", "same-slug"))
         self.assertEqual(len(result["records"]), 2)
 
+    def test_city_reassignment_preserves_allocation_history(self):
+        result = reconcile_observation(base_inventory(), observation(city="SolsticeBay"))
+        result = reconcile_observation(result, observation(city="MonsoonHarbour"))
+        record = result["records"][0]
+        self.assertEqual(record["city"], "MonsoonHarbour")
+        self.assertEqual([x["city"] for x in record["allocation_history"]],
+                         ["SolsticeBay", "MonsoonHarbour"])
+
     def test_cross_provider_same_binary_hash_is_reported_as_duplicate(self):
         digest = "a" * 64
         records = []
